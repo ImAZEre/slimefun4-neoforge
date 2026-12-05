@@ -1,0 +1,33 @@
+# This is the neoforge.mods.toml file. It contains the data relating to the loading mods.
+# There are several mandatory fields (#mandatory), and many more that are optional (#optional).
+# The overall format is standard TOML format, v0.5.0.
+# Find more information on toml format here:  https://github.com/toml-lang/toml
+
+license="${mod_license}"
+
+#issueTrackerURL="https://github.com/ImAZEre/slimefun4-neoforge/issues" #optional
+
+[[mods]] #mandatory
+modId="${mod_id}" #mandatory
+version="${mod_version}" #mandatory
+displayName="${mod_name}" #mandatory
+#displayURL="https://github.com/ImAZEre/slimefun4-neoforge" #optional
+#logoFile="slimefun.png" #optional
+authors="ImAZEre"
+description='''
+NeoForge port of Slimefun4 (core). Scaffold only — API and content port pending.
+'''
+
+[[dependencies.${mod_id}]] #optional
+    modId="neoforge" #mandatory
+    type="required" #mandatory
+    versionRange="[${neo_version},)" #mandatory
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
