@@ -57,12 +57,15 @@ public class Slimefun {
         registerBridgeSamples();
 
         LOGGER.info(
-                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, mod id: {})",
+                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, mod id: {})",
                 api.items().size(),
                 itemBridge.size(),
                 api.machineDefinitions().size(),
                 api.menus().presetCount(),
                 api.multiblocks().size(),
+                api.listeners().itemUseListenerCount()
+                        + api.listeners().blockInteractListenerCount()
+                        + api.listeners().breakListenerCount(),
                 MOD_ID);
     }
 
@@ -117,6 +120,27 @@ public class Slimefun {
                             return true;
                         })
                         .build());
+
+        // Sample addon listeners: dust use + marker block break.
+        SlimefunItemId dustId = SlimefunItemId.parse("slimefun:bridge_dust");
+        api.listeners()
+                .onItemUse(dustId, context -> {
+                    Slimefun.LOGGER.info(
+                            "Bridge dust used by {} (target={})",
+                            context.playerName(),
+                            context.targetBlockId().orElse("air"));
+                    return true;
+                });
+        api.listeners()
+                .onSlimefunBlockBreak(markerId, context -> {
+                    Slimefun.LOGGER.info(
+                            "Bridge marker broken by {} at {},{},{}",
+                            context.playerName(),
+                            context.x(),
+                            context.y(),
+                            context.z());
+                    return false;
+                });
     }
 
     public MinecraftItemBridge itemBridge() {
