@@ -40,8 +40,9 @@ public final class CombatGameEvents {
         Optional<SlimefunItemId> projectileId = Optional.empty();
         DamageType type = DamageType.OTHER;
 
-        if (direct instanceof Projectile) {
+        if (direct instanceof Projectile projectile) {
             type = DamageType.PROJECTILE;
+            projectileId = ProjectileSpawner.readTaggedId(projectile);
         } else if (causing instanceof Player) {
             type = DamageType.MELEE;
         }

@@ -12,8 +12,8 @@ import java.util.UUID;
 /**
  * Undirected fluid network graph: tanks plus adjacency, plus a direct-neighbour transfer API.
  *
- * <p>Pipe loss / pressure / NeoForge FluidHandler bridging are deferred; this unblocks addon tank
- * and pipe logics that need a shared graph contract.
+ * <p>NeoForge Fluid.BLOCK caps are provided by {@code bridge.fluid.FluidTankHandler}. Pipe loss /
+ * pressure modeling remains optional for addons.
  */
 public final class FluidNetwork {
     private final Map<UUID, FluidTank> tanks = new HashMap<>();

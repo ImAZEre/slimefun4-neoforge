@@ -38,9 +38,11 @@ import io.github.imazere.slimefun.api.world.FluidKind;
 import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
 import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
+import io.github.imazere.slimefun.bridge.fluid.FluidNetworkCapBridge;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
 import io.github.imazere.slimefun.registry.ModBlockEntities;
 import io.github.imazere.slimefun.registry.ModBlocks;
+import io.github.imazere.slimefun.registry.ModFeatureTypes;
 import io.github.imazere.slimefun.registry.ModItems;
 
 /**
@@ -59,16 +61,19 @@ public class Slimefun {
     private final SlimefunApi api;
     private final MinecraftItemBridge itemBridge;
     private final EnergyNetworkFeBridge energyFeBridge;
+    private final FluidNetworkCapBridge fluidCapBridge;
 
     public Slimefun(IEventBus modEventBus, ModContainer modContainer) {
         instance = this;
         this.api = SlimefunApi.createDefault();
         this.itemBridge = new MinecraftItemBridge(MOD_ID, ModItems.ITEMS, ModBlocks.BLOCKS);
         this.energyFeBridge = new EnergyNetworkFeBridge(api.energy());
+        this.fluidCapBridge = new FluidNetworkCapBridge(api.fluids());
 
         ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
+        ModFeatureTypes.FEATURE_TYPES.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(SlimefunCommands::onRegisterCommands);
 
         registerBridgeSamples();
@@ -127,6 +132,29 @@ public class Slimefun {
                         .slot(13, MenuSlotRole.DECORATION)
                         .build());
         itemBridge.registerBoundMachine(api.items(), generator);
+
+        SlimefunItemId tankId = SlimefunItemId.parse("slimefun:bridge_tank");
+        SlimefunItem tankItem = new SlimefunItem(tankId, "Bridge Tank");
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(tankId)
+                        .fluidTank(16_000L, "minecraft:water")
+                        .logic(ctx -> () -> {
+                            // Env-aware sample: fill slowly when raining or adjacent to water.
+                            var env = ctx.environment().orElse(null);
+                            if (env == null) {
+                                return 0;
+                            }
+                            int x = ctx.location().x().orElse(0);
+                            int y = ctx.location().y().orElse(64);
+                            int z = ctx.location().z().orElse(0);
+                            if (env.isRaining() || env.countAdjacentFluid(x, y, z, FluidKind.WATER) > 0) {
+                                ctx.requireFluidTank().insert(FluidStack.water(1L));
+                                return 1;
+                            }
+                            return 0;
+                        })
+                        .build());
+        itemBridge.registerBoundMachine(api.items(), tankItem);
 
         // Sample multiblock: bridge_marker on top of an iron block.
         SlimefunItemId markerId = SlimefunItemId.parse("slimefun:bridge_marker");
@@ -251,6 +279,10 @@ public class Slimefun {
         return energyFeBridge;
     }
 
+    public FluidNetworkCapBridge fluidCapBridge() {
+        return fluidCapBridge;
+    }
+
     public SlimefunApi getApi() {
         return api;
     }
@@ -265,6 +297,10 @@ public class Slimefun {
             throw new IllegalStateException("Slimefun is not loaded yet");
         }
         return instance;
+    }
+
+    public static boolean isLoaded() {
+        return instance != null;
     }
 
     /**

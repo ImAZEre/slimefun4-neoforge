@@ -17,6 +17,7 @@ import io.github.imazere.slimefun.api.guide.PlayerResearchProgress;
 import io.github.imazere.slimefun.api.guide.Research;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.bridge.guide.GuideChestMenu;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
 
 /**
@@ -63,7 +64,7 @@ public final class SlimefunCommands {
         source.sendSuccess(
                 () -> Component.literal("  /slimefun unlock <id> — unlock a research (costs XP)"), false);
         source.sendSuccess(
-                () -> Component.literal("  /slimefun guide — open logical guide session (home)"), false);
+                () -> Component.literal("  /slimefun guide — open guide chest UI (home)"), false);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -210,13 +211,11 @@ public final class SlimefunCommands {
             source.sendFailure(Component.literal("Only players can open the guide."));
             return 0;
         }
-        GuideBookSession session = Slimefun.api().guide().openBook(player.getUUID());
-        session.openHome();
+        GuideBookSession session = GuideChestMenu.openSession(player);
+        GuideChestMenu.open(player, session);
         source.sendSuccess(
                 () -> Component.literal(
-                        "Guide session opened at "
-                                + session.pageType()
-                                + " ("
+                        "Guide opened ("
                                 + session.visibleGroups().size()
                                 + " groups, "
                                 + session.visibleResearches().size()

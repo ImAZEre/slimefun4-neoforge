@@ -29,9 +29,13 @@ Gameplay bridges (Minecraft binding) live under `io.github.imazere.slimefun.brid
 | `bridge.energy` | FE (`EnergyHandler`) stubs over `EnergyNetwork` nodes |
 | `bridge.command` | `/slimefun items|bindings|groups|researches|unlock|progress|guide` |
 | `bridge.world` | `LevelWorldEnvironmentView` |
-| `bridge.combat` | LivingDamage → `CombatRegistry` |
+| `bridge.fluid` | `FluidTankHandler` / `FluidNetworkCapBridge` (Fluid.BLOCK caps) |
+| `bridge.combat` | LivingDamage → `CombatRegistry`; `ProjectileSpawner` + NBT tag |
 | `bridge.food` | Item finish → `FoodRegistry` effects |
-| `registry` | `ModItems` / `ModBlocks` / `ModBlockEntities` deferred registers |
+| `bridge.worldgen` | Registry-driven ore/plant features + datapack biome modifiers |
+| `bridge.guide` | Research SavedData + chest guide UI |
+| `bridge.persistence` | WorldPersistenceHooks ↔ SavedData (barrel/warp) |
+| `registry` | `ModItems` / `ModBlocks` / `ModBlockEntities` / `ModFeatureTypes` |
 
 Facade: `SlimefunApi` (from `Slimefun.api()` once the mod is loaded).
 Bridges: `Slimefun.getInstance().itemBridge()` / `energyFeBridge()`.
@@ -49,12 +53,13 @@ Bridges: `Slimefun.getInstance().itemBridge()` / `energyFeBridge()`.
 - **Tick budget:** `ServerTickEvent.Post` runs `MachineTickScheduler.runTick()` once per server tick.
 - **Persistence:** payloads carry a schema version (`PersistenceVersion.CURRENT`). Machine BEs
   also persist energy UUID + stored SF on the block entity itself.
-- **Guide:** groups/researches + per-player unlock progress; `/slimefun unlock|progress|guide`. Chest book GUI still deferred.
+- **Guide:** groups/researches + per-player unlock progress (SavedData); `/slimefun guide` opens chest UI.
 - **Block menus:** register a `BlockMenuPreset`, place opens a chest-sized GUI; item capability on the BE.
 - **Multiblocks:** register a pattern + handler; right-click on the origin block matches and dispatches.
-- **Fluids / env:** `FluidNetwork` graph + `WorldEnvironmentView` for generator checks; Level bridge available.
-- **Combat / food:** registries + NeoForge damage/eat bridges for Warfare and food addons.
-- **Networks / worldgen:** wireless topology + storage pools; ore/plant/structure defs (biome-modifier wiring later).
+- **Fluids / env:** `PlacedMachineContext.environment()` + Level view; Fluid.BLOCK caps over tanks; per-placement fluid/storage/wireless.
+- **Combat / food:** registries + projectile spawn/NBT + NeoForge damage/eat bridges.
+- **Networks / worldgen:** wireless transfer helper + storage pools; registry-driven features via datapack biome modifiers.
+- **Persistence:** research unlocks + barrel/warp keys mirrored into overworld SavedData.
 
 ## Versions
 

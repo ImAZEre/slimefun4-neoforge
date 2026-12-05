@@ -29,17 +29,21 @@ import org.jspecify.annotations.Nullable;
 
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.fluid.FluidStack;
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
 import io.github.imazere.slimefun.api.inventory.BlockMenuPreset;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.machine.PlacedMachine;
+import io.github.imazere.slimefun.api.machine.PlacementExtras;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
 import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
+import io.github.imazere.slimefun.bridge.world.LevelWorldEnvironmentView;
 import io.github.imazere.slimefun.registry.ModBlockEntities;
 
 /**
@@ -51,10 +55,17 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     private static final String TAG_ENERGY_ID = "energy_id";
     private static final String TAG_STORED = "energy_stored";
     private static final String TAG_INVENTORY = "inventory";
+    private static final String TAG_FLUID_ID = "fluid_tank_id";
+    private static final String TAG_FLUID_TYPE = "fluid_type";
+    private static final String TAG_FLUID_AMOUNT = "fluid_amount";
+    private static final String TAG_STORAGE_ID = "storage_id";
+    private static final String TAG_WIRELESS_ID = "wireless_id";
+    private static final String TAG_WIRELESS_CHANNEL = "wireless_channel";
 
     private SlimefunItemId slimefunId;
     private @Nullable UUID persistedEnergyId;
     private long persistedStored;
+    private PlacementExtras persistedExtras = PlacementExtras.EMPTY;
     private boolean attached;
     private @Nullable PlacedMachine placed;
     private @Nullable MachineInventory inventory;
@@ -112,6 +123,15 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         return inventory == null ? null : inventory.asHandler();
     }
 
+    public @Nullable ResourceHandler<FluidResource> getFluidHandler(@Nullable Direction side) {
+        if (placed == null) {
+            return null;
+        }
+        return placed.fluidTankId()
+                .flatMap(id -> Slimefun.getInstance().fluidCapBridge().getHandler(id))
+                .orElse(null);
+    }
+
     public MachineLocation machineLocation() {
         Level level = Objects.requireNonNull(getLevel(), "level");
         String dimension = level.dimension().identifier().toString();
@@ -140,9 +160,19 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             if (definition.isEmpty()) {
                 Slimefun.LOGGER.warn("No machine definition for placed block {}", slimefunId);
             } else {
-                placed = tracker.place(definition.get(), location, persistedEnergyId, persistedStored);
+                LevelWorldEnvironmentView env = new LevelWorldEnvironmentView(level);
+                placed = tracker.place(
+                        definition.get(),
+                        location,
+                        persistedEnergyId,
+                        persistedStored,
+                        env,
+                        persistedExtras);
                 placed.energyId()
                         .ifPresent(id -> Slimefun.getInstance().energyFeBridge().wrapExisting(id));
+                placed.fluidTankId()
+                        .ifPresent(id ->
+                                Slimefun.getInstance().fluidCapBridge().wrapExisting(id));
             }
         }
         attached = true;
@@ -185,6 +215,9 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             persistedEnergyId = id;
             Slimefun.getInstance().energyFeBridge().invalidate(id);
         });
+        persistedExtras = placed.snapshotExtras();
+        placed.fluidTankId()
+                .ifPresent(id -> Slimefun.getInstance().fluidCapBridge().invalidate(id));
     }
 
     private void dropInventory() {
@@ -273,6 +306,7 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putString(TAG_ITEM_ID, slimefunId.toString());
+        PlacementExtras extras = placed != null ? placed.snapshotExtras() : persistedExtras;
         if (placed != null) {
             placed.energyId().ifPresent(id -> output.putString(TAG_ENERGY_ID, id.toString()));
             placed.energy().ifPresent(node -> output.putLong(TAG_STORED, node.stored()));
@@ -282,6 +316,15 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             }
             output.putLong(TAG_STORED, persistedStored);
         }
+        extras.fluidTankId().ifPresent(id -> output.putString(TAG_FLUID_ID, id.toString()));
+        extras.fluidId().ifPresent(id -> output.putString(TAG_FLUID_TYPE, id));
+        if (extras.fluidStoredMb() > 0) {
+            output.putLong(TAG_FLUID_AMOUNT, extras.fluidStoredMb());
+        }
+        extras.storageId().ifPresent(id -> output.putString(TAG_STORAGE_ID, id.toString()));
+        extras.wirelessId().ifPresent(id -> output.putString(TAG_WIRELESS_ID, id.toString()));
+        extras.wirelessChannelId()
+                .ifPresent(id -> output.putString(TAG_WIRELESS_CHANNEL, id.toString()));
         if (inventory != null) {
             inventory.saveItems(output, TAG_INVENTORY);
         }
@@ -293,6 +336,28 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         input.getString(TAG_ITEM_ID).ifPresent(raw -> slimefunId = SlimefunItemId.parse(raw));
         persistedEnergyId = input.getString(TAG_ENERGY_ID).map(UUID::fromString).orElse(null);
         persistedStored = input.getLongOr(TAG_STORED, 0L);
+        UUID fluidId = input.getString(TAG_FLUID_ID).map(UUID::fromString).orElse(null);
+        String fluidType = input.getString(TAG_FLUID_TYPE).orElse(null);
+        long fluidAmount = input.getLongOr(TAG_FLUID_AMOUNT, 0L);
+        UUID storageId = input.getString(TAG_STORAGE_ID).map(UUID::fromString).orElse(null);
+        UUID wirelessId = input.getString(TAG_WIRELESS_ID).map(UUID::fromString).orElse(null);
+        UUID wirelessChannel =
+                input.getString(TAG_WIRELESS_CHANNEL).map(UUID::fromString).orElse(null);
+        FluidStack fluidContent =
+                fluidType == null || fluidAmount <= 0
+                        ? FluidStack.EMPTY
+                        : FluidStack.of(fluidType, fluidAmount);
+        PlacementExtras extras = PlacementExtras.EMPTY;
+        if (fluidId != null) {
+            extras = extras.withFluid(fluidId, fluidContent);
+        }
+        if (storageId != null) {
+            extras = extras.withStorage(storageId);
+        }
+        if (wirelessId != null) {
+            extras = extras.withWireless(wirelessId, wirelessChannel);
+        }
+        persistedExtras = extras;
         // Inventory contents applied after ensureInventory creates the container.
         pendingInventory = input.list(TAG_INVENTORY, ItemStack.CODEC).orElse(null);
     }

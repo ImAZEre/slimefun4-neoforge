@@ -14,9 +14,15 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 public final class PlayerResearchProgress {
     private final UUID playerId;
     private final Set<SlimefunItemId> unlocked = new LinkedHashSet<>();
+    private final Runnable onChange;
 
     public PlayerResearchProgress(UUID playerId) {
+        this(playerId, null);
+    }
+
+    public PlayerResearchProgress(UUID playerId, Runnable onChange) {
         this.playerId = Objects.requireNonNull(playerId, "playerId");
+        this.onChange = onChange;
     }
 
     public UUID playerId() {
@@ -35,11 +41,19 @@ public final class PlayerResearchProgress {
      * Marks a research unlocked without XP checks (commands / persistence restore).
      */
     public boolean grant(SlimefunItemId researchId) {
-        return unlocked.add(Objects.requireNonNull(researchId, "researchId"));
+        boolean added = unlocked.add(Objects.requireNonNull(researchId, "researchId"));
+        if (added) {
+            notifyChanged();
+        }
+        return added;
     }
 
     public boolean revoke(SlimefunItemId researchId) {
-        return unlocked.remove(Objects.requireNonNull(researchId, "researchId"));
+        boolean removed = unlocked.remove(Objects.requireNonNull(researchId, "researchId"));
+        if (removed) {
+            notifyChanged();
+        }
+        return removed;
     }
 
     /**
@@ -59,6 +73,7 @@ public final class PlayerResearchProgress {
             return 0;
         }
         unlocked.add(research.id());
+        notifyChanged();
         return research.cost();
     }
 
@@ -69,5 +84,11 @@ public final class PlayerResearchProgress {
         Objects.requireNonNull(researches, "researches");
         Objects.requireNonNull(itemId, "itemId");
         return researches.byUnlockedItem(itemId).map(r -> isUnlocked(r.id())).orElse(true);
+    }
+
+    private void notifyChanged() {
+        if (onChange != null) {
+            onChange.run();
+        }
     }
 }

@@ -1,0 +1,15 @@
+{
+  "feature": "slimefun:registry_plants",
+  "placement": [
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:heightmap",
+      "heightmap": "motion_blocking_no_leaves"
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

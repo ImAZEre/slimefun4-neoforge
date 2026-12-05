@@ -40,5 +40,9 @@ public final class MachineGameEvents {
                 Capabilities.Item.BLOCK,
                 ModBlockEntities.MACHINE.get(),
                 MachineBlockEntity::getItemHandler);
+        event.registerBlockEntity(
+                Capabilities.Fluid.BLOCK,
+                ModBlockEntities.MACHINE.get(),
+                MachineBlockEntity::getFluidHandler);
     }
 }
