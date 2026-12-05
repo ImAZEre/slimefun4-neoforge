@@ -19,6 +19,11 @@ import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.api.multiblock.MultiblockDefinition;
 import io.github.imazere.slimefun.api.multiblock.MultiblockPattern;
 import io.github.imazere.slimefun.api.multiblock.StructureBlockMatcher;
+import io.github.imazere.slimefun.api.recipe.RecipeType;
+import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
+import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
+import io.github.imazere.slimefun.api.guide.Research;
+import io.github.imazere.slimefun.api.guide.ItemGroup;
 import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
@@ -57,7 +62,7 @@ public class Slimefun {
         registerBridgeSamples();
 
         LOGGER.info(
-                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, mod id: {})",
+                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, groups={}, researches={}, recipes={}, mod id: {})",
                 api.items().size(),
                 itemBridge.size(),
                 api.machineDefinitions().size(),
@@ -66,6 +71,9 @@ public class Slimefun {
                 api.listeners().itemUseListenerCount()
                         + api.listeners().blockInteractListenerCount()
                         + api.listeners().breakListenerCount(),
+                api.guide().itemGroups().size(),
+                api.guide().researches().size(),
+                api.recipes().size(),
                 MOD_ID);
     }
 
@@ -141,6 +149,32 @@ public class Slimefun {
                             context.z());
                     return false;
                 });
+
+        SlimefunItemId bridgeGroupId = SlimefunItemId.parse("slimefun:guide_bridge");
+        api.guide()
+                .itemGroups()
+                .register(ItemGroup.builder(bridgeGroupId)
+                        .displayName("Bridge Samples")
+                        .tier(0)
+                        .items(markerId, dustId, generatorId)
+                        .build());
+
+        SlimefunItemId researchId = SlimefunItemId.parse("slimefun:research_bridge");
+        api.guide()
+                .researches()
+                .register(Research.builder(researchId)
+                        .displayName("Bridge Basics")
+                        .cost(10)
+                        .unlock(markerId, dustId, generatorId)
+                        .build());
+
+        // Sample recipe: cobblestone (vanilla) + bridge_dust -> bridge_marker
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        markerId,
+                        RecipeType.ENHANCED_CRAFTING_TABLE,
+                        RecipeIngredient.ofVanilla("minecraft:cobblestone"),
+                        RecipeIngredient.ofSlimefun(dustId)));
     }
 
     public MinecraftItemBridge itemBridge() {

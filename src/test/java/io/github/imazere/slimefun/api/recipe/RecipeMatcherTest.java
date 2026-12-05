@@ -1,0 +1,83 @@
+package io.github.imazere.slimefun.api.recipe;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+
+class RecipeMatcherTest {
+    @Test
+    void matchesVanillaAndSlimefunShapeless() {
+        SlimefunItemId dust = SlimefunItemId.parse("slimefun:bridge_dust");
+        SlimefunItemId marker = SlimefunItemId.parse("slimefun:bridge_marker");
+        SlimefunRecipe recipe = SlimefunRecipe.ofIngredients(
+                marker,
+                RecipeType.ENHANCED_CRAFTING_TABLE,
+                RecipeIngredient.ofVanilla("minecraft:cobblestone"),
+                RecipeIngredient.ofSlimefun(dust));
+
+        List<LogicalItemStack> offered = List.of(
+                LogicalItemStack.ofSlimefun(dust, 1),
+                LogicalItemStack.ofVanilla("minecraft:cobblestone", 1));
+        assertTrue(RecipeMatcher.matchesShapeless(recipe, offered));
+
+        assertFalse(RecipeMatcher.matchesShapeless(
+                recipe, List.of(LogicalItemStack.ofVanilla("minecraft:cobblestone", 1))));
+    }
+
+    @Test
+    void eitherIngredientAcceptsVanillaOrSlimefun() {
+        SlimefunItemId cobble1 = SlimefunItemId.parse("slimefun:cobble_1");
+        SlimefunItemId out = SlimefunItemId.parse("slimefun:cobble_2");
+        SlimefunRecipe recipe = SlimefunRecipe.ofIngredients(
+                out,
+                RecipeType.MACHINE,
+                RecipeIngredient.either(cobble1, "minecraft:cobblestone"));
+
+        assertTrue(RecipeMatcher.matchesShapeless(
+                recipe, List.of(LogicalItemStack.ofVanilla("minecraft:cobblestone", 1))));
+        assertTrue(RecipeMatcher.matchesShapeless(
+                recipe, List.of(LogicalItemStack.ofSlimefun(cobble1, 1))));
+        assertFalse(RecipeMatcher.matchesShapeless(
+                recipe, List.of(LogicalItemStack.ofVanilla("minecraft:stone", 1))));
+    }
+
+    @Test
+    void registryFindShapeless() {
+        RecipeRegistry registry = new RecipeRegistry();
+        SlimefunItemId dust = SlimefunItemId.parse("slimefun:bridge_dust");
+        SlimefunItemId marker = SlimefunItemId.parse("slimefun:bridge_marker");
+        SlimefunRecipe recipe = SlimefunRecipe.ofIngredients(
+                marker,
+                RecipeType.GRIND_STONE,
+                RecipeIngredient.ofVanilla("minecraft:cobblestone", 2),
+                RecipeIngredient.ofSlimefun(dust));
+        registry.register(recipe);
+
+        Optional<SlimefunRecipe> found = registry.findShapeless(
+                RecipeType.GRIND_STONE,
+                List.of(
+                        LogicalItemStack.ofVanilla("minecraft:cobblestone", 2),
+                        LogicalItemStack.ofSlimefun(dust, 1)));
+        assertTrue(found.isPresent());
+        assertEquals(marker, found.get().result());
+    }
+
+    @Test
+    void legacySlimefunIdConstructorStillWorks() {
+        SlimefunRecipe recipe = new SlimefunRecipe(
+                SlimefunItemId.parse("slimefun:out"),
+                RecipeType.NULL,
+                List.of(SlimefunItemId.parse("slimefun:in")));
+        assertEquals(1, recipe.ingredients().size());
+        assertTrue(RecipeMatcher.matchesShapeless(
+                recipe, List.of(LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:in"), 1))));
+    }
+}

@@ -16,7 +16,7 @@ import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
 /**
  * Minimal in-game guide commands: list registered Slimefun items and Minecraft bindings.
  *
- * <p>Commands: {@code /slimefun}, {@code /slimefun items}, {@code /slimefun bindings}.
+ * <p>Commands: {@code /slimefun}, {@code /slimefun items}, {@code /slimefun bindings}, {@code /slimefun groups}, {@code /slimefun researches}.
  */
 public final class SlimefunCommands {
     private SlimefunCommands() {}
@@ -30,7 +30,9 @@ public final class SlimefunCommands {
                 Commands.literal("slimefun")
                         .executes(SlimefunCommands::help)
                         .then(Commands.literal("items").executes(SlimefunCommands::listItems))
-                        .then(Commands.literal("bindings").executes(SlimefunCommands::listBindings)));
+                        .then(Commands.literal("bindings").executes(SlimefunCommands::listBindings))
+                        .then(Commands.literal("groups").executes(SlimefunCommands::listGroups))
+                        .then(Commands.literal("researches").executes(SlimefunCommands::listResearches)));
     }
 
     private static int help(CommandContext<CommandSourceStack> context) {
@@ -39,6 +41,10 @@ public final class SlimefunCommands {
         source.sendSuccess(() -> Component.literal("  /slimefun items — list registered Slimefun items"), false);
         source.sendSuccess(
                 () -> Component.literal("  /slimefun bindings — list Minecraft item/block bindings"), false);
+        source.sendSuccess(
+                () -> Component.literal("  /slimefun groups — list guide ItemGroups"), false);
+        source.sendSuccess(
+                () -> Component.literal("  /slimefun researches — list research stubs"), false);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -75,5 +81,40 @@ public final class SlimefunCommands {
                     () -> Component.literal("  - " + binding.id() + " (" + kind + ")"), false);
         });
         return bindings.size();
+    }
+
+    private static int listGroups(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        var groups = Slimefun.api().guide().itemGroups().all();
+        if (groups.isEmpty()) {
+            source.sendSuccess(() -> Component.literal("No ItemGroups registered."), false);
+            return Command.SINGLE_SUCCESS;
+        }
+        source.sendSuccess(
+                () -> Component.literal("Guide ItemGroups (" + groups.size() + "):"), false);
+        for (var group : groups) {
+            String parent = group.parentId().map(id -> " parent=" + id).orElse("");
+            String line = "  - " + group.id() + " — " + group.displayName()
+                    + " [" + group.items().size() + " items]" + parent;
+            source.sendSuccess(() -> Component.literal(line), false);
+        }
+        return groups.size();
+    }
+
+    private static int listResearches(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        var researches = Slimefun.api().guide().researches().all();
+        if (researches.isEmpty()) {
+            source.sendSuccess(() -> Component.literal("No researches registered."), false);
+            return Command.SINGLE_SUCCESS;
+        }
+        source.sendSuccess(
+                () -> Component.literal("Researches (" + researches.size() + "):"), false);
+        for (var research : researches) {
+            String line = "  - " + research.id() + " — " + research.displayName()
+                    + " (cost=" + research.cost() + ", unlocks=" + research.unlockedItems().size() + ")";
+            source.sendSuccess(() -> Component.literal(line), false);
+        }
+        return researches.size();
     }
 }

@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import io.github.imazere.slimefun.api.energy.EnergyNetwork;
 import io.github.imazere.slimefun.api.event.AddonListenerRegistry;
+import io.github.imazere.slimefun.api.guide.GuideIndex;
 import io.github.imazere.slimefun.api.inventory.BlockMenuRegistry;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
 import io.github.imazere.slimefun.api.machine.MachineDefinitionRegistry;
@@ -30,6 +31,7 @@ public final class SlimefunApi {
     private final BlockMenuRegistry menus;
     private final MultiblockRegistry multiblocks;
     private final AddonListenerRegistry listeners;
+    private final GuideIndex guide;
 
     public SlimefunApi(
             ItemRegistry items,
@@ -41,7 +43,8 @@ public final class SlimefunApi {
             WorldMachineTracker worldMachines,
             BlockMenuRegistry menus,
             MultiblockRegistry multiblocks,
-            AddonListenerRegistry listeners) {
+            AddonListenerRegistry listeners,
+            GuideIndex guide) {
         this.items = Objects.requireNonNull(items, "items");
         this.recipes = Objects.requireNonNull(recipes, "recipes");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
@@ -52,6 +55,7 @@ public final class SlimefunApi {
         this.menus = Objects.requireNonNull(menus, "menus");
         this.multiblocks = Objects.requireNonNull(multiblocks, "multiblocks");
         this.listeners = Objects.requireNonNull(listeners, "listeners");
+        this.guide = Objects.requireNonNull(guide, "guide");
     }
 
     public static SlimefunApi createDefault() {
@@ -65,6 +69,7 @@ public final class SlimefunApi {
         BlockMenuRegistry menus = new BlockMenuRegistry();
         MultiblockRegistry multiblocks = new MultiblockRegistry();
         AddonListenerRegistry listeners = new AddonListenerRegistry();
+        GuideIndex guide = GuideIndex.createDefault();
         return new SlimefunApi(
                 items,
                 recipes,
@@ -75,7 +80,8 @@ public final class SlimefunApi {
                 worldMachines,
                 menus,
                 multiblocks,
-                listeners);
+                listeners,
+                guide);
     }
 
     public ItemRegistry items() {
@@ -116,5 +122,9 @@ public final class SlimefunApi {
 
     public AddonListenerRegistry listeners() {
         return listeners;
+    }
+
+    public GuideIndex guide() {
+        return guide;
     }
 }
