@@ -2,17 +2,23 @@ package io.github.imazere.slimefun.api;
 
 import java.util.Objects;
 
+import io.github.imazere.slimefun.api.combat.CombatRegistry;
 import io.github.imazere.slimefun.api.energy.EnergyNetwork;
 import io.github.imazere.slimefun.api.event.AddonListenerRegistry;
+import io.github.imazere.slimefun.api.fluid.FluidNetwork;
+import io.github.imazere.slimefun.api.food.FoodRegistry;
 import io.github.imazere.slimefun.api.guide.GuideIndex;
 import io.github.imazere.slimefun.api.inventory.BlockMenuRegistry;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
 import io.github.imazere.slimefun.api.machine.MachineDefinitionRegistry;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
 import io.github.imazere.slimefun.api.multiblock.MultiblockRegistry;
+import io.github.imazere.slimefun.api.network.StorageNetworkRegistry;
+import io.github.imazere.slimefun.api.network.WirelessNetwork;
 import io.github.imazere.slimefun.api.persistence.WorldPersistenceHooks;
 import io.github.imazere.slimefun.api.recipe.RecipeRegistry;
 import io.github.imazere.slimefun.api.tick.MachineTickScheduler;
+import io.github.imazere.slimefun.api.worldgen.WorldgenRegistry;
 
 /**
  * Facade exposing core API services to addons.
@@ -32,6 +38,12 @@ public final class SlimefunApi {
     private final MultiblockRegistry multiblocks;
     private final AddonListenerRegistry listeners;
     private final GuideIndex guide;
+    private final FluidNetwork fluids;
+    private final CombatRegistry combat;
+    private final FoodRegistry foods;
+    private final WirelessNetwork wireless;
+    private final StorageNetworkRegistry storage;
+    private final WorldgenRegistry worldgen;
 
     public SlimefunApi(
             ItemRegistry items,
@@ -44,7 +56,13 @@ public final class SlimefunApi {
             BlockMenuRegistry menus,
             MultiblockRegistry multiblocks,
             AddonListenerRegistry listeners,
-            GuideIndex guide) {
+            GuideIndex guide,
+            FluidNetwork fluids,
+            CombatRegistry combat,
+            FoodRegistry foods,
+            WirelessNetwork wireless,
+            StorageNetworkRegistry storage,
+            WorldgenRegistry worldgen) {
         this.items = Objects.requireNonNull(items, "items");
         this.recipes = Objects.requireNonNull(recipes, "recipes");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
@@ -56,6 +74,12 @@ public final class SlimefunApi {
         this.multiblocks = Objects.requireNonNull(multiblocks, "multiblocks");
         this.listeners = Objects.requireNonNull(listeners, "listeners");
         this.guide = Objects.requireNonNull(guide, "guide");
+        this.fluids = Objects.requireNonNull(fluids, "fluids");
+        this.combat = Objects.requireNonNull(combat, "combat");
+        this.foods = Objects.requireNonNull(foods, "foods");
+        this.wireless = Objects.requireNonNull(wireless, "wireless");
+        this.storage = Objects.requireNonNull(storage, "storage");
+        this.worldgen = Objects.requireNonNull(worldgen, "worldgen");
     }
 
     public static SlimefunApi createDefault() {
@@ -70,6 +94,12 @@ public final class SlimefunApi {
         MultiblockRegistry multiblocks = new MultiblockRegistry();
         AddonListenerRegistry listeners = new AddonListenerRegistry();
         GuideIndex guide = GuideIndex.createDefault();
+        FluidNetwork fluids = new FluidNetwork();
+        CombatRegistry combat = new CombatRegistry();
+        FoodRegistry foods = new FoodRegistry();
+        WirelessNetwork wireless = new WirelessNetwork();
+        StorageNetworkRegistry storage = new StorageNetworkRegistry();
+        WorldgenRegistry worldgen = new WorldgenRegistry();
         return new SlimefunApi(
                 items,
                 recipes,
@@ -81,7 +111,13 @@ public final class SlimefunApi {
                 menus,
                 multiblocks,
                 listeners,
-                guide);
+                guide,
+                fluids,
+                combat,
+                foods,
+                wireless,
+                storage,
+                worldgen);
     }
 
     public ItemRegistry items() {
@@ -126,5 +162,29 @@ public final class SlimefunApi {
 
     public GuideIndex guide() {
         return guide;
+    }
+
+    public FluidNetwork fluids() {
+        return fluids;
+    }
+
+    public CombatRegistry combat() {
+        return combat;
+    }
+
+    public FoodRegistry foods() {
+        return foods;
+    }
+
+    public WirelessNetwork wireless() {
+        return wireless;
+    }
+
+    public StorageNetworkRegistry storage() {
+        return storage;
+    }
+
+    public WorldgenRegistry worldgen() {
+        return worldgen;
     }
 }

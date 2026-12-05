@@ -15,12 +15,22 @@ Gameplay bridges (Minecraft binding) live under `io.github.imazere.slimefun.brid
 | `api.inventory` | `BlockMenuPreset`, `BlockMenu`, `LogicalItemStack` |
 | `api.multiblock` | Patterns, matcher, interaction handlers |
 | `api.persistence` | Versioned `WorldPersistenceHooks` / `PersistedPayload` |
+| `api.fluid` | `FluidStack` / `FluidTank` / `FluidNetwork` |
+| `api.world` | `WorldEnvironmentView` (water/lava/weather/sky) |
+| `api.combat` | Projectiles, damage listeners, tool damage modifiers |
+| `api.food` | Hunger / saturation / potion food components |
+| `api.network` | Wireless channels + `StorageNetwork` (MSS-style) |
+| `api.worldgen` | Ore / plant / structure feature registration |
+| `api.guide` | ItemGroups, researches, player unlock + guide session |
 | `bridge.item` | `MinecraftItemBridge` — SlimefunItem ↔ NeoForge Item/Block/MachineBlock |
 | `bridge.machine` | `MachineBlock` / `MachineBlockEntity`, server tick + FE/item caps |
 | `bridge.inventory` | `MachineInventory`, `LogicalItemStackBridge`, chest GUI open |
 | `bridge.multiblock` | Level world view + right-click detection |
 | `bridge.energy` | FE (`EnergyHandler`) stubs over `EnergyNetwork` nodes |
-| `bridge.command` | `/slimefun items` / `/slimefun bindings` |
+| `bridge.command` | `/slimefun items|bindings|groups|researches|unlock|progress|guide` |
+| `bridge.world` | `LevelWorldEnvironmentView` |
+| `bridge.combat` | LivingDamage → `CombatRegistry` |
+| `bridge.food` | Item finish → `FoodRegistry` effects |
 | `registry` | `ModItems` / `ModBlocks` / `ModBlockEntities` deferred registers |
 
 Facade: `SlimefunApi` (from `Slimefun.api()` once the mod is loaded).
@@ -39,10 +49,12 @@ Bridges: `Slimefun.getInstance().itemBridge()` / `energyFeBridge()`.
 - **Tick budget:** `ServerTickEvent.Post` runs `MachineTickScheduler.runTick()` once per server tick.
 - **Persistence:** payloads carry a schema version (`PersistenceVersion.CURRENT`). Machine BEs
   also persist energy UUID + stored SF on the block entity itself.
-- **Guide:** `/slimefun items` lists the logical registry; `/slimefun bindings` lists Minecraft binds. Full guide UI is later.
+- **Guide:** groups/researches + per-player unlock progress; `/slimefun unlock|progress|guide`. Chest book GUI still deferred.
 - **Block menus:** register a `BlockMenuPreset`, place opens a chest-sized GUI; item capability on the BE.
 - **Multiblocks:** register a pattern + handler; right-click on the origin block matches and dispatches.
-- **Not in this cut:** addon event listeners, research/ItemGroup, full recipe matching.
+- **Fluids / env:** `FluidNetwork` graph + `WorldEnvironmentView` for generator checks; Level bridge available.
+- **Combat / food:** registries + NeoForge damage/eat bridges for Warfare and food addons.
+- **Networks / worldgen:** wireless topology + storage pools; ore/plant/structure defs (biome-modifier wiring later).
 
 ## Versions
 

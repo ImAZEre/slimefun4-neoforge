@@ -10,7 +10,7 @@ import java.util.Optional;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
- * Registers {@link Research} stubs for later player unlock wiring.
+ * Registers {@link Research} definitions for player unlock via {@link ResearchProgressStore}.
  */
 public final class ResearchRegistry {
     private final Map<SlimefunItemId, Research> researches = new LinkedHashMap<>();

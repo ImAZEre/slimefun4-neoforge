@@ -1,0 +1,41 @@
+package io.github.imazere.slimefun.api.world;
+
+import java.util.Optional;
+
+/**
+ * Loader-agnostic snapshot/query surface for world environment checks used by generators and
+ * machines (water/lava adjacency, height, weather, sky access).
+ *
+ * <p>Bridges supply a live view over a Minecraft {@code Level}; unit tests use in-memory stubs.
+ */
+public interface WorldEnvironmentView {
+    /** Dimension / level id (e.g. {@code minecraft:overworld}). */
+    String dimension();
+
+    boolean isWaterlogged(int x, int y, int z);
+
+    /**
+     * True when the block at the position is (or contains) the requested fluid kind.
+     *
+     * <p>{@link FluidKind#ANY} matches water or lava (including waterlogged water).
+     */
+    boolean hasFluid(int x, int y, int z, FluidKind kind);
+
+    /** Counts neighbouring blocks (6-adjacent) that match {@code kind}. */
+    int countAdjacentFluid(int x, int y, int z, FluidKind kind);
+
+    /** Highest non-air motion-blocking height at column {@code (x, z)}, if known. */
+    Optional<Integer> height(int x, int z);
+
+    boolean isRaining();
+
+    boolean isThundering();
+
+    boolean canSeeSky(int x, int y, int z);
+
+    /** Sky / block light at the position when available (0–15). */
+    Optional<Integer> lightLevel(int x, int y, int z);
+
+    /** Biome registry id when available (e.g. {@code minecraft:plains}). */
+    Optional<String> biomeId(int x, int y, int z);
+}
