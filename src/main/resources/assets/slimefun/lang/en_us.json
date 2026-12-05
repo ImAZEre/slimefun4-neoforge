@@ -1,3 +1,6 @@
 {
-  "mod.slimefun": "Slimefun"
+  "mod.slimefun": "Slimefun",
+  "block.slimefun.bridge_marker": "Bridge Marker",
+  "item.slimefun.bridge_marker": "Bridge Marker",
+  "item.slimefun.bridge_dust": "Bridge Dust"
 }
