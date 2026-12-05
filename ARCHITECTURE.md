@@ -11,11 +11,13 @@ Gameplay bridges (Minecraft binding) live under `io.github.imazere.slimefun.brid
 | `api.recipe` | `RecipeType`, `SlimefunRecipe`, `RecipeRegistry` (stubs) |
 | `api.tick` | `TickingMachine`, `TickBudget`, `MachineTickScheduler` |
 | `api.energy` | `EnergyNode`, `EnergyNetwork` transfer stubs |
+| `api.machine` | `MachineDefinition`, `WorldMachineTracker`, place lifecycle |
 | `api.persistence` | Versioned `WorldPersistenceHooks` / `PersistedPayload` |
-| `bridge.item` | `MinecraftItemBridge` — SlimefunItem ↔ NeoForge Item/Block |
+| `bridge.item` | `MinecraftItemBridge` — SlimefunItem ↔ NeoForge Item/Block/MachineBlock |
+| `bridge.machine` | `MachineBlock` / `MachineBlockEntity`, server tick + FE caps |
 | `bridge.energy` | FE (`EnergyHandler`) stubs over `EnergyNetwork` nodes |
 | `bridge.command` | `/slimefun items` / `/slimefun bindings` |
-| `registry` | `ModItems` / `ModBlocks` deferred registers |
+| `registry` | `ModItems` / `ModBlocks` / `ModBlockEntities` deferred registers |
 
 Facade: `SlimefunApi` (from `Slimefun.api()` once the mod is loaded).
 Bridges: `Slimefun.getInstance().itemBridge()` / `energyFeBridge()`.
@@ -23,12 +25,18 @@ Bridges: `Slimefun.getInstance().itemBridge()` / `energyFeBridge()`.
 ## Design notes
 
 - **API-first:** addons depend on `api.*` types; Minecraft binding goes through `bridge.*`.
-- **Item/block bridge:** bind during mod construction into `DeferredRegister`s for the `slimefun` namespace. Sample entries: `slimefun:bridge_marker` (block+item), `slimefun:bridge_dust` (item).
-- **Energy FE bridge:** `EnergyNodeHandler` implements NeoForge `EnergyHandler`; `EnergyNetworkFeBridge` caches handlers per node. Default conversion is 1 SF = 1 FE. Block capability registration waits on machine BlockEntities.
-- **Tick budget:** machines share a per-tick cost budget with round-robin fairness.
-- **Persistence:** payloads carry a schema version (`PersistenceVersion.CURRENT`). Migrations are not implemented — incompatible versions are rejected.
+- **Item/block bridge:** bind during mod construction into `DeferredRegister`s. Use
+  `registerBoundMachine` for placeable machines (EntityBlock + shared `slimefun:machine` BE).
+- **World machines:** register a `MachineDefinition` (energy +/or logic factory), then bind a
+  machine block. On place/chunk-load the BE attaches into `WorldMachineTracker` (energy node +
+  ticker). Break/unload detaches. Sample: `slimefun:bridge_generator`.
+- **Energy FE bridge:** `EnergyNodeHandler` implements NeoForge `EnergyHandler`; machine BEs
+  expose `Capabilities.Energy.BLOCK`. Default conversion is 1 SF = 1 FE.
+- **Tick budget:** `ServerTickEvent.Post` runs `MachineTickScheduler.runTick()` once per server tick.
+- **Persistence:** payloads carry a schema version (`PersistenceVersion.CURRENT`). Machine BEs
+  also persist energy UUID + stored SF on the block entity itself.
 - **Guide:** `/slimefun items` lists the logical registry; `/slimefun bindings` lists Minecraft binds. Full guide UI is later.
-- **Not in this cut:** full recipe matching, world BlockEntity wiring, addon content packs.
+- **Not in this cut:** BlockMenu GUIs, multiblocks, addon event listeners, research/ItemGroup, full recipe matching.
 
 ## Versions
 

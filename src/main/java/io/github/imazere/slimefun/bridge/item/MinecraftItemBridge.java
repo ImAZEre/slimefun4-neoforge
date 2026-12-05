@@ -6,10 +6,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -17,6 +21,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.bridge.machine.MachineBlock;
+import io.github.imazere.slimefun.registry.ModBlockEntities;
 
 /**
  * Minimal binder from {@link SlimefunItem} definitions to NeoForge {@link Item}/{@link Block}
@@ -30,12 +36,27 @@ public final class MinecraftItemBridge {
     private final DeferredRegister.Items items;
     private final DeferredRegister.Blocks blocks;
     private final Map<SlimefunItemId, MinecraftItemBinding> bindings = new LinkedHashMap<>();
+    private final Consumer<DeferredBlock<? extends Block>> machineBlockCollector;
 
     public MinecraftItemBridge(
             String namespace, DeferredRegister.Items items, DeferredRegister.Blocks blocks) {
+        this(namespace, items, blocks, ModBlockEntities::addMachineBlock);
+    }
+
+    /**
+     * @param machineBlockCollector receives each machine block deferred holder so a
+     *     {@link net.minecraft.world.level.block.entity.BlockEntityType} can include them
+     */
+    public MinecraftItemBridge(
+            String namespace,
+            DeferredRegister.Items items,
+            DeferredRegister.Blocks blocks,
+            Consumer<DeferredBlock<? extends Block>> machineBlockCollector) {
         this.namespace = Objects.requireNonNull(namespace, "namespace");
         this.items = Objects.requireNonNull(items, "items");
         this.blocks = Objects.requireNonNull(blocks, "blocks");
+        this.machineBlockCollector =
+                Objects.requireNonNull(machineBlockCollector, "machineBlockCollector");
     }
 
     public String namespace() {
@@ -56,6 +77,14 @@ public final class MinecraftItemBridge {
     public MinecraftItemBinding registerBoundBlock(ItemRegistry registry, SlimefunItem item) {
         Objects.requireNonNull(registry, "registry").register(item);
         return bindBlock(item);
+    }
+
+    /**
+     * Registers {@code item} and binds a {@link MachineBlock} that hosts a machine BlockEntity.
+     */
+    public MinecraftItemBinding registerBoundMachine(ItemRegistry registry, SlimefunItem item) {
+        Objects.requireNonNull(registry, "registry").register(item);
+        return bindMachine(item);
     }
 
     /**
@@ -84,6 +113,24 @@ public final class MinecraftItemBridge {
         return binding;
     }
 
+    /**
+     * Binds an already-registered Slimefun item to a {@link MachineBlock} + block item and records
+     * the block for the shared machine BlockEntity type.
+     */
+    public synchronized MinecraftItemBinding bindMachine(SlimefunItem item) {
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        DeferredBlock<MachineBlock> deferredBlock = blocks.registerBlock(
+                id.path(),
+                properties -> new MachineBlock(properties, id),
+                MinecraftItemBridge::defaultMachineProperties);
+        machineBlockCollector.accept(deferredBlock);
+        DeferredItem<BlockItem> deferredItem = items.registerSimpleBlockItem(deferredBlock);
+        MinecraftItemBinding binding = MinecraftItemBinding.blockAndItem(id, deferredBlock, deferredItem);
+        bindings.put(id, binding);
+        return binding;
+    }
+
     public synchronized Optional<MinecraftItemBinding> get(SlimefunItemId id) {
         return Optional.ofNullable(bindings.get(Objects.requireNonNull(id, "id")));
     }
@@ -98,6 +145,14 @@ public final class MinecraftItemBridge {
 
     public synchronized int size() {
         return bindings.size();
+    }
+
+    private static BlockBehaviour.Properties defaultMachineProperties() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL)
+                .strength(2.5F, 6.0F)
+                .requiresCorrectToolForDrops()
+                .sound(SoundType.METAL);
     }
 
     private SlimefunItemId requireBindable(SlimefunItem item) {

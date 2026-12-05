@@ -17,18 +17,19 @@ MDK layout based on [NeoForgeMDKs/MDK-26.3-ModDevGradle](https://github.com/NeoF
 
 ## Status
 
-API foundations plus minimal gameplay bridges (no full content pack yet):
+API foundations plus gameplay bridges (no full content pack yet):
 
 - Item registry / `SlimefunItem` base
 - Recipe registration stubs
-- Machine tick scheduler with per-tick budget
-- Energy network graph stubs + FE (`EnergyHandler`) bridge
+- Machine tick scheduler with per-tick budget (driven by `ServerTickEvent`)
+- Energy network graph stubs + FE (`EnergyHandler`) bridge on machine BEs
+- World machine place → `MachineBlockEntity` / `WorldMachineTracker` wiring
 - Versioned world persistence hooks
-- Minecraft Item/Block binding via `MinecraftItemBridge`
+- Minecraft Item/Block/Machine binding via `MinecraftItemBridge`
 - In-game `/slimefun items` (and `/slimefun bindings`) listing command
 - See [ARCHITECTURE.md](ARCHITECTURE.md) for public API and bridge surfaces
 
-Full guide UI, machines, and addon content come in later waves.
+BlockMenu GUIs, multiblocks, guide/research UI, and addon content come next.
 
 ## Sibling repos
 

@@ -4,6 +4,8 @@ import java.util.Objects;
 
 import io.github.imazere.slimefun.api.energy.EnergyNetwork;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
+import io.github.imazere.slimefun.api.machine.MachineDefinitionRegistry;
+import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
 import io.github.imazere.slimefun.api.persistence.WorldPersistenceHooks;
 import io.github.imazere.slimefun.api.recipe.RecipeRegistry;
 import io.github.imazere.slimefun.api.tick.MachineTickScheduler;
@@ -20,27 +22,36 @@ public final class SlimefunApi {
     private final MachineTickScheduler ticker;
     private final EnergyNetwork energy;
     private final WorldPersistenceHooks persistence;
+    private final MachineDefinitionRegistry machineDefinitions;
+    private final WorldMachineTracker worldMachines;
 
     public SlimefunApi(
             ItemRegistry items,
             RecipeRegistry recipes,
             MachineTickScheduler ticker,
             EnergyNetwork energy,
-            WorldPersistenceHooks persistence) {
+            WorldPersistenceHooks persistence,
+            MachineDefinitionRegistry machineDefinitions,
+            WorldMachineTracker worldMachines) {
         this.items = Objects.requireNonNull(items, "items");
         this.recipes = Objects.requireNonNull(recipes, "recipes");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
         this.energy = Objects.requireNonNull(energy, "energy");
         this.persistence = Objects.requireNonNull(persistence, "persistence");
+        this.machineDefinitions = Objects.requireNonNull(machineDefinitions, "machineDefinitions");
+        this.worldMachines = Objects.requireNonNull(worldMachines, "worldMachines");
     }
 
     public static SlimefunApi createDefault() {
+        ItemRegistry items = new ItemRegistry();
+        RecipeRegistry recipes = new RecipeRegistry();
+        MachineTickScheduler ticker = new MachineTickScheduler();
+        EnergyNetwork energy = new EnergyNetwork();
+        WorldPersistenceHooks persistence = new WorldPersistenceHooks();
+        MachineDefinitionRegistry machineDefinitions = new MachineDefinitionRegistry();
+        WorldMachineTracker worldMachines = new WorldMachineTracker(energy, ticker);
         return new SlimefunApi(
-                new ItemRegistry(),
-                new RecipeRegistry(),
-                new MachineTickScheduler(),
-                new EnergyNetwork(),
-                new WorldPersistenceHooks());
+                items, recipes, ticker, energy, persistence, machineDefinitions, worldMachines);
     }
 
     public ItemRegistry items() {
@@ -61,5 +72,13 @@ public final class SlimefunApi {
 
     public WorldPersistenceHooks persistence() {
         return persistence;
+    }
+
+    public MachineDefinitionRegistry machineDefinitions() {
+        return machineDefinitions;
+    }
+
+    public WorldMachineTracker worldMachines() {
+        return worldMachines;
     }
 }
