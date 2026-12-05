@@ -9,11 +9,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+
 /**
  * Registers recipe types and recipe stubs for later crafting / machine wiring.
  *
- * <p>This is intentionally a stub API: recipes are stored and queryable, but no crafting
- * simulation or JEI bridge is implemented yet.
+ * <p>Recipes are stored and queryable. Shapeless matching against {@link LogicalItemStack}
+ * inputs is available via {@link #findShapeless}; full crafting simulation / JEI is deferred.
  */
 public final class RecipeRegistry {
     private final Map<String, RecipeType> types = new LinkedHashMap<>();
@@ -71,6 +73,15 @@ public final class RecipeRegistry {
     public synchronized int size() {
         return recipes.size();
     }
+
+    /**
+     * Finds the first recipe of {@code type} whose ingredients match {@code offered} shapelessly.
+     */
+    public synchronized Optional<SlimefunRecipe> findShapeless(
+            RecipeType type, List<LogicalItemStack> offered) {
+        return RecipeMatcher.findShapeless(recipes, type, offered);
+    }
+
 
     public synchronized void freeze() {
         frozen = true;

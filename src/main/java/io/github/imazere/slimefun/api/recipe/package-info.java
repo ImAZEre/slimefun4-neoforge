@@ -1,8 +1,4 @@
 /**
- * Recipe types and registration stubs for Slimefun NeoForge.
- *
- * <p>Public types: {@link io.github.imazere.slimefun.api.recipe.RecipeType},
- * {@link io.github.imazere.slimefun.api.recipe.SlimefunRecipe},
- * {@link io.github.imazere.slimefun.api.recipe.RecipeRegistry}.
+ * Recipe types, registration, ingredients, and matching (vanilla / Slimefun stacks).
  */
 package io.github.imazere.slimefun.api.recipe;
