@@ -49,6 +49,19 @@ public final class EnergyNode {
     }
 
     /**
+     * Overwrites stored energy. Used by persistence and FE bridge transaction rollbacks.
+     *
+     * @throws IllegalArgumentException if {@code amount} is negative or exceeds capacity
+     */
+    public void setStored(long amount) {
+        if (amount < 0 || amount > capacity) {
+            throw new IllegalArgumentException(
+                    "stored must be between 0 and capacity (" + capacity + "), got " + amount);
+        }
+        this.stored = amount;
+    }
+
+    /**
      * Inserts up to {@code amount} energy. Returns the amount actually inserted.
      */
     public long insert(long amount) {

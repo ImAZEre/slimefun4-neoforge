@@ -100,6 +100,13 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    // Puts NeoForge/Minecraft on the unit-test classpath so bridge tests can
+    // reference DeferredRegister / EnergyHandler without a full game server.
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
 }
 
 // Sets up a dependency configuration called 'localRuntime'.

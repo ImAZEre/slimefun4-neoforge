@@ -15,7 +15,7 @@ displayName="${mod_name}" #mandatory
 #logoFile="slimefun.png" #optional
 authors="ImAZEre"
 description='''
-NeoForge port of Slimefun4 (core). Scaffold only — API and content port pending.
+NeoForge port of Slimefun4 (core). API foundations plus Minecraft item/block, FE energy, and guide-command bridges.
 '''
 
 [[dependencies.${mod_id}]] #optional
