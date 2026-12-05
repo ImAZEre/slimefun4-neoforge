@@ -29,7 +29,7 @@ API foundations plus gameplay bridges (no full content pack yet):
 - In-game `/slimefun items` (and `/slimefun bindings`) listing command
 - See [ARCHITECTURE.md](ARCHITECTURE.md) for public API and bridge surfaces
 
-BlockMenu GUIs, multiblocks, guide/research UI, and addon content come next.
+Multiblocks, guide/research UI, and addon content come next.
 
 ## Sibling repos
 

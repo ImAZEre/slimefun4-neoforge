@@ -13,6 +13,8 @@ import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.energy.EnergyNodeType;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.api.inventory.BlockMenuPreset;
+import io.github.imazere.slimefun.api.inventory.MenuSlotRole;
 import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
@@ -52,10 +54,11 @@ public class Slimefun {
         registerBridgeSamples();
 
         LOGGER.info(
-                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, mod id: {})",
+                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, mod id: {})",
                 api.items().size(),
                 itemBridge.size(),
                 api.machineDefinitions().size(),
+                api.menus().presetCount(),
                 MOD_ID);
     }
 
@@ -81,6 +84,14 @@ public class Slimefun {
                             long inserted = ctx.requireEnergy().insert(10L);
                             return inserted > 0 ? 1 : 0;
                         })
+                        .build());
+        api.menus()
+                .registerPreset(BlockMenuPreset.builder(generatorId)
+                        .title("Bridge Generator")
+                        .rows(3)
+                        .inputSlots(10, 11, 12)
+                        .outputSlots(14, 15, 16)
+                        .slot(13, MenuSlotRole.DECORATION)
                         .build());
         itemBridge.registerBoundMachine(api.items(), generator);
     }

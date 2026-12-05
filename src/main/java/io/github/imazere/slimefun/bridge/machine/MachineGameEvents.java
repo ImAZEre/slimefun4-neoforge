@@ -11,7 +11,7 @@ import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.registry.ModBlockEntities;
 
 /**
- * Server tick → machine scheduler, valid-block injection, and FE capability registration.
+ * Server tick → machine scheduler, valid-block injection, and energy/item capability registration.
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class MachineGameEvents {
@@ -36,5 +36,9 @@ public final class MachineGameEvents {
                 Capabilities.Energy.BLOCK,
                 ModBlockEntities.MACHINE.get(),
                 MachineBlockEntity::getEnergyHandler);
+        event.registerBlockEntity(
+                Capabilities.Item.BLOCK,
+                ModBlockEntities.MACHINE.get(),
+                MachineBlockEntity::getItemHandler);
     }
 }
