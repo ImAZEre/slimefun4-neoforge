@@ -1,0 +1,88 @@
+package io.github.imazere.slimefun.api.recipe;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Registers recipe types and recipe stubs for later crafting / machine wiring.
+ *
+ * <p>This is intentionally a stub API: recipes are stored and queryable, but no crafting
+ * simulation or JEI bridge is implemented yet.
+ */
+public final class RecipeRegistry {
+    private final Map<String, RecipeType> types = new LinkedHashMap<>();
+    private final List<SlimefunRecipe> recipes = new ArrayList<>();
+    private boolean frozen;
+
+    public RecipeRegistry() {
+        registerType(RecipeType.ENHANCED_CRAFTING_TABLE);
+        registerType(RecipeType.SMELTERY);
+        registerType(RecipeType.GRIND_STONE);
+        registerType(RecipeType.ORE_CRUSHER);
+        registerType(RecipeType.MACHINE);
+        registerType(RecipeType.NULL);
+    }
+
+    public synchronized RecipeType registerType(RecipeType type) {
+        Objects.requireNonNull(type, "type");
+        ensureMutable();
+        String key = type.id();
+        if (types.containsKey(key)) {
+            throw new IllegalStateException("Recipe type already registered: " + key);
+        }
+        types.put(key, type);
+        return type;
+    }
+
+    public synchronized Optional<RecipeType> getType(String id) {
+        Objects.requireNonNull(id, "id");
+        return Optional.ofNullable(types.get(id));
+    }
+
+    public synchronized Collection<RecipeType> types() {
+        return Collections.unmodifiableCollection(types.values());
+    }
+
+    public synchronized SlimefunRecipe register(SlimefunRecipe recipe) {
+        Objects.requireNonNull(recipe, "recipe");
+        ensureMutable();
+        if (!types.containsKey(recipe.type().id())) {
+            throw new IllegalStateException("Unknown recipe type: " + recipe.type().id());
+        }
+        recipes.add(recipe);
+        return recipe;
+    }
+
+    public synchronized List<SlimefunRecipe> recipes() {
+        return Collections.unmodifiableList(recipes);
+    }
+
+    public synchronized List<SlimefunRecipe> byType(RecipeType type) {
+        Objects.requireNonNull(type, "type");
+        return recipes.stream().filter(r -> r.type().equals(type)).toList();
+    }
+
+    public synchronized int size() {
+        return recipes.size();
+    }
+
+    public synchronized void freeze() {
+        frozen = true;
+    }
+
+    public synchronized boolean isFrozen() {
+        return frozen;
+    }
+
+    private void ensureMutable() {
+        if (frozen) {
+            throw new IllegalStateException("RecipeRegistry is frozen; cannot register more recipes");
+        }
+    }
+}

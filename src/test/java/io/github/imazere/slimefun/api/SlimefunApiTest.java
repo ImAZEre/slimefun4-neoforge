@@ -1,0 +1,24 @@
+package io.github.imazere.slimefun.api;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.imazere.slimefun.api.item.SlimefunItem;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+
+class SlimefunApiTest {
+    @Test
+    void createDefaultWiresServices() {
+        SlimefunApi api = SlimefunApi.createDefault();
+        assertNotNull(api.items());
+        assertNotNull(api.recipes());
+        assertNotNull(api.ticker());
+        assertNotNull(api.energy());
+        assertNotNull(api.persistence());
+
+        api.items().register(new SlimefunItem(SlimefunItemId.parse("slimefun:smoke"), "Smoke"));
+        assertEquals(1, api.items().size());
+    }
+}

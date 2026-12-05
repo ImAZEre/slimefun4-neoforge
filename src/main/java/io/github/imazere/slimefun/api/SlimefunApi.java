@@ -1,0 +1,65 @@
+package io.github.imazere.slimefun.api;
+
+import java.util.Objects;
+
+import io.github.imazere.slimefun.api.energy.EnergyNetwork;
+import io.github.imazere.slimefun.api.item.ItemRegistry;
+import io.github.imazere.slimefun.api.persistence.WorldPersistenceHooks;
+import io.github.imazere.slimefun.api.recipe.RecipeRegistry;
+import io.github.imazere.slimefun.api.tick.MachineTickScheduler;
+
+/**
+ * Facade exposing core API services to addons.
+ *
+ * <p>Obtained from the loaded mod instance (see {@code Slimefun.getApi()}). Services are created
+ * at mod construction and live for the process lifetime.
+ */
+public final class SlimefunApi {
+    private final ItemRegistry items;
+    private final RecipeRegistry recipes;
+    private final MachineTickScheduler ticker;
+    private final EnergyNetwork energy;
+    private final WorldPersistenceHooks persistence;
+
+    public SlimefunApi(
+            ItemRegistry items,
+            RecipeRegistry recipes,
+            MachineTickScheduler ticker,
+            EnergyNetwork energy,
+            WorldPersistenceHooks persistence) {
+        this.items = Objects.requireNonNull(items, "items");
+        this.recipes = Objects.requireNonNull(recipes, "recipes");
+        this.ticker = Objects.requireNonNull(ticker, "ticker");
+        this.energy = Objects.requireNonNull(energy, "energy");
+        this.persistence = Objects.requireNonNull(persistence, "persistence");
+    }
+
+    public static SlimefunApi createDefault() {
+        return new SlimefunApi(
+                new ItemRegistry(),
+                new RecipeRegistry(),
+                new MachineTickScheduler(),
+                new EnergyNetwork(),
+                new WorldPersistenceHooks());
+    }
+
+    public ItemRegistry items() {
+        return items;
+    }
+
+    public RecipeRegistry recipes() {
+        return recipes;
+    }
+
+    public MachineTickScheduler ticker() {
+        return ticker;
+    }
+
+    public EnergyNetwork energy() {
+        return energy;
+    }
+
+    public WorldPersistenceHooks persistence() {
+        return persistence;
+    }
+}
