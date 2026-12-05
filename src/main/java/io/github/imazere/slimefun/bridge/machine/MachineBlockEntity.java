@@ -8,7 +8,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.Containers;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -18,30 +27,39 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 import org.jspecify.annotations.Nullable;
 
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.inventory.BlockMenu;
+import io.github.imazere.slimefun.api.inventory.BlockMenuPreset;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.machine.PlacedMachine;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
+import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
 import io.github.imazere.slimefun.registry.ModBlockEntities;
 
 /**
- * Block entity that attaches a {@link MachineDefinition} instance into the world machine tracker
- * and exposes FE via the energy FE bridge.
+ * Block entity that attaches a {@link MachineDefinition} into the world tracker, hosts an optional
+ * {@link BlockMenu} inventory, and exposes FE / item capabilities.
  */
-public class MachineBlockEntity extends BlockEntity {
+public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     private static final String TAG_ITEM_ID = "slimefun_id";
     private static final String TAG_ENERGY_ID = "energy_id";
     private static final String TAG_STORED = "energy_stored";
+    private static final String TAG_INVENTORY = "inventory";
 
     private SlimefunItemId slimefunId;
     private @Nullable UUID persistedEnergyId;
     private long persistedStored;
     private boolean attached;
     private @Nullable PlacedMachine placed;
+    private @Nullable MachineInventory inventory;
+    private boolean inventoryLoaded;
+    private ValueInput.@Nullable TypedInputList<ItemStack> pendingInventory;
 
     public MachineBlockEntity(BlockPos pos, BlockState state) {
         this(ModBlockEntities.MACHINE.get(), pos, state, resolveIdFromBlock(state));
@@ -69,6 +87,14 @@ public class MachineBlockEntity extends BlockEntity {
         return Optional.ofNullable(placed);
     }
 
+    public Optional<MachineInventory> inventory() {
+        return Optional.ofNullable(inventory);
+    }
+
+    public Optional<BlockMenu> menu() {
+        return inventory == null ? Optional.empty() : Optional.of(inventory.menu());
+    }
+
     public boolean isAttached() {
         return attached;
     }
@@ -82,6 +108,10 @@ public class MachineBlockEntity extends BlockEntity {
                 .orElse(null);
     }
 
+    public @Nullable ResourceHandler<ItemResource> getItemHandler(@Nullable Direction side) {
+        return inventory == null ? null : inventory.asHandler();
+    }
+
     public MachineLocation machineLocation() {
         Level level = Objects.requireNonNull(getLevel(), "level");
         String dimension = level.dimension().identifier().toString();
@@ -90,11 +120,12 @@ public class MachineBlockEntity extends BlockEntity {
     }
 
     /**
-     * Ensures this BE is registered with the world machine tracker (place or chunk load).
+     * Ensures this BE is registered with the world machine tracker and menu registry.
      */
     public void ensureAttached() {
         Level level = getLevel();
         if (level == null || level.isClientSide() || attached) {
+            ensureInventory();
             return;
         }
 
@@ -103,28 +134,45 @@ public class MachineBlockEntity extends BlockEntity {
         Optional<PlacedMachine> existing = tracker.get(location);
         if (existing.isPresent()) {
             placed = existing.get();
-            attached = true;
-            return;
+        } else {
+            Optional<MachineDefinition> definition =
+                    Slimefun.api().machineDefinitions().get(slimefunId);
+            if (definition.isEmpty()) {
+                Slimefun.LOGGER.warn("No machine definition for placed block {}", slimefunId);
+            } else {
+                placed = tracker.place(definition.get(), location, persistedEnergyId, persistedStored);
+                placed.energyId()
+                        .ifPresent(id -> Slimefun.getInstance().energyFeBridge().wrapExisting(id));
+            }
         }
-
-        Optional<MachineDefinition> definition = Slimefun.api().machineDefinitions().get(slimefunId);
-        if (definition.isEmpty()) {
-            Slimefun.LOGGER.warn("No machine definition for placed block {}", slimefunId);
-            attached = true;
-            return;
-        }
-
-        placed = tracker.place(definition.get(), location, persistedEnergyId, persistedStored);
-        placed.energyId().ifPresent(id -> Slimefun.getInstance().energyFeBridge().wrapExisting(id));
         attached = true;
+        ensureInventory();
+    }
+
+    private void ensureInventory() {
+        Level level = getLevel();
+        if (level == null || level.isClientSide() || inventory != null) {
+            return;
+        }
+        Optional<BlockMenuPreset> preset = Slimefun.api().menus().getPreset(slimefunId);
+        if (preset.isEmpty()) {
+            return;
+        }
+        MachineLocation location = machineLocation();
+        BlockMenu menu = Slimefun.api().menus().create(location, slimefunId);
+        inventory = new MachineInventory(menu);
+        inventoryLoaded = true;
+        applyPendingInventory();
+        setChanged();
     }
 
     public void detach() {
-        if (!attached) {
+        if (!attached && inventory == null) {
             return;
         }
         snapshotEnergy();
-        removeFromTracker();
+        dropInventory();
+        removeFromTrackers();
         attached = false;
     }
 
@@ -139,12 +187,25 @@ public class MachineBlockEntity extends BlockEntity {
         });
     }
 
-    private void removeFromTracker() {
+    private void dropInventory() {
+        Level level = getLevel();
+        if (level == null || inventory == null) {
+            return;
+        }
+        inventory.pullFromContainer();
+        Containers.dropContents(level, getBlockPos(), inventory.container());
+    }
+
+    private void removeFromTrackers() {
         Level level = getLevel();
         if (level != null) {
-            Slimefun.api().worldMachines().remove(machineLocation());
+            MachineLocation location = machineLocation();
+            Slimefun.api().worldMachines().remove(location);
+            Slimefun.api().menus().remove(location);
         }
         placed = null;
+        inventory = null;
+        inventoryLoaded = false;
     }
 
     @Override
@@ -162,12 +223,50 @@ public class MachineBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         Level level = getLevel();
-        if (level != null && !level.isClientSide() && attached) {
+        if (level != null && !level.isClientSide() && (attached || inventory != null)) {
             snapshotEnergy();
-            removeFromTracker();
+            // Chunk unload: keep items in BE NBT; do not drop.
+            if (inventory != null) {
+                inventory.pullFromContainer();
+                Slimefun.api().menus().remove(machineLocation());
+                inventory = null;
+                inventoryLoaded = false;
+            }
+            Slimefun.api().worldMachines().remove(machineLocation());
+            placed = null;
             attached = false;
         }
         super.setRemoved();
+    }
+
+    @Override
+    public Component getDisplayName() {
+        if (inventory != null) {
+            return Component.literal(inventory.preset().title());
+        }
+        return Component.literal(slimefunId.path());
+    }
+
+    @Override
+    public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        if (inventory == null) {
+            return null;
+        }
+        int rows = inventory.preset().rows();
+        MenuType<ChestMenu> type = switch (rows) {
+            case 1 -> MenuType.GENERIC_9x1;
+            case 2 -> MenuType.GENERIC_9x2;
+            case 3 -> MenuType.GENERIC_9x3;
+            case 4 -> MenuType.GENERIC_9x4;
+            case 5 -> MenuType.GENERIC_9x5;
+            case 6 -> MenuType.GENERIC_9x6;
+            default -> MenuType.GENERIC_9x3;
+        };
+        return new ChestMenu(type, containerId, playerInventory, inventory.container(), rows);
+    }
+
+    public boolean hasMenu() {
+        return inventory != null;
     }
 
     @Override
@@ -183,6 +282,9 @@ public class MachineBlockEntity extends BlockEntity {
             }
             output.putLong(TAG_STORED, persistedStored);
         }
+        if (inventory != null) {
+            inventory.saveItems(output, TAG_INVENTORY);
+        }
     }
 
     @Override
@@ -191,10 +293,31 @@ public class MachineBlockEntity extends BlockEntity {
         input.getString(TAG_ITEM_ID).ifPresent(raw -> slimefunId = SlimefunItemId.parse(raw));
         persistedEnergyId = input.getString(TAG_ENERGY_ID).map(UUID::fromString).orElse(null);
         persistedStored = input.getLongOr(TAG_STORED, 0L);
+        // Inventory contents applied after ensureInventory creates the container.
+        pendingInventory = input.list(TAG_INVENTORY, ItemStack.CODEC).orElse(null);
+    }
+
+
+    private void applyPendingInventory() {
+        if (inventory == null || pendingInventory == null) {
+            return;
+        }
+        inventory.loadItems(pendingInventory);
+        pendingInventory = null;
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveWithoutMetadata(registries);
+    }
+
+    /**
+     * Called after inventory creation to restore saved stacks.
+     */
+    public void finishInventoryLoad() {
+        if (!inventoryLoaded) {
+            ensureInventory();
+        }
+        applyPendingInventory();
     }
 }

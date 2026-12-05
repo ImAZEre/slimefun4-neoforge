@@ -3,6 +3,7 @@ package io.github.imazere.slimefun.api;
 import java.util.Objects;
 
 import io.github.imazere.slimefun.api.energy.EnergyNetwork;
+import io.github.imazere.slimefun.api.inventory.BlockMenuRegistry;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
 import io.github.imazere.slimefun.api.machine.MachineDefinitionRegistry;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
@@ -24,6 +25,7 @@ public final class SlimefunApi {
     private final WorldPersistenceHooks persistence;
     private final MachineDefinitionRegistry machineDefinitions;
     private final WorldMachineTracker worldMachines;
+    private final BlockMenuRegistry menus;
 
     public SlimefunApi(
             ItemRegistry items,
@@ -32,7 +34,8 @@ public final class SlimefunApi {
             EnergyNetwork energy,
             WorldPersistenceHooks persistence,
             MachineDefinitionRegistry machineDefinitions,
-            WorldMachineTracker worldMachines) {
+            WorldMachineTracker worldMachines,
+            BlockMenuRegistry menus) {
         this.items = Objects.requireNonNull(items, "items");
         this.recipes = Objects.requireNonNull(recipes, "recipes");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
@@ -40,6 +43,7 @@ public final class SlimefunApi {
         this.persistence = Objects.requireNonNull(persistence, "persistence");
         this.machineDefinitions = Objects.requireNonNull(machineDefinitions, "machineDefinitions");
         this.worldMachines = Objects.requireNonNull(worldMachines, "worldMachines");
+        this.menus = Objects.requireNonNull(menus, "menus");
     }
 
     public static SlimefunApi createDefault() {
@@ -50,8 +54,16 @@ public final class SlimefunApi {
         WorldPersistenceHooks persistence = new WorldPersistenceHooks();
         MachineDefinitionRegistry machineDefinitions = new MachineDefinitionRegistry();
         WorldMachineTracker worldMachines = new WorldMachineTracker(energy, ticker);
+        BlockMenuRegistry menus = new BlockMenuRegistry();
         return new SlimefunApi(
-                items, recipes, ticker, energy, persistence, machineDefinitions, worldMachines);
+                items,
+                recipes,
+                ticker,
+                energy,
+                persistence,
+                machineDefinitions,
+                worldMachines,
+                menus);
     }
 
     public ItemRegistry items() {
@@ -80,5 +92,9 @@ public final class SlimefunApi {
 
     public WorldMachineTracker worldMachines() {
         return worldMachines;
+    }
+
+    public BlockMenuRegistry menus() {
+        return menus;
     }
 }
