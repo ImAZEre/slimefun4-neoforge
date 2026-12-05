@@ -16,6 +16,9 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.inventory.BlockMenuPreset;
 import io.github.imazere.slimefun.api.inventory.MenuSlotRole;
 import io.github.imazere.slimefun.api.machine.MachineDefinition;
+import io.github.imazere.slimefun.api.multiblock.MultiblockDefinition;
+import io.github.imazere.slimefun.api.multiblock.MultiblockPattern;
+import io.github.imazere.slimefun.api.multiblock.StructureBlockMatcher;
 import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
@@ -54,11 +57,12 @@ public class Slimefun {
         registerBridgeSamples();
 
         LOGGER.info(
-                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, mod id: {})",
+                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, mod id: {})",
                 api.items().size(),
                 itemBridge.size(),
                 api.machineDefinitions().size(),
                 api.menus().presetCount(),
+                api.multiblocks().size(),
                 MOD_ID);
     }
 
@@ -94,6 +98,25 @@ public class Slimefun {
                         .slot(13, MenuSlotRole.DECORATION)
                         .build());
         itemBridge.registerBoundMachine(api.items(), generator);
+
+        // Sample multiblock: bridge_marker on top of an iron block.
+        SlimefunItemId markerId = SlimefunItemId.parse("slimefun:bridge_marker");
+        api.multiblocks()
+                .register(MultiblockDefinition.builder(markerId)
+                        .displayName("Bridge Pedestal")
+                        .pattern(MultiblockPattern.builder()
+                                .origin(StructureBlockMatcher.slimefun(markerId))
+                                .at(0, -1, 0, StructureBlockMatcher.vanilla("minecraft:iron_block"))
+                                .rotatable(false)
+                                .build())
+                        .handler(interaction -> {
+                            Slimefun.LOGGER.info(
+                                    "Multiblock {} activated by {}",
+                                    interaction.definition().displayName(),
+                                    interaction.playerName());
+                            return true;
+                        })
+                        .build());
     }
 
     public MinecraftItemBridge itemBridge() {
