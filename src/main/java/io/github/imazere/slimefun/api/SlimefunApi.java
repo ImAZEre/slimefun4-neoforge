@@ -15,6 +15,7 @@ import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
 import io.github.imazere.slimefun.api.multiblock.MultiblockRegistry;
 import io.github.imazere.slimefun.api.network.StorageNetworkRegistry;
 import io.github.imazere.slimefun.api.network.WirelessNetwork;
+import io.github.imazere.slimefun.api.persistence.NamedWorldStorage;
 import io.github.imazere.slimefun.api.persistence.WorldPersistenceHooks;
 import io.github.imazere.slimefun.api.recipe.RecipeRegistry;
 import io.github.imazere.slimefun.api.tick.MachineTickScheduler;
@@ -32,6 +33,7 @@ public final class SlimefunApi {
     private final MachineTickScheduler ticker;
     private final EnergyNetwork energy;
     private final WorldPersistenceHooks persistence;
+    private final NamedWorldStorage namedStorage;
     private final MachineDefinitionRegistry machineDefinitions;
     private final WorldMachineTracker worldMachines;
     private final BlockMenuRegistry menus;
@@ -68,6 +70,7 @@ public final class SlimefunApi {
         this.ticker = Objects.requireNonNull(ticker, "ticker");
         this.energy = Objects.requireNonNull(energy, "energy");
         this.persistence = Objects.requireNonNull(persistence, "persistence");
+        this.namedStorage = new NamedWorldStorage(persistence);
         this.machineDefinitions = Objects.requireNonNull(machineDefinitions, "machineDefinitions");
         this.worldMachines = Objects.requireNonNull(worldMachines, "worldMachines");
         this.menus = Objects.requireNonNull(menus, "menus");
@@ -89,16 +92,17 @@ public final class SlimefunApi {
         EnergyNetwork energy = new EnergyNetwork();
         WorldPersistenceHooks persistence = new WorldPersistenceHooks();
         MachineDefinitionRegistry machineDefinitions = new MachineDefinitionRegistry();
-        WorldMachineTracker worldMachines = new WorldMachineTracker(energy, ticker);
+        FluidNetwork fluids = new FluidNetwork();
+        WirelessNetwork wireless = new WirelessNetwork();
+        StorageNetworkRegistry storage = new StorageNetworkRegistry();
+        WorldMachineTracker worldMachines =
+                new WorldMachineTracker(energy, ticker, fluids, storage, wireless);
         BlockMenuRegistry menus = new BlockMenuRegistry();
         MultiblockRegistry multiblocks = new MultiblockRegistry();
         AddonListenerRegistry listeners = new AddonListenerRegistry();
         GuideIndex guide = GuideIndex.createDefault();
-        FluidNetwork fluids = new FluidNetwork();
         CombatRegistry combat = new CombatRegistry();
         FoodRegistry foods = new FoodRegistry();
-        WirelessNetwork wireless = new WirelessNetwork();
-        StorageNetworkRegistry storage = new StorageNetworkRegistry();
         WorldgenRegistry worldgen = new WorldgenRegistry();
         return new SlimefunApi(
                 items,
@@ -138,6 +142,11 @@ public final class SlimefunApi {
 
     public WorldPersistenceHooks persistence() {
         return persistence;
+    }
+
+    /** Barrel / warp convenience over {@link #persistence()}. */
+    public NamedWorldStorage namedStorage() {
+        return namedStorage;
     }
 
     public MachineDefinitionRegistry machineDefinitions() {

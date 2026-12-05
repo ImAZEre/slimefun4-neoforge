@@ -11,8 +11,17 @@ import java.util.UUID;
 import io.github.imazere.slimefun.api.energy.EnergyNetwork;
 import io.github.imazere.slimefun.api.energy.EnergyNode;
 import io.github.imazere.slimefun.api.energy.EnergyNodeType;
+import io.github.imazere.slimefun.api.fluid.FluidNetwork;
+import io.github.imazere.slimefun.api.fluid.FluidStack;
+import io.github.imazere.slimefun.api.fluid.FluidTank;
+import io.github.imazere.slimefun.api.network.NetworkChannelType;
+import io.github.imazere.slimefun.api.network.StorageNetwork;
+import io.github.imazere.slimefun.api.network.StorageNetworkRegistry;
+import io.github.imazere.slimefun.api.network.WirelessEndpoint;
+import io.github.imazere.slimefun.api.network.WirelessNetwork;
 import io.github.imazere.slimefun.api.tick.MachineTickScheduler;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
+import io.github.imazere.slimefun.api.world.WorldEnvironmentView;
 
 /**
  * Tracks placed machine instances and wires them into the energy network + tick scheduler.
@@ -23,11 +32,26 @@ import io.github.imazere.slimefun.api.tick.TickingMachine;
 public final class WorldMachineTracker {
     private final EnergyNetwork energy;
     private final MachineTickScheduler ticker;
+    private final FluidNetwork fluids;
+    private final StorageNetworkRegistry storage;
+    private final WirelessNetwork wireless;
     private final Map<MachineLocation, PlacedMachine> placed = new LinkedHashMap<>();
 
     public WorldMachineTracker(EnergyNetwork energy, MachineTickScheduler ticker) {
+        this(energy, ticker, new FluidNetwork(), new StorageNetworkRegistry(), new WirelessNetwork());
+    }
+
+    public WorldMachineTracker(
+            EnergyNetwork energy,
+            MachineTickScheduler ticker,
+            FluidNetwork fluids,
+            StorageNetworkRegistry storage,
+            WirelessNetwork wireless) {
         this.energy = Objects.requireNonNull(energy, "energy");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
+        this.fluids = Objects.requireNonNull(fluids, "fluids");
+        this.storage = Objects.requireNonNull(storage, "storage");
+        this.wireless = Objects.requireNonNull(wireless, "wireless");
     }
 
     /**
@@ -41,8 +65,29 @@ public final class WorldMachineTracker {
             MachineLocation location,
             UUID existingEnergyId,
             long storedEnergy) {
+        return place(definition, location, existingEnergyId, storedEnergy, null, PlacementExtras.EMPTY);
+    }
+
+    public synchronized PlacedMachine place(
+            MachineDefinition definition,
+            MachineLocation location,
+            UUID existingEnergyId,
+            long storedEnergy,
+            WorldEnvironmentView environment) {
+        return place(
+                definition, location, existingEnergyId, storedEnergy, environment, PlacementExtras.EMPTY);
+    }
+
+    public synchronized PlacedMachine place(
+            MachineDefinition definition,
+            MachineLocation location,
+            UUID existingEnergyId,
+            long storedEnergy,
+            WorldEnvironmentView environment,
+            PlacementExtras extras) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(location, "location");
+        Objects.requireNonNull(extras, "extras");
         if (placed.containsKey(location)) {
             throw new IllegalStateException("Machine already placed at " + location);
         }
@@ -62,7 +107,47 @@ public final class WorldMachineTracker {
                     "Definition " + definition.id() + " has no energy but an energy id was provided");
         }
 
-        PlacedMachineContext context = new PlacedMachineContext(definition.id(), location, node);
+        FluidTank tank = null;
+        if (definition.hasFluidTank()) {
+            UUID tankId = extras.fluidTankId().orElseGet(UUID::randomUUID);
+            tank = new FluidTank(
+                    tankId, definition.fluidCapacityMb(), definition.acceptedFluidId().orElse(null));
+            FluidStack restored = extras.fluidContent();
+            if (!restored.isEmpty()) {
+                long clamped = Math.min(restored.amountMb(), tank.capacityMb());
+                tank.setContent(restored.withAmount(clamped));
+            }
+            fluids.addTank(tank);
+        }
+
+        StorageNetwork storageNetwork = null;
+        if (definition.hasStorage()) {
+            UUID storageId = extras.storageId().orElseGet(UUID::randomUUID);
+            Optional<StorageNetwork> existing = storage.get(storageId);
+            if (existing.isPresent()) {
+                storageNetwork = existing.get();
+            } else {
+                storageNetwork = new StorageNetwork(storageId, definition.storageCapacity());
+                storage.register(storageNetwork);
+            }
+        }
+
+        WirelessEndpoint endpoint = null;
+        if (definition.hasWireless()) {
+            NetworkChannelType type = definition.wirelessType().orElseThrow();
+            WirelessEndpoint.Role role = definition.wirelessRole().orElseThrow();
+            UUID endpointId = extras.wirelessId().orElseGet(UUID::randomUUID);
+            endpoint = new WirelessEndpoint(endpointId, location, type, role, null);
+            wireless.addEndpoint(endpoint);
+            extras.wirelessChannelId().ifPresent(channelId -> {
+                if (wireless.getChannel(channelId).isPresent()) {
+                    wireless.bind(endpointId, channelId);
+                }
+            });
+        }
+
+        PlacedMachineContext context = new PlacedMachineContext(
+                definition.id(), location, node, environment, tank, storageNetwork, endpoint);
         TickingMachine logic = null;
         if (definition.hasLogic()) {
             logic = definition.logicFactory().orElseThrow().create(context);
@@ -70,13 +155,19 @@ public final class WorldMachineTracker {
             ticker.register(logic);
         }
 
-        PlacedMachine machine = new PlacedMachine(definition.id(), location, node, logic);
+        PlacedMachine machine = new PlacedMachine(
+                definition.id(), location, node, logic, environment, tank, storageNetwork, endpoint);
         placed.put(location, machine);
         return machine;
     }
 
     public synchronized PlacedMachine place(MachineDefinition definition, MachineLocation location) {
         return place(definition, location, null, 0L);
+    }
+
+    public synchronized PlacedMachine place(
+            MachineDefinition definition, MachineLocation location, WorldEnvironmentView environment) {
+        return place(definition, location, null, 0L, environment, PlacementExtras.EMPTY);
     }
 
     public synchronized Optional<PlacedMachine> get(MachineLocation location) {
@@ -91,6 +182,9 @@ public final class WorldMachineTracker {
         }
         machine.logic().ifPresent(ticker::unregister);
         machine.energyId().ifPresent(energy::removeNode);
+        machine.fluidTankId().ifPresent(fluids::removeTank);
+        machine.storageId().ifPresent(storage::remove);
+        machine.wirelessId().ifPresent(wireless::removeEndpoint);
         return true;
     }
 
@@ -106,7 +200,22 @@ public final class WorldMachineTracker {
         for (PlacedMachine machine : placed.values()) {
             machine.logic().ifPresent(ticker::unregister);
             machine.energyId().ifPresent(energy::removeNode);
+            machine.fluidTankId().ifPresent(fluids::removeTank);
+            machine.storageId().ifPresent(storage::remove);
+            machine.wirelessId().ifPresent(wireless::removeEndpoint);
         }
         placed.clear();
+    }
+
+    public FluidNetwork fluids() {
+        return fluids;
+    }
+
+    public StorageNetworkRegistry storage() {
+        return storage;
+    }
+
+    public WirelessNetwork wireless() {
+        return wireless;
     }
 }
