@@ -7,6 +7,7 @@ import io.github.imazere.slimefun.api.inventory.BlockMenuRegistry;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
 import io.github.imazere.slimefun.api.machine.MachineDefinitionRegistry;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
+import io.github.imazere.slimefun.api.multiblock.MultiblockRegistry;
 import io.github.imazere.slimefun.api.persistence.WorldPersistenceHooks;
 import io.github.imazere.slimefun.api.recipe.RecipeRegistry;
 import io.github.imazere.slimefun.api.tick.MachineTickScheduler;
@@ -26,6 +27,7 @@ public final class SlimefunApi {
     private final MachineDefinitionRegistry machineDefinitions;
     private final WorldMachineTracker worldMachines;
     private final BlockMenuRegistry menus;
+    private final MultiblockRegistry multiblocks;
 
     public SlimefunApi(
             ItemRegistry items,
@@ -35,7 +37,8 @@ public final class SlimefunApi {
             WorldPersistenceHooks persistence,
             MachineDefinitionRegistry machineDefinitions,
             WorldMachineTracker worldMachines,
-            BlockMenuRegistry menus) {
+            BlockMenuRegistry menus,
+            MultiblockRegistry multiblocks) {
         this.items = Objects.requireNonNull(items, "items");
         this.recipes = Objects.requireNonNull(recipes, "recipes");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
@@ -44,6 +47,7 @@ public final class SlimefunApi {
         this.machineDefinitions = Objects.requireNonNull(machineDefinitions, "machineDefinitions");
         this.worldMachines = Objects.requireNonNull(worldMachines, "worldMachines");
         this.menus = Objects.requireNonNull(menus, "menus");
+        this.multiblocks = Objects.requireNonNull(multiblocks, "multiblocks");
     }
 
     public static SlimefunApi createDefault() {
@@ -55,6 +59,7 @@ public final class SlimefunApi {
         MachineDefinitionRegistry machineDefinitions = new MachineDefinitionRegistry();
         WorldMachineTracker worldMachines = new WorldMachineTracker(energy, ticker);
         BlockMenuRegistry menus = new BlockMenuRegistry();
+        MultiblockRegistry multiblocks = new MultiblockRegistry();
         return new SlimefunApi(
                 items,
                 recipes,
@@ -63,7 +68,8 @@ public final class SlimefunApi {
                 persistence,
                 machineDefinitions,
                 worldMachines,
-                menus);
+                menus,
+                multiblocks);
     }
 
     public ItemRegistry items() {
@@ -96,5 +102,9 @@ public final class SlimefunApi {
 
     public BlockMenuRegistry menus() {
         return menus;
+    }
+
+    public MultiblockRegistry multiblocks() {
+        return multiblocks;
     }
 }

@@ -20,6 +20,7 @@ class SlimefunApiTest {
         assertNotNull(api.machineDefinitions());
         assertNotNull(api.worldMachines());
         assertNotNull(api.menus());
+        assertNotNull(api.multiblocks());
 
         api.items().register(new SlimefunItem(SlimefunItemId.parse("slimefun:smoke"), "Smoke"));
         assertEquals(1, api.items().size());

@@ -13,10 +13,12 @@ Gameplay bridges (Minecraft binding) live under `io.github.imazere.slimefun.brid
 | `api.energy` | `EnergyNode`, `EnergyNetwork` transfer stubs |
 | `api.machine` | `MachineDefinition`, `WorldMachineTracker`, place lifecycle |
 | `api.inventory` | `BlockMenuPreset`, `BlockMenu`, `LogicalItemStack` |
+| `api.multiblock` | Patterns, matcher, interaction handlers |
 | `api.persistence` | Versioned `WorldPersistenceHooks` / `PersistedPayload` |
 | `bridge.item` | `MinecraftItemBridge` — SlimefunItem ↔ NeoForge Item/Block/MachineBlock |
 | `bridge.machine` | `MachineBlock` / `MachineBlockEntity`, server tick + FE/item caps |
 | `bridge.inventory` | `MachineInventory`, `LogicalItemStackBridge`, chest GUI open |
+| `bridge.multiblock` | Level world view + right-click detection |
 | `bridge.energy` | FE (`EnergyHandler`) stubs over `EnergyNetwork` nodes |
 | `bridge.command` | `/slimefun items` / `/slimefun bindings` |
 | `registry` | `ModItems` / `ModBlocks` / `ModBlockEntities` deferred registers |
@@ -39,7 +41,8 @@ Bridges: `Slimefun.getInstance().itemBridge()` / `energyFeBridge()`.
   also persist energy UUID + stored SF on the block entity itself.
 - **Guide:** `/slimefun items` lists the logical registry; `/slimefun bindings` lists Minecraft binds. Full guide UI is later.
 - **Block menus:** register a `BlockMenuPreset`, place opens a chest-sized GUI; item capability on the BE.
-- **Not in this cut:** multiblocks, addon event listeners, research/ItemGroup, full recipe matching.
+- **Multiblocks:** register a pattern + handler; right-click on the origin block matches and dispatches.
+- **Not in this cut:** addon event listeners, research/ItemGroup, full recipe matching.
 
 ## Versions
 
