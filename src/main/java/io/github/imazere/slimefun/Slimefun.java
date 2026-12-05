@@ -24,6 +24,18 @@ import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
 import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
 import io.github.imazere.slimefun.api.guide.Research;
 import io.github.imazere.slimefun.api.guide.ItemGroup;
+import io.github.imazere.slimefun.api.combat.DamageType;
+import io.github.imazere.slimefun.api.combat.ProjectileDefinition;
+import io.github.imazere.slimefun.api.fluid.FluidStack;
+import io.github.imazere.slimefun.api.fluid.FluidTank;
+import io.github.imazere.slimefun.api.food.FoodComponent;
+import io.github.imazere.slimefun.api.food.FoodEffect;
+import io.github.imazere.slimefun.api.network.NetworkChannelType;
+import io.github.imazere.slimefun.api.network.WirelessEndpoint;
+import io.github.imazere.slimefun.api.machine.MachineLocation;
+import io.github.imazere.slimefun.api.worldgen.OreFeatureDefinition;
+import io.github.imazere.slimefun.api.world.FluidKind;
+import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
 import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
@@ -62,7 +74,7 @@ public class Slimefun {
         registerBridgeSamples();
 
         LOGGER.info(
-                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, groups={}, researches={}, recipes={}, mod id: {})",
+                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, groups={}, researches={}, recipes={}, fluids={}, combat={}, foods={}, wireless={}, storage={}, worldgen={}, mod id: {})",
                 api.items().size(),
                 itemBridge.size(),
                 api.machineDefinitions().size(),
@@ -74,6 +86,12 @@ public class Slimefun {
                 api.guide().itemGroups().size(),
                 api.guide().researches().size(),
                 api.recipes().size(),
+                api.fluids().tankCount(),
+                api.combat().projectileCount(),
+                api.foods().size(),
+                api.wireless().endpointCount(),
+                api.storage().size(),
+                api.worldgen().size(),
                 MOD_ID);
     }
 
@@ -175,6 +193,54 @@ public class Slimefun {
                         RecipeType.ENHANCED_CRAFTING_TABLE,
                         RecipeIngredient.ofVanilla("minecraft:cobblestone"),
                         RecipeIngredient.ofSlimefun(dustId)));
+
+        // Advanced API samples: fluid tank, food, combat projectile, wireless, ore, env check.
+        FluidTank tank = FluidTank.create(8_000L, "minecraft:water");
+        tank.insert(FluidStack.water(1_000L));
+        api.fluids().addTank(tank);
+
+        api.foods()
+                .register(FoodComponent.builder(dustId)
+                        .nutrition(2)
+                        .saturation(0.4f)
+                        .effect(FoodEffect.of("minecraft:speed", 200, 0))
+                        .build());
+
+        api.combat()
+                .registerProjectile(ProjectileDefinition.builder(
+                                SlimefunItemId.parse("slimefun:bridge_bolt"))
+                        .sourceItem(dustId)
+                        .baseDamage(4.0f)
+                        .speed(1.5f)
+                        .damageType(DamageType.PROJECTILE)
+                        .build());
+        api.combat().onToolDamage(dustId, (ctx, amount) -> amount * 1.25f);
+
+        var channel = api.wireless().createChannel("bridge-link", NetworkChannelType.ITEM);
+        WirelessEndpoint endpoint = WirelessEndpoint.create(
+                MachineLocation.of("minecraft:overworld", 0, 64, 0),
+                NetworkChannelType.ITEM,
+                WirelessEndpoint.Role.BIDIRECTIONAL);
+        api.wireless().addEndpoint(endpoint);
+        api.wireless().bind(endpoint.id(), channel.id());
+        api.storage().create(10_000L);
+
+        api.worldgen()
+                .registerOre(OreFeatureDefinition.builder(SlimefunItemId.parse("slimefun:bridge_ore"))
+                        .oreBlock(markerId)
+                        .replaceBlock("minecraft:stone")
+                        .veinSize(5)
+                        .countPerChunk(6)
+                        .yRange(-32, 48)
+                        .dimension("minecraft:overworld")
+                        .build());
+
+        StaticWorldEnvironmentView env = new StaticWorldEnvironmentView("minecraft:overworld")
+                .setCell(0, 64, 0, StaticWorldEnvironmentView.Cell.water())
+                .raining(true);
+        if (env.countAdjacentFluid(1, 64, 0, FluidKind.WATER) < 0) {
+            throw new IllegalStateException("env sample failed");
+        }
     }
 
     public MinecraftItemBridge itemBridge() {

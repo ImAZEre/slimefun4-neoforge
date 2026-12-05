@@ -23,10 +23,18 @@ class SlimefunApiTest {
         assertNotNull(api.multiblocks());
         assertNotNull(api.listeners());
         assertNotNull(api.guide());
+        assertNotNull(api.fluids());
+        assertNotNull(api.combat());
+        assertNotNull(api.foods());
+        assertNotNull(api.wireless());
+        assertNotNull(api.storage());
+        assertNotNull(api.worldgen());
 
         api.items().register(new SlimefunItem(SlimefunItemId.parse("slimefun:smoke"), "Smoke"));
         assertEquals(1, api.items().size());
         assertEquals(0, api.worldMachines().size());
         assertEquals(0, api.listeners().itemUseListenerCount());
+        assertEquals(0, api.fluids().tankCount());
+        assertEquals(0, api.worldgen().size());
     }
 }
