@@ -17,13 +17,16 @@ MDK layout based on [NeoForgeMDKs/MDK-26.3-ModDevGradle](https://github.com/NeoF
 
 ## Status
 
-Minimal compilable scaffold only:
+API foundations (no full item/content port yet):
 
-- Gradle + ModDevGradle NeoForge project
-- Empty `@Mod` entry class (`Slimefun`)
-- `neoforge.mods.toml` metadata
+- Item registry / `SlimefunItem` base
+- Recipe registration stubs
+- Machine tick scheduler with per-tick budget
+- Energy network graph stubs
+- Versioned world persistence hooks
+- See [ARCHITECTURE.md](ARCHITECTURE.md) for public API surfaces
 
-No Slimefun gameplay, API, or addon logic yet.
+Gameplay machines, guide, and addon content come in later waves.
 
 ## Sibling repos
 
