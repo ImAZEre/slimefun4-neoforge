@@ -10,11 +10,14 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.energy.EnergyNodeType;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
+import io.github.imazere.slimefun.registry.ModBlockEntities;
 import io.github.imazere.slimefun.registry.ModBlocks;
 import io.github.imazere.slimefun.registry.ModItems;
 
@@ -22,7 +25,7 @@ import io.github.imazere.slimefun.registry.ModItems;
  * NeoForge entry point for Slimefun (core).
  *
  * <p>Hosts the public {@link SlimefunApi} facade and gameplay bridges (Minecraft item/block
- * binding, FE energy stubs, list-items command). Full content packs are out of scope here.
+ * binding, machine place→BE wiring, FE energy, list-items command).
  */
 @Mod(Slimefun.MOD_ID)
 public class Slimefun {
@@ -43,30 +46,43 @@ public class Slimefun {
 
         ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
+        ModBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(SlimefunCommands::onRegisterCommands);
 
         registerBridgeSamples();
 
         LOGGER.info(
-                "Slimefun NeoForge gameplay bridges loaded (items={}, bindings={}, mod id: {})",
+                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, mod id: {})",
                 api.items().size(),
                 itemBridge.size(),
+                api.machineDefinitions().size(),
                 MOD_ID);
     }
 
     /**
-     * Registers a minimal sample item+block through the bridge so registry wiring is exercised
-     * before addon wave 1 content arrives.
+     * Registers sample item/block/machine bindings so registry + place wiring are exercised before
+     * addon wave content arrives.
      */
     private void registerBridgeSamples() {
         SlimefunItem marker = new SlimefunItem(
                 SlimefunItemId.parse("slimefun:bridge_marker"), "Bridge Marker");
         itemBridge.registerBoundBlock(api.items(), marker);
 
-        // Item-only sample for the item-only bind path.
         SlimefunItem dust = new SlimefunItem(
                 SlimefunItemId.parse("slimefun:bridge_dust"), "Bridge Dust");
         itemBridge.registerBoundItem(api.items(), dust);
+
+        SlimefunItemId generatorId = SlimefunItemId.parse("slimefun:bridge_generator");
+        SlimefunItem generator = new SlimefunItem(generatorId, "Bridge Generator");
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(generatorId)
+                        .energy(EnergyNodeType.GENERATOR, 1_000L)
+                        .logic(ctx -> () -> {
+                            long inserted = ctx.requireEnergy().insert(10L);
+                            return inserted > 0 ? 1 : 0;
+                        })
+                        .build());
+        itemBridge.registerBoundMachine(api.items(), generator);
     }
 
     public MinecraftItemBridge itemBridge() {
