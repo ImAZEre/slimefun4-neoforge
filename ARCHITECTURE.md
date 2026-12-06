@@ -15,7 +15,9 @@ Gameplay bridges (Minecraft binding) live under `io.github.imazere.slimefun.brid
 | `api.inventory` | `BlockMenuPreset`, `BlockMenu`, `LogicalItemStack` |
 | `api.multiblock` | Patterns, matcher, interaction handlers |
 | `api.persistence` | Versioned `WorldPersistenceHooks` / `PersistedPayload` |
-| `api.fluid` | `FluidStack` / `FluidTank` / `FluidNetwork` |
+| `api.fluid` | `FluidStack` / `FluidTank` / `FluidNetwork` (multi-hop / loss / pressure) / `PortableFluidContents` |
+| `api.catalog` | SF-core `IngredientCatalog` hooks (dusts / ingots / alloys / motors) |
+| `api.altar` | `AncientAltarRitual` + `RecipeType.ANCIENT_ALTAR` |
 | `api.world` | `WorldEnvironmentView` (water/lava/weather/sky) |
 | `api.combat` | Projectiles, damage listeners, tool damage modifiers |
 | `api.food` | Hunger / saturation / potion food components |
@@ -29,11 +31,13 @@ Gameplay bridges (Minecraft binding) live under `io.github.imazere.slimefun.brid
 | `bridge.energy` | FE (`EnergyHandler`) stubs over `EnergyNetwork` nodes |
 | `bridge.command` | `/slimefun items|bindings|groups|researches|unlock|progress|guide` |
 | `bridge.world` | `LevelWorldEnvironmentView` |
-| `bridge.fluid` | `FluidTankHandler` / `FluidNetworkCapBridge` (Fluid.BLOCK caps) |
+| `bridge.fluid` | `FluidTankHandler` / `FluidNetworkCapBridge` (Fluid.BLOCK) / portable Fluid.ITEM |
 | `bridge.combat` | LivingDamage → `CombatRegistry`; `ProjectileSpawner` + NBT tag |
 | `bridge.food` | Item finish → `FoodRegistry` effects |
-| `bridge.worldgen` | Registry-driven ore/plant features + datapack biome modifiers |
-| `bridge.guide` | Research SavedData + chest guide UI |
+| `bridge.worldgen` | Registry-driven ore/plant/structure features + overworld/nether/end biome modifiers + `#tag` filters |
+| `bridge.guide` | Research SavedData + custom guide MenuType/Screen |
+| `bridge.inventory` | `MachineInventory` / role-aware Item.BLOCK handler / `MachineChestMenu` |
+| `client.guide` | `GuideBookScreen` |
 | `bridge.persistence` | WorldPersistenceHooks ↔ SavedData (barrel/warp) |
 | `registry` | `ModItems` / `ModBlocks` / `ModBlockEntities` / `ModFeatureTypes` |
 
@@ -53,12 +57,13 @@ Bridges: `Slimefun.getInstance().itemBridge()` / `energyFeBridge()`.
 - **Tick budget:** `ServerTickEvent.Post` runs `MachineTickScheduler.runTick()` once per server tick.
 - **Persistence:** payloads carry a schema version (`PersistenceVersion.CURRENT`). Machine BEs
   also persist energy UUID + stored SF on the block entity itself.
-- **Guide:** groups/researches + per-player unlock progress (SavedData); `/slimefun guide` opens chest UI.
+- **Guide:** groups/researches + per-player unlock progress (SavedData); `/slimefun guide` opens custom guide Screen.
 - **Block menus:** register a `BlockMenuPreset`, place opens a chest-sized GUI; item capability on the BE.
 - **Multiblocks:** register a pattern + handler; right-click on the origin block matches and dispatches.
-- **Fluids / env:** `PlacedMachineContext.environment()` + Level view; Fluid.BLOCK caps over tanks; per-placement fluid/storage/wireless.
+- **Fluids / env:** `PlacedMachineContext.environment()` + Level view; Fluid.BLOCK caps over tanks; Fluid.ITEM portable tanks; pipe multi-hop loss/pressure; per-placement fluid/storage/wireless.
 - **Combat / food:** registries + projectile spawn/NBT + NeoForge damage/eat bridges.
-- **Networks / worldgen:** wireless transfer helper + storage pools; registry-driven features via datapack biome modifiers.
+- **Networks / worldgen:** wireless transfer helper + storage pools; registry-driven ore/plant/structure features via datapack biome modifiers (overworld/nether/end + `#biome` tags).
+- **Catalog / altar:** seeded ingredient catalog hooks; Ancient Altar recipe type + ritual matcher.
 - **Persistence:** research unlocks + barrel/warp keys mirrored into overworld SavedData.
 
 ## Versions

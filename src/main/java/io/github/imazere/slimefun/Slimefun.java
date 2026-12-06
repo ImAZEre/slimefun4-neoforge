@@ -33,17 +33,23 @@ import io.github.imazere.slimefun.api.food.FoodEffect;
 import io.github.imazere.slimefun.api.network.NetworkChannelType;
 import io.github.imazere.slimefun.api.network.WirelessEndpoint;
 import io.github.imazere.slimefun.api.machine.MachineLocation;
+import io.github.imazere.slimefun.api.altar.AncientAltarRitual;
 import io.github.imazere.slimefun.api.worldgen.OreFeatureDefinition;
+import io.github.imazere.slimefun.api.worldgen.StructureFeatureDefinition;
 import io.github.imazere.slimefun.api.world.FluidKind;
 import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
 import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
 import io.github.imazere.slimefun.bridge.fluid.FluidNetworkCapBridge;
+import io.github.imazere.slimefun.bridge.fluid.PortableFluidGameEvents;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
 import io.github.imazere.slimefun.registry.ModBlockEntities;
 import io.github.imazere.slimefun.registry.ModBlocks;
+import io.github.imazere.slimefun.registry.ModDataComponents;
 import io.github.imazere.slimefun.registry.ModFeatureTypes;
 import io.github.imazere.slimefun.registry.ModItems;
+import io.github.imazere.slimefun.registry.ModMenuTypes;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 
 /**
  * NeoForge entry point for Slimefun (core).
@@ -74,12 +80,14 @@ public class Slimefun {
         ModItems.ITEMS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         ModFeatureTypes.FEATURE_TYPES.register(modEventBus);
+        ModDataComponents.DATA_COMPONENTS.register(modEventBus);
+        ModMenuTypes.MENU_TYPES.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(SlimefunCommands::onRegisterCommands);
 
         registerBridgeSamples();
 
         LOGGER.info(
-                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, groups={}, researches={}, recipes={}, fluids={}, combat={}, foods={}, wireless={}, storage={}, worldgen={}, mod id: {})",
+                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, groups={}, researches={}, recipes={}, fluids={}, combat={}, foods={}, wireless={}, storage={}, worldgen={}, catalog={}, mod id: {})",
                 api.items().size(),
                 itemBridge.size(),
                 api.machineDefinitions().size(),
@@ -97,6 +105,7 @@ public class Slimefun {
                 api.wireless().endpointCount(),
                 api.storage().size(),
                 api.worldgen().size(),
+                api.catalog().size(),
                 MOD_ID);
     }
 
@@ -222,6 +231,24 @@ public class Slimefun {
                         RecipeIngredient.ofVanilla("minecraft:cobblestone"),
                         RecipeIngredient.ofSlimefun(dustId)));
 
+        // Ancient Altar sample: dust catalyst + cobble pedestal -> marker
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        markerId,
+                        RecipeType.ANCIENT_ALTAR,
+                        RecipeIngredient.ofSlimefun(dustId),
+                        RecipeIngredient.ofVanilla("minecraft:cobblestone")));
+        AncientAltarRitual.findRecipe(
+                        api.recipes(),
+                        LogicalItemStack.ofSlimefun(dustId, 1),
+                        java.util.List.of(LogicalItemStack.ofVanilla("minecraft:cobblestone", 1)))
+                .orElseThrow(() -> new IllegalStateException("ancient altar sample match failed"));
+
+        // Portable tank item (Fluid.ITEM capability)
+        SlimefunItem portableTank =
+                new SlimefunItem(PortableFluidGameEvents.PORTABLE_TANK_ID, "Portable Tank");
+        itemBridge.registerBoundItem(api.items(), portableTank);
+
         // Advanced API samples: fluid tank, food, combat projectile, wireless, ore, env check.
         FluidTank tank = FluidTank.create(8_000L, "minecraft:water");
         tank.insert(FluidStack.water(1_000L));
@@ -260,6 +287,18 @@ public class Slimefun {
                         .veinSize(5)
                         .countPerChunk(6)
                         .yRange(-32, 48)
+                        .biome("#minecraft:is_overworld")
+                        .dimension("minecraft:overworld")
+                        .build());
+
+        api.worldgen()
+                .registerStructure(StructureFeatureDefinition.builder(
+                                SlimefunItemId.parse("slimefun:bridge_ruin"))
+                        .schematicId("slimefun:bridge_ruin")
+                        .placeBlock(markerId.toString())
+                        .rarityWeight(32)
+                        .yRange(40, 80)
+                        .biome("#minecraft:is_overworld")
                         .dimension("minecraft:overworld")
                         .build());
 

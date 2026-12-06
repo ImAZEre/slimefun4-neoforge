@@ -2,6 +2,7 @@ package io.github.imazere.slimefun.api.worldgen;
 
 import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
@@ -9,11 +10,14 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 /**
  * Named structure / schematic placement request (trees, ruins, reactors).
  *
- * <p>The {@code schematicId} is an opaque addon key resolved by the worldgen bridge later.
+ * <p>The worldgen bridge resolves {@code schematicId} via the server {@code StructureTemplate}
+ * manager when present; otherwise it places {@link #placeBlockId()} as a single-block marker when
+ * set. Biome entries may be exact ids or {@code #tag} references (see {@link BiomeFilter}).
  */
 public final class StructureFeatureDefinition {
     private final SlimefunItemId id;
     private final String schematicId;
+    private final String placeBlockId;
     private final int rarityWeight;
     private final int minY;
     private final int maxY;
@@ -23,6 +27,7 @@ public final class StructureFeatureDefinition {
     private StructureFeatureDefinition(
             SlimefunItemId id,
             String schematicId,
+            String placeBlockId,
             int rarityWeight,
             int minY,
             int maxY,
@@ -34,6 +39,8 @@ public final class StructureFeatureDefinition {
             throw new IllegalArgumentException("schematicId must not be blank");
         }
         this.schematicId = schematicId.trim();
+        this.placeBlockId =
+                placeBlockId == null || placeBlockId.isBlank() ? null : placeBlockId.trim();
         if (rarityWeight < 1) {
             throw new IllegalArgumentException("rarityWeight must be >= 1");
         }
@@ -59,6 +66,11 @@ public final class StructureFeatureDefinition {
         return schematicId;
     }
 
+    /** Optional single-block fallback when no structure template is loaded. */
+    public Optional<String> placeBlockId() {
+        return Optional.ofNullable(placeBlockId);
+    }
+
     public int rarityWeight() {
         return rarityWeight;
     }
@@ -82,6 +94,7 @@ public final class StructureFeatureDefinition {
     public static final class Builder {
         private final SlimefunItemId id;
         private String schematicId;
+        private String placeBlockId;
         private int rarityWeight = 10;
         private int minY = 40;
         private int maxY = 120;
@@ -99,6 +112,15 @@ public final class StructureFeatureDefinition {
                 throw new IllegalArgumentException("schematicId must not be blank");
             }
             this.schematicId = schematicId.trim();
+            return this;
+        }
+
+        public Builder placeBlock(String placeBlockId) {
+            Objects.requireNonNull(placeBlockId, "placeBlockId");
+            if (placeBlockId.isBlank()) {
+                throw new IllegalArgumentException("placeBlockId must not be blank");
+            }
+            this.placeBlockId = placeBlockId.trim();
             return this;
         }
 
@@ -137,7 +159,7 @@ public final class StructureFeatureDefinition {
 
         public StructureFeatureDefinition build() {
             return new StructureFeatureDefinition(
-                    id, schematicId, rarityWeight, minY, maxY, biomes, dimensions);
+                    id, schematicId, placeBlockId, rarityWeight, minY, maxY, biomes, dimensions);
         }
     }
 }

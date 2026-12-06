@@ -2,6 +2,7 @@ package io.github.imazere.slimefun.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,9 +30,12 @@ class SlimefunApiTest {
         assertNotNull(api.wireless());
         assertNotNull(api.storage());
         assertNotNull(api.worldgen());
+        assertNotNull(api.catalog());
+        assertTrue(api.catalog().size() > 0);
+        assertTrue(api.items().size() >= api.catalog().size());
 
         api.items().register(new SlimefunItem(SlimefunItemId.parse("slimefun:smoke"), "Smoke"));
-        assertEquals(1, api.items().size());
+        assertEquals(api.catalog().size() + 1, api.items().size());
         assertEquals(0, api.worldMachines().size());
         assertEquals(0, api.listeners().itemUseListenerCount());
         assertEquals(0, api.fluids().tankCount());

@@ -42,7 +42,9 @@ import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.machine.PlacedMachine;
 import io.github.imazere.slimefun.api.machine.PlacementExtras;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
+import io.github.imazere.slimefun.bridge.inventory.MachineChestMenu;
 import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
+import io.github.imazere.slimefun.bridge.inventory.RoleAwareItemHandler;
 import io.github.imazere.slimefun.bridge.world.LevelWorldEnvironmentView;
 import io.github.imazere.slimefun.registry.ModBlockEntities;
 
@@ -120,7 +122,7 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public @Nullable ResourceHandler<ItemResource> getItemHandler(@Nullable Direction side) {
-        return inventory == null ? null : inventory.asHandler();
+        return inventory == null ? null : new RoleAwareItemHandler(inventory);
     }
 
     public @Nullable ResourceHandler<FluidResource> getFluidHandler(@Nullable Direction side) {
@@ -295,7 +297,7 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             case 6 -> MenuType.GENERIC_9x6;
             default -> MenuType.GENERIC_9x3;
         };
-        return new ChestMenu(type, containerId, playerInventory, inventory.container(), rows);
+        return new MachineChestMenu(type, containerId, playerInventory, inventory, rows);
     }
 
     public boolean hasMenu() {

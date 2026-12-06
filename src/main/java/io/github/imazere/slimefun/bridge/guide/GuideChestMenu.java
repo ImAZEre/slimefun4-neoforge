@@ -3,6 +3,7 @@ package io.github.imazere.slimefun.bridge.guide;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,9 +12,6 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,19 +20,17 @@ import org.jspecify.annotations.Nullable;
 
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.guide.GuideBookSession;
-import io.github.imazere.slimefun.api.guide.GuidePageType;
 import io.github.imazere.slimefun.api.guide.ItemGroup;
 import io.github.imazere.slimefun.api.guide.Research;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
-import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 
 /**
- * Chest-rendered guide book driven by {@link GuideBookSession}.
+ * Opens the Slimefun guide using the dedicated {@link GuideBookMenu} + custom client Screen.
  */
 public final class GuideChestMenu {
-    private static final int ROWS = 6;
-    private static final int SIZE = ROWS * 9;
+    private static final int SIZE = GuideBookMenu.SIZE;
 
     private GuideChestMenu() {}
 
@@ -56,6 +52,11 @@ public final class GuideChestMenu {
         player.openMenu(new Provider(session));
     }
 
+    /** Re-opens after a navigation action (used by {@link GuideBookMenu}). */
+    public static void reopen(ServerPlayer player, GuideBookSession session) {
+        open(player, session);
+    }
+
     private static final class Provider implements MenuProvider {
         private final GuideBookSession session;
 
@@ -72,12 +73,12 @@ public final class GuideChestMenu {
         public @Nullable AbstractContainerMenu createMenu(
                 int containerId, Inventory playerInventory, Player player) {
             SimpleContainer container = new SimpleContainer(SIZE);
-            List<SlotAction> actions = new ArrayList<>(SIZE);
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions = new ArrayList<>(SIZE);
             for (int i = 0; i < SIZE; i++) {
-                actions.add(SlotAction.NONE);
+                actions.add((s, p) -> false);
             }
             populate(session, container, actions);
-            return new GuideMenu(containerId, playerInventory, container, session, actions);
+            return new GuideBookMenu(containerId, playerInventory, container, session, actions);
         }
     }
 
@@ -93,22 +94,24 @@ public final class GuideChestMenu {
     }
 
     private static void populate(
-            GuideBookSession session, SimpleContainer container, List<SlotAction> actions) {
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions) {
         container.clearContent();
         for (int i = 0; i < actions.size(); i++) {
-            actions.set(i, SlotAction.NONE);
+            actions.set(i, (s, p) -> false);
         }
         setNav(container, actions);
 
         switch (session.pageType()) {
             case HOME -> {
-                setSlot(container, actions, 20, named(Items.CHEST, "Item Groups"), SlotAction.OPEN_GROUPS);
+                setSlot(container, actions, 20, named(Items.CHEST, "Item Groups"), openGroups());
                 setSlot(
                         container,
                         actions,
                         24,
                         named(Items.EXPERIENCE_BOTTLE, "Researches"),
-                        SlotAction.OPEN_RESEARCHES);
+                        openResearches());
             }
             case GROUP_LIST -> {
                 int slot = 9;
@@ -121,7 +124,7 @@ public final class GuideChestMenu {
                             actions,
                             slot,
                             named(Items.BOOK, group.displayName()),
-                            SlotAction.openGroup(group.id()));
+                            openGroup(group.id()));
                     slot++;
                 }
             }
@@ -143,7 +146,7 @@ public final class GuideChestMenu {
                                         actions,
                                         slot,
                                         stack,
-                                        locked ? SlotAction.NONE : SlotAction.openItem(itemId));
+                                        locked ? none() : openItem(itemId));
                                 slot++;
                             }
                         });
@@ -158,12 +161,7 @@ public final class GuideChestMenu {
                     ItemStack stack = named(
                             unlocked ? Items.DYE.lime() : Items.DYE.gray(),
                             research.displayName() + " (cost " + research.cost() + ")");
-                    setSlot(
-                            container,
-                            actions,
-                            slot,
-                            stack,
-                            SlotAction.openResearch(research.id()));
+                    setSlot(container, actions, slot, stack, openResearch(research.id()));
                     slot++;
                 }
             }
@@ -183,7 +181,7 @@ public final class GuideChestMenu {
                                             unlocked
                                                     ? "Unlocked"
                                                     : "Unlock (−" + research.cost() + " levels)"),
-                                    unlocked ? SlotAction.NONE : SlotAction.UNLOCK_FOCUSED);
+                                    unlocked ? none() : unlockFocused());
                             int slot = 28;
                             for (SlimefunItemId itemId : research.unlockedItems()) {
                                 if (slot >= SIZE - 9) {
@@ -194,25 +192,30 @@ public final class GuideChestMenu {
                                         actions,
                                         slot,
                                         iconFor(itemId, !unlocked),
-                                        SlotAction.openItem(itemId));
+                                        openItem(itemId));
                                 slot++;
                             }
                         });
             });
             case ITEM -> session.focusId().ifPresent(itemId -> {
                 boolean locked = !session.canAccessItem(itemId);
-                setSlot(container, actions, 22, iconFor(itemId, locked), SlotAction.NONE);
+                setSlot(container, actions, 22, iconFor(itemId, locked), none());
             });
         }
     }
 
-    private static void setNav(SimpleContainer container, List<SlotAction> actions) {
-        setSlot(container, actions, 0, named(Items.ARROW, "Back"), SlotAction.BACK);
-        setSlot(container, actions, 8, named(Items.BED.pick(DyeColor.RED), "Home"), SlotAction.HOME);
+    private static void setNav(
+            SimpleContainer container, List<BiPredicate<GuideBookSession, ServerPlayer>> actions) {
+        setSlot(container, actions, 0, named(Items.ARROW, "Back"), back());
+        setSlot(container, actions, 8, named(Items.BED.pick(DyeColor.RED), "Home"), home());
     }
 
     private static void setSlot(
-            SimpleContainer container, List<SlotAction> actions, int slot, ItemStack stack, SlotAction action) {
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions,
+            int slot,
+            ItemStack stack,
+            BiPredicate<GuideBookSession, ServerPlayer> action) {
         container.setItem(slot, stack);
         actions.set(slot, action);
     }
@@ -235,89 +238,66 @@ public final class GuideChestMenu {
         return stack;
     }
 
-    private static final class GuideMenu extends ChestMenu {
-        private final GuideBookSession session;
-        private final List<SlotAction> actions;
-        private final SimpleContainer guideContainer;
-
-        private GuideMenu(
-                int containerId,
-                Inventory playerInventory,
-                SimpleContainer container,
-                GuideBookSession session,
-                List<SlotAction> actions) {
-            super(MenuType.GENERIC_9x6, containerId, playerInventory, container, ROWS);
-            this.session = session;
-            this.actions = actions;
-            this.guideContainer = container;
-        }
-
-        @Override
-        public void clicked(int slotId, int button, ContainerInput containerInput, Player player) {
-            if (slotId >= 0 && slotId < SIZE && player instanceof ServerPlayer serverPlayer) {
-                SlotAction action = actions.get(slotId);
-                if (action.handle(session, serverPlayer)) {
-                    populate(session, guideContainer, actions);
-                    serverPlayer.openMenu(new Provider(session));
-                    return;
-                }
-            }
-            // Guide slots are display-only; ignore shift/drag into them.
-            if (slotId >= 0 && slotId < SIZE) {
-                return;
-            }
-            super.clicked(slotId, button, containerInput, player);
-        }
+    private static BiPredicate<GuideBookSession, ServerPlayer> none() {
+        return (s, p) -> false;
     }
 
-    @FunctionalInterface
-    private interface SlotAction {
-        SlotAction NONE = (session, player) -> false;
-        SlotAction BACK = (session, player) -> {
+    private static BiPredicate<GuideBookSession, ServerPlayer> back() {
+        return (session, player) -> {
             session.back();
             return true;
         };
-        SlotAction HOME = (session, player) -> {
+    }
+
+    private static BiPredicate<GuideBookSession, ServerPlayer> home() {
+        return (session, player) -> {
             session.openHome();
             return true;
         };
-        SlotAction OPEN_GROUPS = (session, player) -> {
+    }
+
+    private static BiPredicate<GuideBookSession, ServerPlayer> openGroups() {
+        return (session, player) -> {
             session.openGroupList();
             return true;
         };
-        SlotAction OPEN_RESEARCHES = (session, player) -> {
+    }
+
+    private static BiPredicate<GuideBookSession, ServerPlayer> openResearches() {
+        return (session, player) -> {
             session.openResearchList();
             return true;
         };
-        SlotAction UNLOCK_FOCUSED = (session, player) -> {
+    }
+
+    private static BiPredicate<GuideBookSession, ServerPlayer> unlockFocused() {
+        return (session, player) -> {
             int spent = session.unlockFocused(player.experienceLevel);
             if (spent > 0) {
                 player.giveExperienceLevels(-spent);
             }
             return true;
         };
+    }
 
-        boolean handle(GuideBookSession session, ServerPlayer player);
+    private static BiPredicate<GuideBookSession, ServerPlayer> openGroup(SlimefunItemId id) {
+        return (session, player) -> {
+            session.openGroup(id);
+            return true;
+        };
+    }
 
-        static SlotAction openGroup(SlimefunItemId id) {
-            return (session, player) -> {
-                session.openGroup(id);
-                return true;
-            };
-        }
+    private static BiPredicate<GuideBookSession, ServerPlayer> openResearch(SlimefunItemId id) {
+        return (session, player) -> {
+            session.openResearch(id);
+            return true;
+        };
+    }
 
-        static SlotAction openResearch(SlimefunItemId id) {
-            return (session, player) -> {
-                session.openResearch(id);
-                return true;
-            };
-        }
-
-        static SlotAction openItem(SlimefunItemId id) {
-            return (session, player) -> {
-                session.openItem(id);
-                return true;
-            };
-        }
+    private static BiPredicate<GuideBookSession, ServerPlayer> openItem(SlimefunItemId id) {
+        return (session, player) -> {
+            session.openItem(id);
+            return true;
+        };
     }
 }
