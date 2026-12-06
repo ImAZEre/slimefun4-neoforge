@@ -38,6 +38,7 @@ import io.github.imazere.slimefun.api.worldgen.OreFeatureDefinition;
 import io.github.imazere.slimefun.api.worldgen.StructureFeatureDefinition;
 import io.github.imazere.slimefun.api.world.FluidKind;
 import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
+import io.github.imazere.slimefun.bridge.catalog.CoreGameplayBindings;
 import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
 import io.github.imazere.slimefun.bridge.fluid.FluidNetworkCapBridge;
@@ -85,9 +86,10 @@ public class Slimefun {
         NeoForge.EVENT_BUS.addListener(SlimefunCommands::onRegisterCommands);
 
         registerBridgeSamples();
+        CoreGameplayBindings coreGameplay = CoreGameplayBindings.apply(api, itemBridge);
 
         LOGGER.info(
-                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, groups={}, researches={}, recipes={}, fluids={}, combat={}, foods={}, wireless={}, storage={}, worldgen={}, catalog={}, mod id: {})",
+                "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, groups={}, researches={}, recipes={}, fluids={}, combat={}, foods={}, wireless={}, storage={}, worldgen={}, catalog={}, coreGameplay={}, mod id: {})",
                 api.items().size(),
                 itemBridge.size(),
                 api.machineDefinitions().size(),
@@ -106,6 +108,7 @@ public class Slimefun {
                 api.storage().size(),
                 api.worldgen().size(),
                 api.catalog().size(),
+                coreGameplay.totalBound(),
                 MOD_ID);
     }
 
