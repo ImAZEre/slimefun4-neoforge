@@ -152,7 +152,13 @@ public final class CoreMachineMenus {
             "cargo_node_output",
             "cargo_node_output_advanced",
             "reactor_access_port",
-            "trash_can_block");
+            "trash_can_block",
+            "android_interface_items",
+            "android_interface_fuel",
+            "block_placer",
+            "output_chest",
+            "infused_hopper",
+            "hologram_projector");
 
     private static final List<String> FURNACES = List.of(
             "enhanced_furnace",

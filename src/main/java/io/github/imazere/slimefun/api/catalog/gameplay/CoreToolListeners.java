@@ -48,5 +48,10 @@ public final class CoreToolListeners {
             "portable_teleporter",
             "portable_crafter",
             "portable_dustbin",
-            "multimeter");
+            "multimeter",
+            "cooler",
+            "reactor_collant_cell",
+            "nether_ice_coolant_cell",
+            "crafting_motor",
+            "infused_magnet");
 }

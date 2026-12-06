@@ -1,0 +1,204 @@
+package io.github.imazere.slimefun.api.catalog.gameplay;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+import io.github.imazere.slimefun.api.inventory.BlockMenu;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.inventory.MenuSlotRole;
+import io.github.imazere.slimefun.api.machine.MachineLocation;
+import io.github.imazere.slimefun.api.network.NetworkChannel;
+import io.github.imazere.slimefun.api.network.NetworkChannelType;
+import io.github.imazere.slimefun.api.network.StorageNetwork;
+import io.github.imazere.slimefun.api.network.WirelessEndpoint;
+import io.github.imazere.slimefun.api.network.WirelessNetwork;
+import io.github.imazere.slimefun.api.network.WirelessTransfer;
+import io.github.imazere.slimefun.api.tick.TickingMachine;
+
+/**
+ * Cargo-node ticker: binds ITEM endpoints onto a shared channel and moves stacks between menus
+ * (or into the manager {@link StorageNetwork} buffer) via {@link WirelessTransfer}.
+ */
+public final class CargoNetworkLogic implements TickingMachine {
+    public enum Mode {
+        /** Drives channel transfers each tick (cargo manager / reactor access port). */
+        MANAGER,
+        /** Supplies items into the transfer graph. */
+        INPUT,
+        /** Receives items from the transfer graph. */
+        OUTPUT,
+        /** Voids items in its own menu each tick (trash can). */
+        TRASH,
+        /** Connector / idle topology member. */
+        CONNECTOR
+    }
+
+    private static final String DEFAULT_CHANNEL = "slimefun:cargo_default";
+    private static final int TRANSFER_BATCH = 16;
+
+    private final String name;
+    private final Mode mode;
+    private final WirelessNetwork wireless;
+    private final WirelessEndpoint endpoint;
+    private final StorageNetwork storage;
+    private final Supplier<Optional<BlockMenu>> menu;
+    private final Function<MachineLocation, Optional<BlockMenu>> menuAt;
+    private int transfers;
+    private int ticks;
+
+    public CargoNetworkLogic(
+            String name,
+            Mode mode,
+            WirelessNetwork wireless,
+            WirelessEndpoint endpoint,
+            StorageNetwork storage,
+            Supplier<Optional<BlockMenu>> menu,
+            Function<MachineLocation, Optional<BlockMenu>> menuAt) {
+        this.name = Objects.requireNonNull(name, "name");
+        this.mode = Objects.requireNonNull(mode, "mode");
+        this.wireless = Objects.requireNonNull(wireless, "wireless");
+        this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
+        this.storage = storage;
+        this.menu = Objects.requireNonNull(menu, "menu");
+        this.menuAt = Objects.requireNonNull(menuAt, "menuAt");
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public Mode mode() {
+        return mode;
+    }
+
+    public int transfers() {
+        return transfers;
+    }
+
+    public int ticks() {
+        return ticks;
+    }
+
+    public WirelessEndpoint endpoint() {
+        return endpoint;
+    }
+
+    @Override
+    public int tick() {
+        ticks++;
+        if (mode == Mode.TRASH) {
+            return voidOwnMenu();
+        }
+        UUID channelId = ensureBound();
+        if (mode == Mode.MANAGER) {
+            long moved = WirelessTransfer.transferAll(wireless, channelId, this::move);
+            if (moved > 0) {
+                transfers += (int) Math.min(Integer.MAX_VALUE, moved);
+                return 1;
+            }
+            return 0;
+        }
+        // INPUT / OUTPUT / CONNECTOR: topology only; manager drives transfers.
+        return 0;
+    }
+
+    private int voidOwnMenu() {
+        Optional<BlockMenu> live = menu.get();
+        if (live.isEmpty()) {
+            return 0;
+        }
+        int voided = MenuProcessing.transferStacks(live.get(), null, TRANSFER_BATCH);
+        if (voided > 0) {
+            transfers += voided;
+            return 1;
+        }
+        return 0;
+    }
+
+    private UUID ensureBound() {
+        Optional<UUID> existing = endpoint.channelId();
+        UUID channelId;
+        if (existing.isPresent()) {
+            channelId = existing.get();
+        } else {
+            NetworkChannel channel = wireless
+                    .getChannelByName(DEFAULT_CHANNEL)
+                    .orElseGet(() -> wireless.createChannel(DEFAULT_CHANNEL, NetworkChannelType.ITEM));
+            wireless.bind(endpoint.id(), channel.id());
+            channelId = channel.id();
+        }
+        bindUnboundItemEndpoints(channelId);
+        return channelId;
+    }
+
+    private void bindUnboundItemEndpoints(UUID channelId) {
+        for (WirelessEndpoint ep : wireless.endpoints()) {
+            if (ep.payloadType() != NetworkChannelType.ITEM) {
+                continue;
+            }
+            if (ep.channelId().isPresent()) {
+                continue;
+            }
+            wireless.bind(ep.id(), channelId);
+        }
+    }
+
+    private long move(UUID fromId, UUID toId) {
+        // Manager orchestrates; it is not an item source in the transfer graph.
+        if (fromId.equals(endpoint.id())) {
+            return 0L;
+        }
+        Optional<WirelessEndpoint> from = wireless.getEndpoint(fromId);
+        Optional<WirelessEndpoint> to = wireless.getEndpoint(toId);
+        if (from.isEmpty() || to.isEmpty()) {
+            return 0L;
+        }
+        Optional<BlockMenu> source = resolveMenu(from.get());
+        if (source.isEmpty()) {
+            return 0L;
+        }
+        // Transfers targeting the manager go into its storage buffer when present.
+        if (toId.equals(endpoint.id())) {
+            return bufferIntoStorage(source.get());
+        }
+        Optional<BlockMenu> dest = resolveMenu(to.get());
+        if (dest.isPresent()) {
+            return MenuProcessing.transferStacks(source.get(), dest.get(), TRANSFER_BATCH);
+        }
+        return bufferIntoStorage(source.get());
+    }
+
+    private long bufferIntoStorage(BlockMenu source) {
+        if (storage == null) {
+            return 0L;
+        }
+        Optional<LogicalItemStack> extracted = source.findFirst(MenuSlotRole.OUTPUT)
+                .or(() -> source.findFirst(MenuSlotRole.BOTH))
+                .or(() -> source.findFirst(MenuSlotRole.INPUT));
+        if (extracted.isEmpty()) {
+            return 0L;
+        }
+        LogicalItemStack stack = extracted.get();
+        int take = Math.min(TRANSFER_BATCH, stack.count());
+        int inserted = storage.insert(stack.withCount(take));
+        if (inserted <= 0) {
+            return 0L;
+        }
+        source.extract(stack, inserted);
+        return inserted;
+    }
+
+    private Optional<BlockMenu> resolveMenu(WirelessEndpoint ep) {
+        Optional<BlockMenu> at = menuAt.apply(ep.location());
+        if (at.isPresent()) {
+            return at;
+        }
+        if (ep.id().equals(endpoint.id())) {
+            return menu.get();
+        }
+        return Optional.empty();
+    }
+}

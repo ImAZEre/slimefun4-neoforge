@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.energy.EnergyNode;
@@ -15,6 +16,7 @@ import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.machine.PlacedMachineContext;
 import io.github.imazere.slimefun.api.network.NetworkChannelType;
 import io.github.imazere.slimefun.api.network.WirelessEndpoint;
+import io.github.imazere.slimefun.api.recipe.RecipeType;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
 import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
 import io.github.imazere.slimefun.api.world.WorldEnvironmentView;
@@ -23,13 +25,16 @@ import io.github.imazere.slimefun.api.world.WorldEnvironmentView;
  * Registers {@link MachineDefinition}s + prototype tickers for high-traffic core catalog machines.
  *
  * <p>Energy figures mirror upstream Spigot {@code SlimefunItemSetup}. Solar capacity-0 generators
- * use a small buffer so inserts are visible on NeoForge energy nodes.
+ * use a small buffer so inserts are visible on NeoForge energy nodes. Enhanced furnaces, cargo
+ * transfers, and electric smelting processors deepen inventory recipe / wireless behaviour where
+ * the logical APIs allow.
  */
 public final class CoreMachineBehaviors {
     private final List<Object> behaviors = new ArrayList<>();
     private final Map<String, ElectricConsumerLogic> consumers = new LinkedHashMap<>();
     private final Map<String, GeneratorLogic> generators = new LinkedHashMap<>();
     private final Map<String, IdleMachineLogic> idle = new LinkedHashMap<>();
+    private final Map<String, EnhancedFurnaceLogic> furnaces = new LinkedHashMap<>();
     private final List<SlimefunItemId> machineIds = new ArrayList<>();
 
     public List<Object> behaviors() {
@@ -48,6 +53,10 @@ public final class CoreMachineBehaviors {
         return idle.size();
     }
 
+    public int furnaceCount() {
+        return furnaces.size();
+    }
+
     public List<SlimefunItemId> machineIds() {
         return Collections.unmodifiableList(machineIds);
     }
@@ -58,6 +67,10 @@ public final class CoreMachineBehaviors {
 
     public GeneratorLogic generator(String name) {
         return generators.get(name);
+    }
+
+    public EnhancedFurnaceLogic furnace(String name) {
+        return furnaces.get(name);
     }
 
     public static CoreMachineBehaviors register(SlimefunApi api) {
@@ -86,30 +99,34 @@ public final class CoreMachineBehaviors {
         pack.addCapacitor(api, id("energy_regulator"), 1L);
         pack.addCapacitor(api, id("energy_connector"), 1L);
 
-        pack.addConsumer(api, id("electric_furnace"), 64L, 2L, 10);
-        pack.addConsumer(api, id("electric_furnace_2"), 128L, 3L, 5);
-        pack.addConsumer(api, id("electric_furnace_3"), 128L, 5L, 3);
+        // Electric furnaces / smelteries / ingot factories: energy + SMELTERY recipe consume.
+        pack.addProcessingConsumer(api, id("electric_furnace"), 64L, 2L, 10, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(api, id("electric_furnace_2"), 128L, 3L, 5, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(api, id("electric_furnace_3"), 128L, 5L, 3, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(api, id("electric_smeltery"), 512L, 10L, 10, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(api, id("electric_smeltery_2"), 1024L, 20L, 4, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(
+                api, id("electric_ingot_factory"), 256L, 4L, 10, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(
+                api, id("electric_ingot_factory_2"), 256L, 7L, 5, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(
+                api, id("electric_ingot_factory_3"), 512L, 20L, 2, RecipeType.SMELTERY);
+
         pack.addConsumer(api, id("electric_ore_grinder"), 128L, 6L, 10);
         pack.addConsumer(api, id("electric_ore_grinder_2"), 512L, 15L, 3);
         pack.addConsumer(api, id("electric_ore_grinder_3"), 1024L, 45L, 1);
-        pack.addConsumer(api, id("electric_smeltery"), 512L, 10L, 10);
-        pack.addConsumer(api, id("electric_smeltery_2"), 1024L, 20L, 4);
         pack.addConsumer(api, id("electric_gold_pan"), 128L, 1L, 10);
         pack.addConsumer(api, id("electric_gold_pan_2"), 128L, 2L, 4);
         pack.addConsumer(api, id("electric_gold_pan_3"), 512L, 7L, 1);
         pack.addConsumer(api, id("electric_dust_washer"), 128L, 3L, 10);
         pack.addConsumer(api, id("electric_dust_washer_2"), 128L, 5L, 5);
         pack.addConsumer(api, id("electric_dust_washer_3"), 512L, 15L, 1);
-        pack.addConsumer(api, id("electric_ingot_factory"), 256L, 4L, 10);
-        pack.addConsumer(api, id("electric_ingot_factory_2"), 256L, 7L, 5);
-        pack.addConsumer(api, id("electric_ingot_factory_3"), 512L, 20L, 2);
         pack.addConsumer(api, id("electric_ingot_pulverizer"), 512L, 7L, 10);
         pack.addConsumer(api, id("auto_enchanter"), 128L, 9L, 10);
         pack.addConsumer(api, id("auto_enchanter_2"), 1024L, 24L, 5);
         pack.addConsumer(api, id("auto_drier"), 128L, 5L, 10);
         pack.addConsumer(api, id("auto_brewer"), 128L, 6L, 10);
 
-        // Remaining electric processors (upstream SlimefunItemSetup capacities / rates).
         pack.addConsumer(api, id("charging_bench"), 128L, 10L, 10);
         pack.addConsumer(api, id("electrified_crucible"), 1024L, 24L, 10);
         pack.addConsumer(api, id("electrified_crucible_2"), 1024L, 40L, 5);
@@ -149,30 +166,30 @@ public final class CoreMachineBehaviors {
         pack.addConsumer(api, id("enhanced_auto_crafter"), 256L, 16L, 10);
         pack.addConsumer(api, id("armor_auto_crafter"), 256L, 32L, 10);
 
-        // GPS transmitters: capacity = 4 << (2 * tier); consume each tick while active.
         pack.addConsumer(api, id("gps_transmitter"), 16L, 1L, 1);
         pack.addConsumer(api, id("gps_transmitter_2"), 64L, 3L, 1);
         pack.addConsumer(api, id("gps_transmitter_3"), 256L, 11L, 1);
         pack.addConsumer(api, id("gps_transmitter_4"), 1024L, 43L, 1);
 
-        // Reactors as generators (upstream getEnergyProduction / getCapacity).
         pack.addGenerator(api, id("nuclear_reactor"), 16384L, 250L);
         pack.addGenerator(api, id("netherstar_reactor"), 32768L, 512L);
 
+        // Enhanced furnaces: logical smelting bridge (speed / fuel / fortune from ItemSetup).
+        pack.addEnhancedFurnace(api, id("enhanced_furnace"), 1, 1, 1);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_2"), 2, 1, 1);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_3"), 2, 2, 1);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_4"), 3, 2, 1);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_5"), 3, 2, 2);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_6"), 3, 3, 2);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_7"), 4, 3, 2);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_8"), 4, 4, 2);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_9"), 5, 4, 2);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_10"), 5, 5, 2);
+        pack.addEnhancedFurnace(api, id("enhanced_furnace_11"), 5, 5, 3);
+        pack.addEnhancedFurnace(api, id("reinforced_furnace"), 10, 10, 3);
+        pack.addEnhancedFurnace(api, id("carbonado_edged_furnace"), 20, 10, 3);
+
         for (String path : List.of(
-                "enhanced_furnace",
-                "enhanced_furnace_2",
-                "enhanced_furnace_3",
-                "enhanced_furnace_4",
-                "enhanced_furnace_5",
-                "enhanced_furnace_6",
-                "enhanced_furnace_7",
-                "enhanced_furnace_8",
-                "enhanced_furnace_9",
-                "enhanced_furnace_10",
-                "enhanced_furnace_11",
-                "reinforced_furnace",
-                "carbonado_edged_furnace",
                 "gps_control_panel",
                 "gps_geo_scanner",
                 "gps_teleporter_pylon",
@@ -182,21 +199,71 @@ public final class CoreMachineBehaviors {
                 "gps_emergency_transmitter",
                 "ignition_chamber",
                 "industrial_miner",
-                "advanced_industrial_miner")) {
+                "advanced_industrial_miner",
+                "block_placer",
+                "hologram_projector",
+                "output_chest",
+                "infused_hopper")) {
             pack.addIdle(api, id(path));
         }
 
-        pack.addCargo(api, id("cargo_manager"), WirelessEndpoint.Role.BIDIRECTIONAL, 10_000L);
-        pack.addCargo(api, id("cargo_node"), WirelessEndpoint.Role.BIDIRECTIONAL, 0L);
-        pack.addCargo(api, id("cargo_node_input"), WirelessEndpoint.Role.INPUT, 0L);
-        pack.addCargo(api, id("cargo_node_output"), WirelessEndpoint.Role.OUTPUT, 0L);
-        pack.addCargo(api, id("cargo_node_output_advanced"), WirelessEndpoint.Role.OUTPUT, 0L);
-        pack.addCargo(api, id("reactor_access_port"), WirelessEndpoint.Role.BIDIRECTIONAL, 10_000L);
-        pack.addCargo(api, id("trash_can_block"), WirelessEndpoint.Role.INPUT, 0L);
+        pack.addCargo(
+                api,
+                id("cargo_manager"),
+                WirelessEndpoint.Role.BIDIRECTIONAL,
+                CargoNetworkLogic.Mode.MANAGER,
+                10_000L);
+        pack.addCargo(
+                api,
+                id("cargo_node"),
+                WirelessEndpoint.Role.BIDIRECTIONAL,
+                CargoNetworkLogic.Mode.CONNECTOR,
+                0L);
+        pack.addCargo(
+                api,
+                id("cargo_node_input"),
+                WirelessEndpoint.Role.INPUT,
+                CargoNetworkLogic.Mode.INPUT,
+                0L);
+        pack.addCargo(
+                api,
+                id("cargo_node_output"),
+                WirelessEndpoint.Role.OUTPUT,
+                CargoNetworkLogic.Mode.OUTPUT,
+                0L);
+        pack.addCargo(
+                api,
+                id("cargo_node_output_advanced"),
+                WirelessEndpoint.Role.OUTPUT,
+                CargoNetworkLogic.Mode.OUTPUT,
+                0L);
+        pack.addCargo(
+                api,
+                id("reactor_access_port"),
+                WirelessEndpoint.Role.BIDIRECTIONAL,
+                CargoNetworkLogic.Mode.MANAGER,
+                10_000L);
+        pack.addCargo(
+                api,
+                id("trash_can_block"),
+                WirelessEndpoint.Role.INPUT,
+                CargoNetworkLogic.Mode.TRASH,
+                0L);
+        pack.addCargo(
+                api,
+                id("android_interface_items"),
+                WirelessEndpoint.Role.BIDIRECTIONAL,
+                CargoNetworkLogic.Mode.CONNECTOR,
+                0L);
+        pack.addCargo(
+                api,
+                id("android_interface_fuel"),
+                WirelessEndpoint.Role.INPUT,
+                CargoNetworkLogic.Mode.INPUT,
+                0L);
 
         return pack;
     }
-
 
     private void addGenerator(SlimefunApi api, SlimefunItemId id, long capacity, long perTick) {
         String key = id.path();
@@ -215,7 +282,6 @@ public final class CoreMachineBehaviors {
                         .logic(ctx -> new GeneratorLogic(key, requireEnergy(ctx), ept))
                         .build());
     }
-
 
     private void addSolar(SlimefunApi api, SlimefunItemId id, long day, long night) {
         String key = id.path();
@@ -237,8 +303,6 @@ public final class CoreMachineBehaviors {
                         .build());
     }
 
-
-
     private void addCapacitor(SlimefunApi api, SlimefunItemId id, long capacity) {
         String key = id.path();
         EnergyNode node = EnergyNode.create(EnergyNodeType.CAPACITOR, capacity);
@@ -255,7 +319,6 @@ public final class CoreMachineBehaviors {
                         .logic(ctx -> new IdleMachineLogic(key))
                         .build());
     }
-
 
     private void addConsumer(
             SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int ticksPerCycle) {
@@ -277,6 +340,65 @@ public final class CoreMachineBehaviors {
                         .build());
     }
 
+    private void addProcessingConsumer(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int ticksPerCycle,
+            RecipeType recipeType) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        // Prototype keeps ElectricConsumerLogic so existing energy assertions stay stable.
+        ElectricConsumerLogic prototype =
+                new ElectricConsumerLogic(key, node, perTick, ticksPerCycle);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+
+        final long ept = perTick;
+        final int tpc = ticksPerCycle;
+        final RecipeType type = recipeType;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new ProcessingConsumerLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                tpc,
+                                api.recipes(),
+                                type,
+                                () -> api.menus().get(ctx.location())))
+                        .build());
+    }
+
+    private void addEnhancedFurnace(
+            SlimefunApi api, SlimefunItemId id, int speed, int efficiency, int fortune) {
+        String key = id.path();
+        EnhancedFurnaceLogic logic = new EnhancedFurnaceLogic(
+                key, speed, efficiency, fortune, api.recipes(), Optional::empty);
+        api.ticker().register(logic);
+        furnaces.put(key, logic);
+        behaviors.add(logic);
+        machineIds.add(id);
+
+        final int spd = speed;
+        final int eff = efficiency;
+        final int frt = fortune;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .logic(ctx -> new EnhancedFurnaceLogic(
+                                key,
+                                spd,
+                                eff,
+                                frt,
+                                api.recipes(),
+                                () -> api.menus().get(ctx.location())))
+                        .build());
+    }
 
     private void addIdle(SlimefunApi api, SlimefunItemId id) {
         String key = id.path();
@@ -292,19 +414,30 @@ public final class CoreMachineBehaviors {
                         .build());
     }
 
-
     private void addCargo(
-            SlimefunApi api, SlimefunItemId id, WirelessEndpoint.Role role, long storageCapacity) {
+            SlimefunApi api,
+            SlimefunItemId id,
+            WirelessEndpoint.Role role,
+            CargoNetworkLogic.Mode mode,
+            long storageCapacity) {
         String key = id.path();
-        IdleMachineLogic logic = new IdleMachineLogic(key);
-        api.ticker().register(logic);
-        idle.put(key, logic);
-        behaviors.add(logic);
+        IdleMachineLogic prototype = new IdleMachineLogic(key);
+        api.ticker().register(prototype);
+        idle.put(key, prototype);
+        behaviors.add(prototype);
         machineIds.add(id);
 
+        final CargoNetworkLogic.Mode cargoMode = mode;
         MachineDefinition.Builder builder = MachineDefinition.builder(id)
                 .wireless(NetworkChannelType.ITEM, role)
-                .logic(ctx -> new IdleMachineLogic(key));
+                .logic(ctx -> new CargoNetworkLogic(
+                        key,
+                        cargoMode,
+                        api.worldMachines().wireless(),
+                        ctx.requireWireless(),
+                        ctx.storage().orElse(null),
+                        () -> api.menus().get(ctx.location()),
+                        loc -> api.menus().get(loc)));
         if (storageCapacity > 0L) {
             builder.storage(storageCapacity);
         }
@@ -338,6 +471,4 @@ public final class CoreMachineBehaviors {
     private static SlimefunItemId id(String path) {
         return SlimefunItemId.parse("slimefun:" + path);
     }
-
-
 }

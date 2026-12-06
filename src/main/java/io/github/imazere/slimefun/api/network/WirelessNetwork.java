@@ -110,6 +110,10 @@ public final class WirelessNetwork {
         return Collections.unmodifiableCollection(channels.values());
     }
 
+    public synchronized Collection<WirelessEndpoint> endpoints() {
+        return Collections.unmodifiableCollection(endpoints.values());
+    }
+
     public synchronized int channelCount() {
         return channels.size();
     }
