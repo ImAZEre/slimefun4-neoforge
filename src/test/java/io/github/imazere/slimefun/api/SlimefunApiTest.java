@@ -31,8 +31,14 @@ class SlimefunApiTest {
         assertNotNull(api.storage());
         assertNotNull(api.worldgen());
         assertNotNull(api.catalog());
-        assertTrue(api.catalog().size() > 0);
+        assertTrue(api.catalog().size() >= 500);
         assertTrue(api.items().size() >= api.catalog().size());
+        assertTrue(api.guide().researches().size() >= 200);
+        assertTrue(api.guide().itemGroups().size() >= 5);
+        assertTrue(api.recipes().size() >= 8);
+        assertTrue(api.recipes().getType("slimefun:compressor").isPresent());
+        assertTrue(api.recipes().getType("slimefun:gold_pan").isPresent());
+        assertTrue(api.guide().researches().get(SlimefunItemId.parse("slimefun:steel")).isPresent());
 
         api.items().register(new SlimefunItem(SlimefunItemId.parse("slimefun:smoke"), "Smoke"));
         assertEquals(api.catalog().size() + 1, api.items().size());

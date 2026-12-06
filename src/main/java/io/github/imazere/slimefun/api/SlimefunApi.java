@@ -2,6 +2,7 @@ package io.github.imazere.slimefun.api;
 
 import java.util.Objects;
 
+import io.github.imazere.slimefun.api.catalog.CoreFeatureSeeds;
 import io.github.imazere.slimefun.api.catalog.IngredientCatalog;
 import io.github.imazere.slimefun.api.combat.CombatRegistry;
 import io.github.imazere.slimefun.api.energy.EnergyNetwork;
@@ -110,7 +111,7 @@ public final class SlimefunApi {
         WorldgenRegistry worldgen = new WorldgenRegistry();
         IngredientCatalog catalog = IngredientCatalog.createDefaultSeed();
         catalog.materialize(items);
-        return new SlimefunApi(
+        SlimefunApi api = new SlimefunApi(
                 items,
                 recipes,
                 ticker,
@@ -129,6 +130,8 @@ public final class SlimefunApi {
                 storage,
                 worldgen,
                 catalog);
+        CoreFeatureSeeds.apply(api);
+        return api;
     }
 
     public ItemRegistry items() {
@@ -204,7 +207,7 @@ public final class SlimefunApi {
         return worldgen;
     }
 
-    /** SF-core ingredient catalog hooks (dusts / ingots / alloys / motors / capacitors). */
+    /** SF-core ingredient catalog hooks (full SlimefunItems seed roster + addon aliases). */
     public IngredientCatalog catalog() {
         return catalog;
     }
