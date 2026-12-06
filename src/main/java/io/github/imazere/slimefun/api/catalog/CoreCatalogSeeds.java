@@ -17,7 +17,14 @@ final class CoreCatalogSeeds {
         seed(catalog, "iron_plate", IngredientCategory.PLATE, "Iron Plate");
         seed(catalog, "gold_plate", IngredientCategory.PLATE, "Gold Plate");
 
-        // Full upstream SlimefunItemStack roster (catalog / materialize hooks).
+        // Upstream RecipeType family ids that are not SlimefunItemStack entries.
+        seed(catalog, "barter_drop", IngredientCategory.MISC, "Barter Drop");
+        seed(catalog, "interact", IngredientCategory.MISC, "Interact");
+        seed(catalog, "mob_drop", IngredientCategory.MISC, "Mob Drop");
+        seed(catalog, "multiblock", IngredientCategory.MISC, "Multiblock");
+        seed(catalog, "null", IngredientCategory.MISC, "Null Recipe Type");
+
+        // Full upstream Spigot SlimefunItemStack roster (catalog / materialize hooks).
         seed(catalog, "advanced_circuit_board", IngredientCategory.TOOL_PART, "Advanced Circuit Board");
         seed(catalog, "advanced_industrial_miner", IngredientCategory.MISC, "Advanced Industrial Miner");
         seed(catalog, "aluminum_brass_ingot", IngredientCategory.ALLOY, "Aluminum Brass Ingot");
