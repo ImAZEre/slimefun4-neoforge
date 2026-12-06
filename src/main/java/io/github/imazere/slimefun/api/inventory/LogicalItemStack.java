@@ -2,25 +2,31 @@ package io.github.imazere.slimefun.api.inventory;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
  * Loader-agnostic stack descriptor for menus and recipe matching.
  *
- * <p>May reference a Slimefun id, a vanilla item id ({@code namespace:path}), or both.
+ * <p>May reference a Slimefun id, a vanilla item id ({@code namespace:path}), or both. Optional
+ * {@linkplain #itemCharge() item charge} mirrors rechargeable ItemStack data components for
+ * charging-bench / jetpack bridging.
  */
 public final class LogicalItemStack {
-    public static final LogicalItemStack EMPTY = new LogicalItemStack(null, null, 0);
+    public static final LogicalItemStack EMPTY = new LogicalItemStack(null, null, 0, null);
 
     private final SlimefunItemId slimefunId;
     private final String vanillaItemId;
     private final int count;
+    private final Float itemCharge;
 
-    private LogicalItemStack(SlimefunItemId slimefunId, String vanillaItemId, int count) {
+    private LogicalItemStack(
+            SlimefunItemId slimefunId, String vanillaItemId, int count, Float itemCharge) {
         this.slimefunId = slimefunId;
         this.vanillaItemId = vanillaItemId;
         this.count = count;
+        this.itemCharge = itemCharge;
         if (count < 0) {
             throw new IllegalArgumentException("count must be >= 0");
         }
@@ -30,6 +36,9 @@ public final class LogicalItemStack {
         if (count > 0 && slimefunId == null && vanillaItemId == null) {
             throw new IllegalArgumentException("count > 0 requires a slimefun or vanilla id");
         }
+        if (itemCharge != null && itemCharge < 0f) {
+            throw new IllegalArgumentException("itemCharge must be >= 0");
+        }
     }
 
     public static LogicalItemStack ofSlimefun(SlimefunItemId id, int count) {
@@ -37,7 +46,7 @@ public final class LogicalItemStack {
         if (count <= 0) {
             return EMPTY;
         }
-        return new LogicalItemStack(id, null, count);
+        return new LogicalItemStack(id, null, count, null);
     }
 
     public static LogicalItemStack ofVanilla(String itemId, int count) {
@@ -49,7 +58,7 @@ public final class LogicalItemStack {
         if (count <= 0) {
             return EMPTY;
         }
-        return new LogicalItemStack(null, trimmed, count);
+        return new LogicalItemStack(null, trimmed, count, null);
     }
 
     public static LogicalItemStack of(SlimefunItemId slimefunId, String vanillaItemId, int count) {
@@ -60,7 +69,7 @@ public final class LogicalItemStack {
             throw new IllegalArgumentException("need slimefunId and/or vanillaItemId");
         }
         return new LogicalItemStack(
-                slimefunId, vanillaItemId == null ? null : vanillaItemId.trim(), count);
+                slimefunId, vanillaItemId == null ? null : vanillaItemId.trim(), count, null);
     }
 
     public boolean isEmpty() {
@@ -79,6 +88,11 @@ public final class LogicalItemStack {
         return count;
     }
 
+    /** Stored rechargeable charge when present (unset for most stacks). */
+    public OptionalDouble itemCharge() {
+        return itemCharge == null ? OptionalDouble.empty() : OptionalDouble.of(itemCharge);
+    }
+
     public LogicalItemStack withCount(int newCount) {
         if (newCount <= 0) {
             return EMPTY;
@@ -86,11 +100,29 @@ public final class LogicalItemStack {
         if (isEmpty()) {
             throw new IllegalStateException("cannot set count on EMPTY");
         }
-        return new LogicalItemStack(slimefunId, vanillaItemId, newCount);
+        return new LogicalItemStack(slimefunId, vanillaItemId, newCount, itemCharge);
+    }
+
+    public LogicalItemStack withCharge(float charge) {
+        if (isEmpty()) {
+            throw new IllegalStateException("cannot set charge on EMPTY");
+        }
+        if (charge < 0f) {
+            throw new IllegalArgumentException("charge must be >= 0");
+        }
+        return new LogicalItemStack(slimefunId, vanillaItemId, count, charge);
+    }
+
+    public LogicalItemStack withoutCharge() {
+        if (isEmpty() || itemCharge == null) {
+            return this;
+        }
+        return new LogicalItemStack(slimefunId, vanillaItemId, count, null);
     }
 
     /**
-     * True when both stacks name the same logical item (ignores count). Empty matches empty.
+     * True when both stacks name the same logical item (ignores count and charge). Empty matches
+     * empty.
      */
     public boolean sameItem(LogicalItemStack other) {
         Objects.requireNonNull(other, "other");
@@ -116,12 +148,13 @@ public final class LogicalItemStack {
         }
         return count == other.count
                 && Objects.equals(slimefunId, other.slimefunId)
-                && Objects.equals(vanillaItemId, other.vanillaItemId);
+                && Objects.equals(vanillaItemId, other.vanillaItemId)
+                && Objects.equals(itemCharge, other.itemCharge);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(slimefunId, vanillaItemId, count);
+        return Objects.hash(slimefunId, vanillaItemId, count, itemCharge);
     }
 
     @Override
@@ -130,6 +163,9 @@ public final class LogicalItemStack {
             return "LogicalItemStack[EMPTY]";
         }
         String id = slimefunId != null ? slimefunId.toString() : vanillaItemId;
+        if (itemCharge != null) {
+            return "LogicalItemStack[" + id + " x" + count + " charge=" + itemCharge + "]";
+        }
         return "LogicalItemStack[" + id + " x" + count + "]";
     }
 }

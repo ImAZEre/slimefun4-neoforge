@@ -20,6 +20,7 @@ import io.github.imazere.slimefun.api.inventory.MenuSlotSpec;
 public final class MachineChestMenu extends ChestMenu {
     private final MachineInventory machineInventory;
     private final int machineSlots;
+    private final Runnable onClose;
 
     public MachineChestMenu(
             MenuType<ChestMenu> type,
@@ -27,9 +28,28 @@ public final class MachineChestMenu extends ChestMenu {
             Inventory playerInventory,
             MachineInventory machineInventory,
             int rows) {
+        this(type, containerId, playerInventory, machineInventory, rows, null);
+    }
+
+    public MachineChestMenu(
+            MenuType<ChestMenu> type,
+            int containerId,
+            Inventory playerInventory,
+            MachineInventory machineInventory,
+            int rows,
+            Runnable onClose) {
         super(type, containerId, playerInventory, machineInventory.container(), rows);
         this.machineInventory = Objects.requireNonNull(machineInventory, "machineInventory");
         this.machineSlots = rows * 9;
+        this.onClose = onClose;
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (onClose != null) {
+            onClose.run();
+        }
     }
 
     public MachineInventory machineInventory() {

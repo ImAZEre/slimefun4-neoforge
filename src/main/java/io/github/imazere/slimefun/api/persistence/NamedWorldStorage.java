@@ -9,6 +9,9 @@ import java.util.Optional;
 public final class NamedWorldStorage {
     public static final String BARREL_PREFIX = "barrel:";
     public static final String WARP_PREFIX = "warp:";
+    public static final String BACKPACK_PREFIX = "backpack:";
+    public static final String HOLOGRAM_PREFIX = "hologram:";
+    public static final String ANDROID_SCRIPT_PREFIX = "android-script:";
 
     private final WorldPersistenceHooks hooks;
 
@@ -38,6 +41,36 @@ public final class NamedWorldStorage {
 
     public boolean removeWarp(String name) {
         return hooks.remove(WARP_PREFIX + requireKey(name));
+    }
+
+    public void saveBackpack(String backpackId, String contents) {
+        hooks.save(BACKPACK_PREFIX + requireKey(backpackId), PersistedPayload.ofCurrent(contents));
+    }
+
+    public Optional<String> loadBackpack(String backpackId) {
+        return hooks.load(BACKPACK_PREFIX + requireKey(backpackId)).map(PersistedPayload::data);
+    }
+
+    public boolean removeBackpack(String backpackId) {
+        return hooks.remove(BACKPACK_PREFIX + requireKey(backpackId));
+    }
+
+    public void saveHologram(String locationKey, String textAndOffset) {
+        hooks.save(HOLOGRAM_PREFIX + requireKey(locationKey), PersistedPayload.ofCurrent(textAndOffset));
+    }
+
+    public Optional<String> loadHologram(String locationKey) {
+        return hooks.load(HOLOGRAM_PREFIX + requireKey(locationKey)).map(PersistedPayload::data);
+    }
+
+    public void saveAndroidScript(String locationKey, String scriptSource) {
+        hooks.save(
+                ANDROID_SCRIPT_PREFIX + requireKey(locationKey),
+                PersistedPayload.ofCurrent(scriptSource));
+    }
+
+    public Optional<String> loadAndroidScript(String locationKey) {
+        return hooks.load(ANDROID_SCRIPT_PREFIX + requireKey(locationKey)).map(PersistedPayload::data);
     }
 
     private static String requireKey(String key) {

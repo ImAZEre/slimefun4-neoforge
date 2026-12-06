@@ -126,6 +126,7 @@ public final class SlimefunApi {
         GeoResourceRegistry geo = GeoResourceRegistry.createDefault();
         ChunkGeoSupplies geoSupplies = new ChunkGeoSupplies();
         BackpackInventoryStore backpacks = new BackpackInventoryStore();
+        backpacks.bindPersistence(persistence);
         SlimefunApi api = new SlimefunApi(
                 items,
                 recipes,

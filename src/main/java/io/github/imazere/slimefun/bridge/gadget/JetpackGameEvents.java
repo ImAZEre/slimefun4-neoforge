@@ -1,6 +1,7 @@
 package io.github.imazere.slimefun.bridge.gadget;
 
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -11,6 +12,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.catalog.gameplay.JetBootsFlight;
+import io.github.imazere.slimefun.api.catalog.gameplay.JetBootsSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.JetpackFlight;
 import io.github.imazere.slimefun.api.catalog.gameplay.JetpackSpec;
 import io.github.imazere.slimefun.api.item.ItemCharge;
@@ -19,7 +22,7 @@ import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.registry.ModDataComponents;
 
 /**
- * NeoForge crouch-to-thrust bridge for electric jetpacks (upstream {@code JetpackTask}).
+ * NeoForge crouch-to-thrust bridge for electric jetpacks and jet boots.
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class JetpackGameEvents {
@@ -31,19 +34,26 @@ public final class JetpackGameEvents {
         if (player.level().isClientSide() || !player.isShiftKeyDown()) {
             return;
         }
+        if (tryJetpack(player)) {
+            return;
+        }
+        tryJetBoots(player);
+    }
+
+    private static boolean tryJetpack(Player player) {
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
         if (chest.isEmpty()) {
-            return;
+            return false;
         }
         Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(chest).slimefunId();
         if (id.isEmpty() || !JetpackSpec.isJetpack(id.get())) {
-            return;
+            return false;
         }
         JetpackSpec spec = JetpackSpec.get(id.get()).orElseThrow();
         ItemCharge charge = readCharge(chest, spec.capacity());
         Optional<JetpackFlight.ThrustResult> thrust = JetpackFlight.tryThrust(id.get(), charge);
         if (thrust.isEmpty()) {
-            return;
+            return false;
         }
         writeCharge(chest, charge);
         Vec3 look = player.getLookAngle();
@@ -51,6 +61,35 @@ public final class JetpackGameEvents {
                 look.x * thrust.get().lookBoost(),
                 thrust.get().thrustY(),
                 look.z * thrust.get().lookBoost());
+        player.setDeltaMovement(velocity);
+        player.fallDistance = 0f;
+        player.needsSync = true;
+        return true;
+    }
+
+    private static void tryJetBoots(Player player) {
+        ItemStack boots = player.getItemBySlot(EquipmentSlot.FEET);
+        if (boots.isEmpty()) {
+            return;
+        }
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(boots).slimefunId();
+        if (id.isEmpty() || !JetBootsSpec.isJetBoots(id.get())) {
+            return;
+        }
+        JetBootsSpec spec = JetBootsSpec.get(id.get()).orElseThrow();
+        ItemCharge charge = readCharge(boots, spec.capacity());
+        Optional<JetBootsFlight.ThrustResult> thrust = JetBootsFlight.tryThrust(id.get(), charge);
+        if (thrust.isEmpty()) {
+            return;
+        }
+        writeCharge(boots, charge);
+        Vec3 look = player.getLookAngle();
+        double accuracy = Math.max(0d, spec.speed() - 0.7d);
+        double offset = ThreadLocalRandom.current().nextBoolean() ? accuracy : -accuracy;
+        Vec3 velocity = new Vec3(
+                look.x * thrust.get().speed() + offset,
+                thrust.get().gravityY(),
+                look.z * thrust.get().speed() - offset);
         player.setDeltaMovement(velocity);
         player.fallDistance = 0f;
         player.needsSync = true;

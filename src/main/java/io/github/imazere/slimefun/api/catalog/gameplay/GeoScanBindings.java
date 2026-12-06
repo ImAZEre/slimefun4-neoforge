@@ -28,7 +28,22 @@ public final class GeoScanBindings {
         String dimension = "minecraft:overworld";
         ChunkGeoSupplies.ChunkKey chunk =
                 new ChunkGeoSupplies.ChunkKey(dimension, x >> 4, z >> 4);
-        api.geoSupplies().markScanned(chunk, api.geo(), GeoResource.Dimension.OVERWORLD);
+        // Biome id is filled by NeoForge geo-scan bridge when available; logical path uses defaults.
+        api.geoSupplies()
+                .markScanned(chunk, api.geo(), GeoResource.Dimension.OVERWORLD, java.util.Optional.empty());
         return true;
+    }
+
+    /** Marks a chunk scanned with an explicit biome id (NeoForge GPS / portable scanner). */
+    public static void scanChunk(
+            SlimefunApi api,
+            String dimension,
+            int blockX,
+            int blockZ,
+            GeoResource.Dimension geoDimension,
+            java.util.Optional<String> biomeId) {
+        ChunkGeoSupplies.ChunkKey chunk =
+                new ChunkGeoSupplies.ChunkKey(dimension, blockX >> 4, blockZ >> 4);
+        api.geoSupplies().markScanned(chunk, api.geo(), geoDimension, biomeId);
     }
 }
