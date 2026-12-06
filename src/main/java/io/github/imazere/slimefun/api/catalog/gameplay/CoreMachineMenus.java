@@ -23,6 +23,14 @@ public final class CoreMachineMenus {
             registerIo(api, path, title(path));
             count++;
         }
+        for (String path : CARGO) {
+            registerIo(api, path, title(path));
+            count++;
+        }
+        for (String path : FURNACES) {
+            registerIo(api, path, title(path));
+            count++;
+        }
         return count;
     }
 
@@ -78,7 +86,49 @@ public final class CoreMachineMenus {
             "auto_enchanter",
             "auto_enchanter_2",
             "auto_drier",
-            "auto_brewer");
+            "auto_brewer",
+            "charging_bench",
+            "electrified_crucible",
+            "electrified_crucible_2",
+            "electrified_crucible_3",
+            "heated_pressure_chamber",
+            "heated_pressure_chamber_2",
+            "electric_press",
+            "electric_press_2",
+            "auto_disenchanter",
+            "auto_disenchanter_2",
+            "auto_anvil",
+            "auto_anvil_2",
+            "book_binder",
+            "oil_pump",
+            "geo_miner",
+            "refinery",
+            "food_fabricator",
+            "food_fabricator_2",
+            "food_composter",
+            "food_composter_2",
+            "freezer",
+            "freezer_2",
+            "freezer_3",
+            "carbon_press",
+            "carbon_press_2",
+            "carbon_press_3",
+            "produce_collector",
+            "fluid_pump",
+            "auto_breeder",
+            "animal_growth_accelerator",
+            "tree_growth_accelerator",
+            "crop_growth_accelerator",
+            "crop_growth_accelerator_2",
+            "iron_golem_assembler",
+            "wither_assembler",
+            "vanilla_auto_crafter",
+            "enhanced_auto_crafter",
+            "armor_auto_crafter",
+            "gps_transmitter",
+            "gps_transmitter_2",
+            "gps_transmitter_3",
+            "gps_transmitter_4");
 
     private static final List<String> GENERATORS = List.of(
             "coal_generator",
@@ -91,5 +141,31 @@ public final class CoreMachineMenus {
             "solar_generator",
             "solar_generator_2",
             "solar_generator_3",
-            "solar_generator_4");
+            "solar_generator_4",
+            "nuclear_reactor",
+            "netherstar_reactor");
+
+    private static final List<String> CARGO = List.of(
+            "cargo_manager",
+            "cargo_node",
+            "cargo_node_input",
+            "cargo_node_output",
+            "cargo_node_output_advanced",
+            "reactor_access_port",
+            "trash_can_block");
+
+    private static final List<String> FURNACES = List.of(
+            "enhanced_furnace",
+            "enhanced_furnace_2",
+            "enhanced_furnace_3",
+            "enhanced_furnace_4",
+            "enhanced_furnace_5",
+            "enhanced_furnace_6",
+            "enhanced_furnace_7",
+            "enhanced_furnace_8",
+            "enhanced_furnace_9",
+            "enhanced_furnace_10",
+            "enhanced_furnace_11",
+            "reinforced_furnace",
+            "carbonado_edged_furnace");
 }

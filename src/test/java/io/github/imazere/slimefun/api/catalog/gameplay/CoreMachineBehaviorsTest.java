@@ -14,10 +14,10 @@ class CoreMachineBehaviorsTest {
         SlimefunApi api = SlimefunApi.createDefault();
         CoreMachineBehaviors pack = CoreMachineBehaviors.register(api);
 
-        assertTrue(pack.generatorCount() >= 11);
-        assertTrue(pack.consumerCount() >= 20);
-        assertTrue(pack.idleCount() >= 13);
-        assertTrue(pack.machineIds().size() >= 50);
+        assertTrue(pack.generatorCount() >= 13);
+        assertTrue(pack.consumerCount() >= 55);
+        assertTrue(pack.idleCount() >= 20);
+        assertTrue(pack.machineIds().size() >= 110);
 
         assertTrue(api.machineDefinitions()
                 .get(SlimefunItemId.parse("slimefun:coal_generator"))
@@ -34,9 +34,26 @@ class CoreMachineBehaviorsTest {
         assertTrue(api.machineDefinitions()
                 .get(SlimefunItemId.parse("slimefun:cargo_manager"))
                 .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:carbon_press"))
+                .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:freezer"))
+                .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:nuclear_reactor"))
+                .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:gps_transmitter"))
+                .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:reactor_access_port"))
+                .isPresent());
 
         assertNotNull(pack.generator("coal_generator"));
         assertTrue(pack.generator("coal_generator").energy().capacity() >= 64L);
         assertNotNull(pack.consumer("electric_smeltery"));
+        assertNotNull(pack.consumer("carbon_press"));
+        assertNotNull(pack.generator("nuclear_reactor"));
     }
 }

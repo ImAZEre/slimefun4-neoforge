@@ -60,12 +60,20 @@ public final class CoreGameplayBindings {
         for (SlimefunItemId id : multiblocks.boundIds()) {
             pack.bindBlock(api, bridge, id);
         }
+        for (String path : PLACEABLE_BLOCKS) {
+            pack.bindBlock(api, bridge, SlimefunItemId.parse("slimefun:" + path));
+        }
         for (SlimefunItemId id : tools.toolIds()) {
             pack.bindItem(api, bridge, id);
         }
 
         return pack;
     }
+
+    /** Non-multiblock placeables without MachineDefinition (wither-proof building blocks). */
+    private static final List<String> PLACEABLE_BLOCKS = List.of(
+            "wither_proof_glass",
+            "wither_proof_obsidian");
 
     private void bindMachine(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
         if (bridge.isBound(id)) {
