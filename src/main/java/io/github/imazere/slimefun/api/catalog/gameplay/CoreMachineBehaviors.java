@@ -215,7 +215,9 @@ public final class CoreMachineBehaviors {
                 "programmable_android_2_fisherman",
                 "programmable_android_3",
                 "programmable_android_3_butcher",
-                "programmable_android_3_fisherman")) {
+                "programmable_android_3_fisherman",
+                "solar_panel",
+                "xp_collector")) {
             pack.addIdle(api, id(path));
         }
 
