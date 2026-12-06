@@ -33,6 +33,7 @@ import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.catalog.gameplay.FurnaceCookState;
 import io.github.imazere.slimefun.api.fluid.FluidStack;
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
 import io.github.imazere.slimefun.api.inventory.BlockMenuPreset;
@@ -42,6 +43,7 @@ import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.machine.PlacedMachine;
 import io.github.imazere.slimefun.api.machine.PlacementExtras;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
+import io.github.imazere.slimefun.api.tick.TickingMachine;
 import io.github.imazere.slimefun.bridge.inventory.MachineChestMenu;
 import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
 import io.github.imazere.slimefun.bridge.inventory.RoleAwareItemHandler;
@@ -302,6 +304,40 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
 
     public boolean hasMenu() {
         return inventory != null;
+    }
+
+    /**
+     * AbstractFurnace-shaped cook/burn progress when this BE hosts an enhanced furnace ticker.
+     */
+    public Optional<FurnaceCookState> furnaceCookState() {
+        if (placed == null) {
+            return Optional.empty();
+        }
+        Optional<TickingMachine> logic = placed.logic();
+        if (logic.isPresent() && logic.get() instanceof FurnaceCookState cook) {
+            return Optional.of(cook);
+        }
+        return Optional.empty();
+    }
+
+    public int litTimeRemaining() {
+        return furnaceCookState().map(FurnaceCookState::litTimeRemaining).orElse(0);
+    }
+
+    public int litTotalTime() {
+        return furnaceCookState().map(FurnaceCookState::litTotalTime).orElse(0);
+    }
+
+    public int cookingTimer() {
+        return furnaceCookState().map(FurnaceCookState::cookingTimer).orElse(0);
+    }
+
+    public int cookingTotalTime() {
+        return furnaceCookState().map(FurnaceCookState::cookingTotalTime).orElse(0);
+    }
+
+    public boolean isFurnaceLit() {
+        return furnaceCookState().map(FurnaceCookState::isLit).orElse(false);
     }
 
     @Override
