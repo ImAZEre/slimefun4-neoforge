@@ -81,54 +81,18 @@ public final class IngredientCatalog {
     }
 
     /**
-     * Seeds a minimal core ingredient set (dusts / ingots / alloy / motor / capacitor) used as
-     * hooks for addon recipes. Ids mirror classic Slimefun naming under the {@code slimefun}
-     * namespace.
+     * Seeds the core Slimefun4 ingredient / item roster used as hooks for addon recipes and
+     * inventory coverage. Ids mirror classic {@code SlimefunItemStack} naming under the
+     * {@code slimefun} namespace (plus a few plate / electromagnet aliases for addon hooks).
+     *
+     * <p>Entries are catalog hooks only — materialize into {@link ItemRegistry} via
+     * {@link #materialize(ItemRegistry)}; Minecraft binding and machine behaviour remain later
+     * content waves.
      */
     public static IngredientCatalog createDefaultSeed() {
         IngredientCatalog catalog = new IngredientCatalog();
-        seed(catalog, "aluminum_dust", IngredientCategory.DUST, "Aluminum Dust");
-        seed(catalog, "copper_dust", IngredientCategory.DUST, "Copper Dust");
-        seed(catalog, "gold_dust", IngredientCategory.DUST, "Gold Dust");
-        seed(catalog, "iron_dust", IngredientCategory.DUST, "Iron Dust");
-        seed(catalog, "lead_dust", IngredientCategory.DUST, "Lead Dust");
-        seed(catalog, "silver_dust", IngredientCategory.DUST, "Silver Dust");
-        seed(catalog, "tin_dust", IngredientCategory.DUST, "Tin Dust");
-        seed(catalog, "zinc_dust", IngredientCategory.DUST, "Zinc Dust");
-        seed(catalog, "magnesium_dust", IngredientCategory.DUST, "Magnesium Dust");
-
-        seed(catalog, "aluminum_ingot", IngredientCategory.INGOT, "Aluminum Ingot");
-        seed(catalog, "copper_ingot", IngredientCategory.INGOT, "Copper Ingot");
-        seed(catalog, "lead_ingot", IngredientCategory.INGOT, "Lead Ingot");
-        seed(catalog, "silver_ingot", IngredientCategory.INGOT, "Silver Ingot");
-        seed(catalog, "tin_ingot", IngredientCategory.INGOT, "Tin Ingot");
-        seed(catalog, "zinc_ingot", IngredientCategory.INGOT, "Zinc Ingot");
-        seed(catalog, "magnesium_ingot", IngredientCategory.INGOT, "Magnesium Ingot");
-
-        seed(catalog, "bronze_ingot", IngredientCategory.ALLOY, "Bronze Ingot");
-        seed(catalog, "billon_ingot", IngredientCategory.ALLOY, "Billon Ingot");
-        seed(catalog, "brass_ingot", IngredientCategory.ALLOY, "Brass Ingot");
-        seed(catalog, "steel_ingot", IngredientCategory.ALLOY, "Steel Ingot");
-        seed(catalog, "damascus_steel_ingot", IngredientCategory.ALLOY, "Damascus Steel Ingot");
-        seed(catalog, "reinforced_alloy_ingot", IngredientCategory.ALLOY, "Reinforced Alloy Ingot");
-
-        seed(catalog, "copper_plate", IngredientCategory.PLATE, "Copper Plate");
-        seed(catalog, "iron_plate", IngredientCategory.PLATE, "Iron Plate");
-        seed(catalog, "gold_plate", IngredientCategory.PLATE, "Gold Plate");
-        seed(catalog, "steel_plate", IngredientCategory.PLATE, "Steel Plate");
-
-        seed(catalog, "electric_motor", IngredientCategory.MOTOR, "Electric Motor");
-        seed(catalog, "electromagnet", IngredientCategory.MOTOR, "Electromagnet");
-        seed(catalog, "heating_coil", IngredientCategory.TOOL_PART, "Heating Coil");
-        seed(catalog, "small_capacitor", IngredientCategory.CAPACITOR, "Small Capacitor");
-        seed(catalog, "medium_capacitor", IngredientCategory.CAPACITOR, "Medium Capacitor");
-        seed(catalog, "large_capacitor", IngredientCategory.CAPACITOR, "Large Capacitor");
+        CoreCatalogSeeds.apply(catalog);
         return catalog;
-    }
-
-    private static void seed(
-            IngredientCatalog catalog, String path, IngredientCategory category, String name) {
-        catalog.register(SlimefunItemId.parse("slimefun:" + path), category, name);
     }
 
     private void ensureMutable() {
