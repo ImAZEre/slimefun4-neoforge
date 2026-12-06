@@ -1,0 +1,102 @@
+package io.github.imazere.slimefun.bridge.catalog;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.catalog.gameplay.CoreMachineBehaviors;
+import io.github.imazere.slimefun.api.catalog.gameplay.CoreMachineMenus;
+import io.github.imazere.slimefun.api.catalog.gameplay.CoreMultiblockBindings;
+import io.github.imazere.slimefun.api.catalog.gameplay.CoreToolListeners;
+import io.github.imazere.slimefun.api.item.SlimefunItem;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
+
+/**
+ * Promotes high-traffic IngredientCatalog seeds into Minecraft BoundItem / BoundBlock /
+ * BoundMachine registrations.
+ *
+ * <p>Catalog items are already materialized in {@link SlimefunApi#createDefault()}; this binder
+ * uses {@link MinecraftItemBridge#bindMachine}/{@link MinecraftItemBridge#bindBlock}/
+ * {@link MinecraftItemBridge#bindItem} (never re-registers into ItemRegistry).
+ */
+public final class CoreGameplayBindings {
+    private final List<SlimefunItemId> boundMachines = new ArrayList<>();
+    private final List<SlimefunItemId> boundBlocks = new ArrayList<>();
+    private final List<SlimefunItemId> boundItems = new ArrayList<>();
+
+    public List<SlimefunItemId> boundMachines() {
+        return Collections.unmodifiableList(boundMachines);
+    }
+
+    public List<SlimefunItemId> boundBlocks() {
+        return Collections.unmodifiableList(boundBlocks);
+    }
+
+    public List<SlimefunItemId> boundItems() {
+        return Collections.unmodifiableList(boundItems);
+    }
+
+    public int totalBound() {
+        return boundMachines.size() + boundBlocks.size() + boundItems.size();
+    }
+
+    public static CoreGameplayBindings apply(SlimefunApi api, MinecraftItemBridge bridge) {
+        Objects.requireNonNull(api, "api");
+        Objects.requireNonNull(bridge, "bridge");
+
+        CoreMachineBehaviors behaviors = CoreMachineBehaviors.register(api);
+        CoreMachineMenus.register(api);
+        CoreMultiblockBindings multiblocks = CoreMultiblockBindings.register(api);
+        CoreToolListeners tools = CoreToolListeners.register(api);
+
+        CoreGameplayBindings pack = new CoreGameplayBindings();
+
+        for (SlimefunItemId id : behaviors.machineIds()) {
+            pack.bindMachine(api, bridge, id);
+        }
+        for (SlimefunItemId id : multiblocks.boundIds()) {
+            pack.bindBlock(api, bridge, id);
+        }
+        for (SlimefunItemId id : tools.toolIds()) {
+            pack.bindItem(api, bridge, id);
+        }
+
+        return pack;
+    }
+
+    private void bindMachine(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+        if (bridge.isBound(id)) {
+            return;
+        }
+        SlimefunItem item = api.items()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindMachine: " + id));
+        bridge.bindMachine(item);
+        boundMachines.add(id);
+    }
+
+    private void bindBlock(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+        if (bridge.isBound(id)) {
+            return;
+        }
+        SlimefunItem item = api.items()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindBlock: " + id));
+        bridge.bindBlock(item);
+        boundBlocks.add(id);
+    }
+
+    private void bindItem(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+        if (bridge.isBound(id)) {
+            return;
+        }
+        SlimefunItem item = api.items()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindItem: " + id));
+        bridge.bindItem(item);
+        boundItems.add(id);
+    }
+}
