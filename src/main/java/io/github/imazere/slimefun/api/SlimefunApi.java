@@ -4,11 +4,14 @@ import java.util.Objects;
 
 import io.github.imazere.slimefun.api.catalog.CoreFeatureSeeds;
 import io.github.imazere.slimefun.api.catalog.IngredientCatalog;
+import io.github.imazere.slimefun.api.catalog.gameplay.BackpackInventoryStore;
 import io.github.imazere.slimefun.api.combat.CombatRegistry;
 import io.github.imazere.slimefun.api.energy.EnergyNetwork;
 import io.github.imazere.slimefun.api.event.AddonListenerRegistry;
 import io.github.imazere.slimefun.api.fluid.FluidNetwork;
 import io.github.imazere.slimefun.api.food.FoodRegistry;
+import io.github.imazere.slimefun.api.geo.ChunkGeoSupplies;
+import io.github.imazere.slimefun.api.geo.GeoResourceRegistry;
 import io.github.imazere.slimefun.api.guide.GuideIndex;
 import io.github.imazere.slimefun.api.inventory.BlockMenuRegistry;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
@@ -49,6 +52,9 @@ public final class SlimefunApi {
     private final StorageNetworkRegistry storage;
     private final WorldgenRegistry worldgen;
     private final IngredientCatalog catalog;
+    private final GeoResourceRegistry geo;
+    private final ChunkGeoSupplies geoSupplies;
+    private final BackpackInventoryStore backpacks;
 
     public SlimefunApi(
             ItemRegistry items,
@@ -68,7 +74,10 @@ public final class SlimefunApi {
             WirelessNetwork wireless,
             StorageNetworkRegistry storage,
             WorldgenRegistry worldgen,
-            IngredientCatalog catalog) {
+            IngredientCatalog catalog,
+            GeoResourceRegistry geo,
+            ChunkGeoSupplies geoSupplies,
+            BackpackInventoryStore backpacks) {
         this.items = Objects.requireNonNull(items, "items");
         this.recipes = Objects.requireNonNull(recipes, "recipes");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
@@ -88,6 +97,9 @@ public final class SlimefunApi {
         this.storage = Objects.requireNonNull(storage, "storage");
         this.worldgen = Objects.requireNonNull(worldgen, "worldgen");
         this.catalog = Objects.requireNonNull(catalog, "catalog");
+        this.geo = Objects.requireNonNull(geo, "geo");
+        this.geoSupplies = Objects.requireNonNull(geoSupplies, "geoSupplies");
+        this.backpacks = Objects.requireNonNull(backpacks, "backpacks");
     }
 
     public static SlimefunApi createDefault() {
@@ -111,6 +123,9 @@ public final class SlimefunApi {
         WorldgenRegistry worldgen = new WorldgenRegistry();
         IngredientCatalog catalog = IngredientCatalog.createDefaultSeed();
         catalog.materialize(items);
+        GeoResourceRegistry geo = GeoResourceRegistry.createDefault();
+        ChunkGeoSupplies geoSupplies = new ChunkGeoSupplies();
+        BackpackInventoryStore backpacks = new BackpackInventoryStore();
         SlimefunApi api = new SlimefunApi(
                 items,
                 recipes,
@@ -129,7 +144,10 @@ public final class SlimefunApi {
                 wireless,
                 storage,
                 worldgen,
-                catalog);
+                catalog,
+                geo,
+                geoSupplies,
+                backpacks);
         CoreFeatureSeeds.apply(api);
         return api;
     }
@@ -210,5 +228,20 @@ public final class SlimefunApi {
     /** SF-core ingredient catalog hooks (full SlimefunItems seed roster + addon aliases). */
     public IngredientCatalog catalog() {
         return catalog;
+    }
+
+    /** GEO resource tables (salt / nether ice / uranium / oil). */
+    public GeoResourceRegistry geo() {
+        return geo;
+    }
+
+    /** Per-chunk GEO supplies after a scan. */
+    public ChunkGeoSupplies geoSupplies() {
+        return geoSupplies;
+    }
+
+    /** Portable backpack inventory store. */
+    public BackpackInventoryStore backpacks() {
+        return backpacks;
     }
 }

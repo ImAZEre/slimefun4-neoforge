@@ -19,9 +19,9 @@ import io.github.imazere.slimefun.api.tick.TickingMachine;
  * <p>Upstream accelerates a vanilla furnace BE cook bar; this port uses the machine menu +
  * {@link RecipeType#SMELTERY} recipes as the NeoForge-side bridge (same speed / fuel / fortune
  * constructor args from {@code SlimefunItemSetup}). Slot 10 = smelting input, 11 = fuel, 14 =
- * result.
+ * result. Exposes AbstractFurnace-shaped cook/burn progress for BE data-slot bridging.
  */
-public final class EnhancedFurnaceLogic implements TickingMachine {
+public final class EnhancedFurnaceLogic implements TickingMachine, FurnaceCookState {
     private static final int BASE_COOK_TICKS = 20;
     private static final int BASE_FUEL_BURN = 8;
     private static final int SMELT_SLOT = 10;
@@ -35,6 +35,7 @@ public final class EnhancedFurnaceLogic implements TickingMachine {
     private final Supplier<Optional<BlockMenu>> menu;
     private int progress;
     private int burnRemaining;
+    private int burnDuration;
     private int cycles;
     private int crafted;
 
@@ -84,6 +85,34 @@ public final class EnhancedFurnaceLogic implements TickingMachine {
 
     public int burnRemaining() {
         return burnRemaining;
+    }
+
+    public int burnDuration() {
+        return burnDuration;
+    }
+
+    public int progress() {
+        return progress;
+    }
+
+    @Override
+    public int litTimeRemaining() {
+        return burnRemaining;
+    }
+
+    @Override
+    public int litTotalTime() {
+        return Math.max(burnDuration, burnRemaining);
+    }
+
+    @Override
+    public int cookingTimer() {
+        return progress;
+    }
+
+    @Override
+    public int cookingTotalTime() {
+        return BASE_COOK_TICKS;
     }
 
     /** Upstream {@code getRandomOutputAmount()} with setup fortune before {@code -1} adjust. */
@@ -153,7 +182,8 @@ public final class EnhancedFurnaceLogic implements TickingMachine {
         // Upstream: burnTime *= getFuelEfficiency() when efficiency > 0; efficiency ctor-1.
         int storedEfficiency = Math.max(0, fuelEfficiency - 1);
         int multiplier = storedEfficiency > 0 ? storedEfficiency : 1;
-        burnRemaining = BASE_FUEL_BURN * multiplier;
+        burnDuration = BASE_FUEL_BURN * multiplier;
+        burnRemaining = burnDuration;
         return true;
     }
 }

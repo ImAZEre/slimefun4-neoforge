@@ -40,5 +40,7 @@ class EnhancedFurnaceLogicTest {
                 SlimefunItemId.parse("slimefun:aluminum_ingot"),
                 menu.get(14).slimefunId().orElseThrow());
         assertTrue(menu.get(10).count() < 3);
+        assertTrue(logic.cookingTotalTime() > 0);
+        assertTrue(logic.litTotalTime() >= 0);
     }
 }

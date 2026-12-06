@@ -8,8 +8,10 @@ import java.util.Map;
 import java.util.Optional;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.android.AndroidType;
 import io.github.imazere.slimefun.api.energy.EnergyNode;
 import io.github.imazere.slimefun.api.energy.EnergyNodeType;
+import io.github.imazere.slimefun.api.geo.GeoResource;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.api.machine.MachineLocation;
@@ -141,7 +143,7 @@ public final class CoreMachineBehaviors {
         pack.addConsumer(api, id("auto_anvil_2"), 256L, 16L, 10);
         pack.addConsumer(api, id("book_binder"), 256L, 16L, 10);
         pack.addConsumer(api, id("oil_pump"), 256L, 14L, 10);
-        pack.addConsumer(api, id("geo_miner"), 512L, 24L, 10);
+        pack.addGeoMiner(api, id("geo_miner"), 512L, 24L, 1);
         pack.addConsumer(api, id("refinery"), 256L, 16L, 10);
         pack.addConsumer(api, id("food_fabricator"), 256L, 7L, 10);
         pack.addConsumer(api, id("food_fabricator_2"), 512L, 24L, 2);
@@ -202,24 +204,25 @@ public final class CoreMachineBehaviors {
                 "advanced_industrial_miner",
                 "block_placer",
                 "hologram_projector",
-                // Programmable androids: placeable BoundMachine husks (script runtime residual).
-                "programmable_android",
-                "programmable_android_farmer",
-                "programmable_android_butcher",
-                "programmable_android_fisherman",
-                "programmable_android_miner",
-                "programmable_android_woodcutter",
-                "programmable_android_2",
-                "programmable_android_2_butcher",
-                "programmable_android_2_farmer",
-                "programmable_android_2_fisherman",
-                "programmable_android_3",
-                "programmable_android_3_butcher",
-                "programmable_android_3_fisherman",
                 "solar_panel",
                 "xp_collector")) {
             pack.addIdle(api, id(path));
         }
+
+        // Programmable androids: script runtime (default START-TURN_LEFT-REPEAT).
+        pack.addAndroid(api, id("programmable_android"), AndroidType.NONE);
+        pack.addAndroid(api, id("programmable_android_farmer"), AndroidType.FARMER);
+        pack.addAndroid(api, id("programmable_android_butcher"), AndroidType.FIGHTER);
+        pack.addAndroid(api, id("programmable_android_fisherman"), AndroidType.FISHERMAN);
+        pack.addAndroid(api, id("programmable_android_miner"), AndroidType.MINER);
+        pack.addAndroid(api, id("programmable_android_woodcutter"), AndroidType.WOODCUTTER);
+        pack.addAndroid(api, id("programmable_android_2"), AndroidType.NONE);
+        pack.addAndroid(api, id("programmable_android_2_butcher"), AndroidType.FIGHTER);
+        pack.addAndroid(api, id("programmable_android_2_farmer"), AndroidType.ADVANCED_FARMER);
+        pack.addAndroid(api, id("programmable_android_2_fisherman"), AndroidType.FISHERMAN);
+        pack.addAndroid(api, id("programmable_android_3"), AndroidType.NONE);
+        pack.addAndroid(api, id("programmable_android_3_butcher"), AndroidType.FIGHTER);
+        pack.addAndroid(api, id("programmable_android_3_fisherman"), AndroidType.FISHERMAN);
 
         pack.addCargo(
                 api,
@@ -439,6 +442,71 @@ public final class CoreMachineBehaviors {
                 .register(MachineDefinition.builder(id)
                         .logic(ctx -> new IdleMachineLogic(key))
                         .build());
+    }
+
+    private void addAndroid(SlimefunApi api, SlimefunItemId id, AndroidType type) {
+        String key = id.path();
+        AndroidScriptLogic logic = new AndroidScriptLogic(key, type, Optional::empty);
+        api.ticker().register(logic);
+        behaviors.add(logic);
+        machineIds.add(id);
+
+        final AndroidType androidType = type;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .logic(ctx -> new AndroidScriptLogic(
+                                key, androidType, () -> api.menus().get(ctx.location())))
+                        .build());
+    }
+
+    private void addGeoMiner(
+            SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int processingSpeed) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        MachineLocation prototypeLoc = MachineLocation.of("minecraft:overworld", 0, 64, 0);
+        GeoMinerLogic prototype = new GeoMinerLogic(
+                key,
+                node,
+                perTick,
+                processingSpeed,
+                api.geo(),
+                api.geoSupplies(),
+                Optional::empty,
+                () -> prototypeLoc,
+                () -> GeoResource.Dimension.OVERWORLD);
+        api.ticker().register(prototype);
+        consumers.put(key, new ElectricConsumerLogic(key, node, perTick, processingSpeed));
+        behaviors.add(prototype);
+        machineIds.add(id);
+
+        final long ept = perTick;
+        final int speed = processingSpeed;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new GeoMinerLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                speed,
+                                api.geo(),
+                                api.geoSupplies(),
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location,
+                                () -> dimensionFrom(ctx.location())))
+                        .build());
+    }
+
+    private static GeoResource.Dimension dimensionFrom(MachineLocation location) {
+        String dim = location.dimension().orElse("minecraft:overworld");
+        if (dim.contains("nether")) {
+            return GeoResource.Dimension.NETHER;
+        }
+        if (dim.contains("end")) {
+            return GeoResource.Dimension.END;
+        }
+        return GeoResource.Dimension.OVERWORLD;
     }
 
     private void addCargo(

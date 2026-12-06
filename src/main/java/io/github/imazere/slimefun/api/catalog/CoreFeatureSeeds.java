@@ -22,6 +22,7 @@ public final class CoreFeatureSeeds {
         registerItemGroups(api);
         registerResearches(api);
         registerMaterialRecipes(api);
+        registerGeoRecipes(api);
     }
 
     private static void registerRecipeFamilies(SlimefunApi api) {
@@ -914,6 +915,23 @@ public final class CoreFeatureSeeds {
                         RecipeIngredient.ofSlimefun(id(dustPath))));
     }
 
+    /** GEO Miner display/output recipes for obtainable GEO resources. */
+    private static void registerGeoRecipes(SlimefunApi api) {
+        RecipeType geoMiner = api.recipes()
+                .getType("slimefun:geo_miner")
+                .orElseGet(() -> {
+                    RecipeType type = new RecipeType("slimefun", "geo_miner");
+                    api.recipes().registerType(type);
+                    return type;
+                });
+        for (var resource : api.geo().geoMinerResources()) {
+            api.recipes()
+                    .register(SlimefunRecipe.ofIngredients(
+                            resource.itemId(),
+                            geoMiner,
+                            RecipeIngredient.ofSlimefun(resource.itemId())));
+        }
+    }
 
     private static SlimefunItemId id(String path) {
         return SlimefunItemId.parse("slimefun:" + path);

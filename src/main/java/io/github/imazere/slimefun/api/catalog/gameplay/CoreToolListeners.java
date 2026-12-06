@@ -11,8 +11,9 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
  * Registers item-use / tool-damage listeners for core tools, gadgets, talismans, jetpacks,
  * multi-tools, backpacks, and soulbound gear.
  *
- * <p>Behaviour is intentionally light (loggable no-op success) — full gold-pan loot tables and
- * explosive blast radii remain later fidelity work.
+ * <p>Backpacks claim right-click (GUI opened by NeoForge backpack bridge). Jetpacks / combat
+ * talismans keep use listeners for binding; flight and damage procs live in dedicated bridges.
+ * Remaining tool FX (gold-pan loot, explosive radii) stay later fidelity work.
  */
 public final class CoreToolListeners {
     private final List<SlimefunItemId> toolIds = new ArrayList<>();
@@ -23,14 +24,32 @@ public final class CoreToolListeners {
 
     public static CoreToolListeners register(SlimefunApi api) {
         CoreToolListeners pack = new CoreToolListeners();
+        for (BackpackSpec spec : BackpackSpec.all().values()) {
+            if (!api.menus().hasPreset(spec.id())) {
+                api.backpacks().preset(spec.id()).ifPresent(api.menus()::registerPreset);
+            }
+        }
         for (String path : TOOLS) {
             SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
-            api.listeners()
-                    .onItemUse(id, context -> true);
+            if (isGeoScanner(path)) {
+                // GeoScanBindings registers the scan listener; still bind the item.
+            } else if (BackpackSpec.isBackpack(id)) {
+                api.listeners().onItemUse(id, context -> true);
+            } else if (JetpackSpec.isJetpack(id)) {
+                api.listeners().onItemUse(id, context -> false);
+            } else if (TalismanSpec.get(id).isPresent()) {
+                api.listeners().onItemUse(id, context -> false);
+            } else {
+                api.listeners().onItemUse(id, context -> true);
+            }
             api.combat().onToolDamage(id, (ctx, amount) -> amount);
             pack.toolIds.add(id);
         }
         return pack;
+    }
+
+    private static boolean isGeoScanner(String path) {
+        return "portable_geo_scanner".equals(path) || "gps_geo_scanner".equals(path);
     }
 
     private static final List<String> TOOLS = List.of(
