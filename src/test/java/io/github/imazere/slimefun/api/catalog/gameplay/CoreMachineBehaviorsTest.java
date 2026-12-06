@@ -17,7 +17,8 @@ class CoreMachineBehaviorsTest {
         assertTrue(pack.generatorCount() >= 13);
         assertTrue(pack.consumerCount() >= 55);
         assertTrue(pack.idleCount() >= 20);
-        assertTrue(pack.machineIds().size() >= 110);
+        assertTrue(pack.furnaceCount() >= 13);
+        assertTrue(pack.machineIds().size() >= 120);
 
         assertTrue(api.machineDefinitions()
                 .get(SlimefunItemId.parse("slimefun:coal_generator"))
@@ -49,11 +50,20 @@ class CoreMachineBehaviorsTest {
         assertTrue(api.machineDefinitions()
                 .get(SlimefunItemId.parse("slimefun:reactor_access_port"))
                 .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:block_placer"))
+                .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:android_interface_items"))
+                .isPresent());
 
         assertNotNull(pack.generator("coal_generator"));
         assertTrue(pack.generator("coal_generator").energy().capacity() >= 64L);
         assertNotNull(pack.consumer("electric_smeltery"));
         assertNotNull(pack.consumer("carbon_press"));
         assertNotNull(pack.generator("nuclear_reactor"));
+        assertNotNull(pack.furnace("enhanced_furnace"));
+        assertTrue(pack.furnace("enhanced_furnace").processingSpeed() >= 1);
+        assertTrue(pack.furnace("carbonado_edged_furnace").processingSpeed() >= 20);
     }
 }

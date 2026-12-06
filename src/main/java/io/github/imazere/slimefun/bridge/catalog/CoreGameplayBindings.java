@@ -70,10 +70,13 @@ public final class CoreGameplayBindings {
         return pack;
     }
 
-    /** Non-multiblock placeables without MachineDefinition (wither-proof building blocks). */
+    /** Non-multiblock placeables without MachineDefinition (building / GPS / spawner blocks). */
     private static final List<String> PLACEABLE_BLOCKS = List.of(
             "wither_proof_glass",
-            "wither_proof_obsidian");
+            "wither_proof_obsidian",
+            "elevator_plate",
+            "broken_spawner",
+            "reinforced_spawner");
 
     private void bindMachine(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
         if (bridge.isBound(id)) {

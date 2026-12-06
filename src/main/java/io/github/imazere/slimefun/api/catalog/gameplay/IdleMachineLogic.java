@@ -3,8 +3,8 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
 
 /**
- * Placeholder ticker for placeable machines that do not consume SF energy yet (enhanced furnaces,
- * cargo nodes). Keeps the machine attached and budget-visible.
+ * Placeholder ticker for placeable machines that do not consume SF energy yet (GPS panels, miners,
+ * block placer, …). Keeps the machine attached and budget-visible.
  */
 public final class IdleMachineLogic implements TickingMachine {
     private final String name;
