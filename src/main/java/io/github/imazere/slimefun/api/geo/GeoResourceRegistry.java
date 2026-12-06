@@ -12,7 +12,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 /**
  * Registers default GEO resources from upstream {@code GEOResourcesSetup}.
  *
- * <p>Default supplies use the resource class defaults (biome maps remain residual).
+ * <p>Salt / uranium / oil load upstream biome-map JSON; nether ice uses dimension defaults.
  */
 public final class GeoResourceRegistry {
     private final Map<String, GeoResource> resources = new LinkedHashMap<>();
@@ -42,7 +42,7 @@ public final class GeoResourceRegistry {
         return resources.size();
     }
 
-    /** Seeds salt / nether ice / uranium / oil with upstream AbstractResource defaults. */
+    /** Seeds salt / nether ice / uranium / oil with upstream AbstractResource defaults + biome maps. */
     public static GeoResourceRegistry createDefault() {
         GeoResourceRegistry registry = new GeoResourceRegistry();
         registry.register(new GeoResource(
@@ -53,7 +53,8 @@ public final class GeoResourceRegistry {
                 true,
                 6,
                 8,
-                0));
+                0,
+                BiomeMap.loadClasspath("data/slimefun/biome-maps/salt_v1.18.json")));
         registry.register(new GeoResource(
                 "nether_ice",
                 "Nether Ice",
@@ -71,7 +72,8 @@ public final class GeoResourceRegistry {
                 true,
                 4,
                 0,
-                0));
+                0,
+                BiomeMap.loadClasspath("data/slimefun/biome-maps/uranium_v1.18.json")));
         // Oil is pump-only (obtainableFromGEOMiner = false).
         registry.register(new GeoResource(
                 "oil",
@@ -81,7 +83,8 @@ public final class GeoResourceRegistry {
                 false,
                 10,
                 0,
-                0));
+                0,
+                BiomeMap.loadClasspath("data/slimefun/biome-maps/oil_v1.18.json")));
         return registry;
     }
 }

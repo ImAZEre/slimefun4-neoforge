@@ -6,16 +6,18 @@ import java.util.function.Supplier;
 
 import io.github.imazere.slimefun.api.android.AndroidInstruction;
 import io.github.imazere.slimefun.api.android.AndroidScript;
+import io.github.imazere.slimefun.api.android.AndroidScriptEditor;
 import io.github.imazere.slimefun.api.android.AndroidType;
+import io.github.imazere.slimefun.api.android.AndroidWorldActor;
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
 
 /**
- * Programmable android script runtime (logical).
+ * Programmable android script runtime.
  *
- * <p>Mirrors upstream BlockStorage script / index / fuel / paused fields. World dig/move/farm
- * actions are recorded as counters so unit tests and NeoForge bridges can deepen independently.
+ * <p>Mirrors upstream BlockStorage script / index / fuel / paused fields. Dig/move/farm call into
+ * an optional {@link AndroidWorldActor}; counters remain for tests when the actor is a no-op.
  */
 public final class AndroidScriptLogic implements TickingMachine {
     public static final int FUEL_SLOT = 10;
@@ -44,16 +46,36 @@ public final class AndroidScriptLogic implements TickingMachine {
                 case WEST -> NORTH;
             };
         }
+
+        public int dx() {
+            return switch (this) {
+                case EAST -> 1;
+                case WEST -> -1;
+                default -> 0;
+            };
+        }
+
+        public int dz() {
+            return switch (this) {
+                case SOUTH -> 1;
+                case NORTH -> -1;
+                default -> 0;
+            };
+        }
     }
 
     private final String name;
     private final AndroidType type;
     private final Supplier<Optional<BlockMenu>> menu;
+    private AndroidWorldActor worldActor;
     private AndroidScript script;
     private int index;
     private int fuel;
     private boolean paused;
     private Facing facing = Facing.NORTH;
+    private int worldX;
+    private int worldY;
+    private int worldZ;
     private int actions;
     private int moves;
     private int digs;
@@ -62,15 +84,33 @@ public final class AndroidScriptLogic implements TickingMachine {
     private int fishes;
     private int chops;
     private int interfaceOps;
+    private int worldDigHits;
+    private int worldMoveHits;
+    private int worldFarmHits;
 
     public AndroidScriptLogic(String name, AndroidType type, Supplier<Optional<BlockMenu>> menu) {
+        this(name, type, menu, AndroidWorldActor.noop(), 0, 64, 0);
+    }
+
+    public AndroidScriptLogic(
+            String name,
+            AndroidType type,
+            Supplier<Optional<BlockMenu>> menu,
+            AndroidWorldActor worldActor,
+            int worldX,
+            int worldY,
+            int worldZ) {
         this.name = Objects.requireNonNull(name, "name");
         this.type = Objects.requireNonNull(type, "type");
         this.menu = Objects.requireNonNull(menu, "menu");
+        this.worldActor = Objects.requireNonNull(worldActor, "worldActor");
         this.script = AndroidScript.defaultScript();
         this.index = 0;
         this.paused = true;
         this.fuel = 0;
+        this.worldX = worldX;
+        this.worldY = worldY;
+        this.worldZ = worldZ;
     }
 
     public String name() {
@@ -88,6 +128,16 @@ public final class AndroidScriptLogic implements TickingMachine {
     public void setScript(String source) {
         this.script = AndroidScript.parse(source);
         this.index = 0;
+    }
+
+    public void applyEditor(AndroidScriptEditor editor) {
+        Objects.requireNonNull(editor, "editor");
+        this.script = editor.build();
+        this.index = 0;
+    }
+
+    public void setWorldActor(AndroidWorldActor worldActor) {
+        this.worldActor = Objects.requireNonNull(worldActor, "worldActor");
     }
 
     public int index() {
@@ -115,6 +165,24 @@ public final class AndroidScriptLogic implements TickingMachine {
 
     public Facing facing() {
         return facing;
+    }
+
+    public int worldX() {
+        return worldX;
+    }
+
+    public int worldY() {
+        return worldY;
+    }
+
+    public int worldZ() {
+        return worldZ;
+    }
+
+    public void setWorldPos(int x, int y, int z) {
+        this.worldX = x;
+        this.worldY = y;
+        this.worldZ = z;
     }
 
     public int actions() {
@@ -147,6 +215,18 @@ public final class AndroidScriptLogic implements TickingMachine {
 
     public int interfaceOps() {
         return interfaceOps;
+    }
+
+    public int worldDigHits() {
+        return worldDigHits;
+    }
+
+    public int worldMoveHits() {
+        return worldMoveHits;
+    }
+
+    public int worldFarmHits() {
+        return worldFarmHits;
     }
 
     @Override
@@ -186,20 +266,60 @@ public final class AndroidScriptLogic implements TickingMachine {
         switch (instruction) {
             case TURN_LEFT -> facing = facing.turnLeft();
             case TURN_RIGHT -> facing = facing.turnRight();
-            case GO_FORWARD, GO_UP, GO_DOWN -> moves++;
-            case DIG_UP, DIG_FORWARD, DIG_DOWN, MOVE_AND_DIG_UP, MOVE_AND_DIG_FORWARD, MOVE_AND_DIG_DOWN -> {
-                digs++;
-                if (instruction.name().startsWith("MOVE_AND_DIG")) {
-                    moves++;
-                }
+            case GO_FORWARD -> moveBy(facing.dx(), 0, facing.dz());
+            case GO_UP -> moveBy(0, 1, 0);
+            case GO_DOWN -> moveBy(0, -1, 0);
+            case DIG_UP -> digAt(worldX, worldY + 1, worldZ);
+            case DIG_FORWARD -> digAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
+            case DIG_DOWN -> digAt(worldX, worldY - 1, worldZ);
+            case MOVE_AND_DIG_UP -> {
+                digAt(worldX, worldY + 1, worldZ);
+                moveBy(0, 1, 0);
+            }
+            case MOVE_AND_DIG_FORWARD -> {
+                digAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
+                moveBy(facing.dx(), 0, facing.dz());
+            }
+            case MOVE_AND_DIG_DOWN -> {
+                digAt(worldX, worldY - 1, worldZ);
+                moveBy(0, -1, 0);
             }
             case ATTACK_MOBS_ANIMALS, ATTACK_MOBS, ATTACK_ANIMALS, ATTACK_ANIMALS_ADULT -> attacks++;
-            case FARM_FORWARD, FARM_DOWN, FARM_EXOTIC_FORWARD, FARM_EXOTIC_DOWN -> farms++;
+            case FARM_FORWARD -> farmAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
+            case FARM_DOWN -> farmAt(worldX, worldY - 1, worldZ);
+            case FARM_EXOTIC_FORWARD -> farmAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
+            case FARM_EXOTIC_DOWN -> farmAt(worldX, worldY - 1, worldZ);
             case CATCH_FISH -> fishes++;
             case CHOP_TREE -> chops++;
             case INTERFACE_ITEMS, INTERFACE_FUEL -> interfaceOps++;
             default -> {}
         }
+    }
+
+    private void digAt(int x, int y, int z) {
+        digs++;
+        if (worldActor.dig(new AndroidWorldActor.Pos(x, y, z))) {
+            worldDigHits++;
+        }
+    }
+
+    private void farmAt(int x, int y, int z) {
+        farms++;
+        if (worldActor.farm(new AndroidWorldActor.Pos(x, y, z))) {
+            worldFarmHits++;
+        }
+    }
+
+    private void moveBy(int dx, int dy, int dz) {
+        moves++;
+        AndroidWorldActor.Pos from = new AndroidWorldActor.Pos(worldX, worldY, worldZ);
+        AndroidWorldActor.Pos to = new AndroidWorldActor.Pos(worldX + dx, worldY + dy, worldZ + dz);
+        if (worldActor.move(from, to)) {
+            worldMoveHits++;
+        }
+        worldX = to.x();
+        worldY = to.y();
+        worldZ = to.z();
     }
 
     private void advance() {

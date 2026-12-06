@@ -33,9 +33,9 @@ public final class CoreToolListeners {
             SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
             if (isGeoScanner(path)) {
                 // GeoScanBindings registers the scan listener; still bind the item.
-            } else if (BackpackSpec.isBackpack(id)) {
+            } else if (BackpackSpec.isBackpack(id) || "ender_backpack".equals(path)) {
                 api.listeners().onItemUse(id, context -> true);
-            } else if (JetpackSpec.isJetpack(id)) {
+            } else if (JetpackSpec.isJetpack(id) || JetBootsSpec.isJetBoots(id)) {
                 api.listeners().onItemUse(id, context -> false);
             } else if (TalismanSpec.get(id).isPresent()) {
                 api.listeners().onItemUse(id, context -> false);
@@ -99,6 +99,7 @@ public final class CoreToolListeners {
             "duralumin_jetpack",
             "duralumin_multi_tool",
             "elytra_cap",
+            "ender_backpack",
             "ender_talisman",
             "farmer_shoes",
             "farmer_talisman",

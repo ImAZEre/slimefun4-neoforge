@@ -12,6 +12,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import io.github.imazere.slimefun.Slimefun;
@@ -24,10 +25,14 @@ import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
 import io.github.imazere.slimefun.registry.ModDataComponents;
 
 /**
- * Opens sized backpack GUIs on right-click (upstream {@code SlimefunBackpack}).
+ * Opens sized backpack GUIs / ender chest on right-click (upstream {@code SlimefunBackpack} /
+ * {@code EnderBackpack}).
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class BackpackGameEvents {
+    private static final SlimefunItemId ENDER_BACKPACK =
+            SlimefunItemId.parse("slimefun:ender_backpack");
+
     private BackpackGameEvents() {}
 
     @SubscribeEvent
@@ -50,12 +55,27 @@ public final class BackpackGameEvents {
         }
     }
 
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        Slimefun.api().backpacks().saveAll();
+    }
+
     private static boolean tryOpen(Player player, ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
         Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
-        if (id.isEmpty() || !BackpackSpec.isBackpack(id.get())) {
+        if (id.isEmpty()) {
+            return false;
+        }
+        if (ENDER_BACKPACK.equals(id.get())) {
+            player.openMenu(new SimpleMenuProvider(
+                    (containerId, playerInventory, p) -> ChestMenu.threeRows(
+                            containerId, playerInventory, player.getEnderChestInventory()),
+                    Component.translatable("container.enderchest")));
+            return true;
+        }
+        if (!BackpackSpec.isBackpack(id.get())) {
             return false;
         }
         BackpackSpec spec = BackpackSpec.get(id.get()).orElseThrow();
@@ -73,8 +93,16 @@ public final class BackpackGameEvents {
             default -> MenuType.GENERIC_9x3;
         };
         player.openMenu(new SimpleMenuProvider(
-                (containerId, playerInventory, p) ->
-                        new MachineChestMenu(type, containerId, playerInventory, inventory, rows),
+                (containerId, playerInventory, p) -> new MachineChestMenu(
+                        type,
+                        containerId,
+                        playerInventory,
+                        inventory,
+                        rows,
+                        () -> {
+                            inventory.pullFromContainer();
+                            Slimefun.api().backpacks().save(backpackId);
+                        }),
                 Component.literal(menu.preset().title())));
         return true;
     }
@@ -92,4 +120,5 @@ public final class BackpackGameEvents {
         stack.set(ModDataComponents.BACKPACK_ID.get(), id.toString());
         return id;
     }
+
 }

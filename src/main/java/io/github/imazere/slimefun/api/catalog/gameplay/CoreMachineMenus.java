@@ -175,8 +175,7 @@ public final class CoreMachineMenus {
             "android_interface_fuel",
             "block_placer",
             "output_chest",
-            "infused_hopper",
-            "hologram_projector");
+            "infused_hopper");
 
     private static final List<String> FURNACES = List.of(
             "enhanced_furnace",

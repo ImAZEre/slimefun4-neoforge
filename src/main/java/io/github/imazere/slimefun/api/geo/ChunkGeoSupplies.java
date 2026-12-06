@@ -3,6 +3,7 @@ package io.github.imazere.slimefun.api.geo;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
@@ -17,16 +18,32 @@ public final class ChunkGeoSupplies {
 
     private final Map<ChunkKey, Map<String, Integer>> supplies = new LinkedHashMap<>();
     private final Map<ChunkKey, Boolean> scanned = new LinkedHashMap<>();
+    private final Map<ChunkKey, String> biomes = new LinkedHashMap<>();
 
-    public synchronized void markScanned(ChunkKey chunk, GeoResourceRegistry registry, GeoResource.Dimension dimension) {
+    public synchronized void markScanned(
+            ChunkKey chunk, GeoResourceRegistry registry, GeoResource.Dimension dimension) {
+        markScanned(chunk, registry, dimension, Optional.empty());
+    }
+
+    public synchronized void markScanned(
+            ChunkKey chunk,
+            GeoResourceRegistry registry,
+            GeoResource.Dimension dimension,
+            Optional<String> biomeId) {
         Objects.requireNonNull(chunk, "chunk");
         Objects.requireNonNull(registry, "registry");
         Objects.requireNonNull(dimension, "dimension");
+        Objects.requireNonNull(biomeId, "biomeId");
         Map<String, Integer> table = supplies.computeIfAbsent(chunk, k -> new LinkedHashMap<>());
         for (GeoResource resource : registry.all()) {
-            table.putIfAbsent(resource.key(), resource.defaultSupply(dimension));
+            table.putIfAbsent(resource.key(), resource.supplyFor(dimension, biomeId));
         }
         scanned.put(chunk, true);
+        biomeId.ifPresent(id -> biomes.put(chunk, id));
+    }
+
+    public synchronized Optional<String> biome(ChunkKey chunk) {
+        return Optional.ofNullable(biomes.get(Objects.requireNonNull(chunk, "chunk")));
     }
 
     public synchronized boolean isScanned(ChunkKey chunk) {

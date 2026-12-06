@@ -14,6 +14,7 @@ import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBinding;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
+import io.github.imazere.slimefun.registry.ModDataComponents;
 
 /**
  * Converts between {@link LogicalItemStack} and Minecraft {@link ItemStack}.
@@ -28,20 +29,27 @@ public final class LogicalItemStackBridge {
         }
 
         Optional<Item> fromBinding = logical.slimefunId().flatMap(LogicalItemStackBridge::itemFromBinding);
+        ItemStack stack;
         if (fromBinding.isPresent()) {
-            return new ItemStack(fromBinding.get(), logical.count());
-        }
-
-        Optional<String> vanilla = logical.vanillaItemId();
-        if (vanilla.isPresent()) {
-            Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(vanilla.get()));
-            if (item != null && item != Items.AIR) {
-                return new ItemStack(item, logical.count());
+            stack = new ItemStack(fromBinding.get(), logical.count());
+        } else {
+            Optional<String> vanilla = logical.vanillaItemId();
+            if (vanilla.isPresent()) {
+                Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(vanilla.get()));
+                if (item != null && item != Items.AIR) {
+                    stack = new ItemStack(item, logical.count());
+                } else {
+                    return ItemStack.EMPTY;
+                }
+            } else {
+                // Slimefun-only stack with no Minecraft bind yet — cannot materialize.
+                return ItemStack.EMPTY;
             }
         }
-
-        // Slimefun-only stack with no Minecraft bind yet — cannot materialize.
-        return ItemStack.EMPTY;
+        if (logical.itemCharge().isPresent() && isSlimefunLoaded()) {
+            stack.set(ModDataComponents.ITEM_CHARGE.get(), (float) logical.itemCharge().getAsDouble());
+        }
+        return stack;
     }
 
     public static LogicalItemStack fromItemStack(ItemStack stack) {
@@ -53,10 +61,19 @@ public final class LogicalItemStackBridge {
         String vanilla = id.toString();
 
         Optional<SlimefunItemId> slimefunId = findSlimefunId(stack.getItem());
+        LogicalItemStack logical;
         if (slimefunId.isPresent()) {
-            return LogicalItemStack.of(slimefunId.get(), vanilla, stack.getCount());
+            logical = LogicalItemStack.of(slimefunId.get(), vanilla, stack.getCount());
+        } else {
+            logical = LogicalItemStack.ofVanilla(vanilla, stack.getCount());
         }
-        return LogicalItemStack.ofVanilla(vanilla, stack.getCount());
+        if (isSlimefunLoaded()) {
+            Float charge = stack.get(ModDataComponents.ITEM_CHARGE.get());
+            if (charge != null) {
+                logical = logical.withCharge(Math.max(0f, charge));
+            }
+        }
+        return logical;
     }
 
     private static Optional<Item> itemFromBinding(SlimefunItemId id) {

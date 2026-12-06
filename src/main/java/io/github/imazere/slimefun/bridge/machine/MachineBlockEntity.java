@@ -45,6 +45,7 @@ import io.github.imazere.slimefun.api.machine.PlacementExtras;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
 import io.github.imazere.slimefun.bridge.inventory.MachineChestMenu;
+import io.github.imazere.slimefun.bridge.inventory.MachineFurnaceMenu;
 import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
 import io.github.imazere.slimefun.bridge.inventory.RoleAwareItemHandler;
 import io.github.imazere.slimefun.bridge.world.LevelWorldEnvironmentView;
@@ -288,6 +289,11 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         if (inventory == null) {
             return null;
+        }
+        Optional<FurnaceCookState> cook = furnaceCookState();
+        if (cook.isPresent()) {
+            return new MachineFurnaceMenu(
+                    containerId, playerInventory, inventory, () -> furnaceCookState().orElse(null));
         }
         int rows = inventory.preset().rows();
         MenuType<ChestMenu> type = switch (rows) {

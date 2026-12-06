@@ -1,6 +1,7 @@
 package io.github.imazere.slimefun.api.catalog.gameplay;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
@@ -15,7 +16,11 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
  * contains a matching talisman id (upstream {@code Talisman.trigger}).
  */
 public final class TalismanCombat {
-    public record Activation(SlimefunItemId talismanId, boolean canceled, boolean consumable) {}
+    public record Activation(
+            SlimefunItemId talismanId,
+            boolean canceled,
+            boolean consumable,
+            List<TalismanEffect> effects) {}
 
     private TalismanCombat() {}
 
@@ -56,8 +61,11 @@ public final class TalismanCombat {
             if (talisman.cancelEvent()) {
                 context.cancel();
             }
-            return Optional.of(
-                    new Activation(talisman.id(), talisman.cancelEvent(), talisman.consumable()));
+            return Optional.of(new Activation(
+                    talisman.id(),
+                    talisman.cancelEvent(),
+                    talisman.consumable(),
+                    talisman.effects()));
         }
         return Optional.empty();
     }

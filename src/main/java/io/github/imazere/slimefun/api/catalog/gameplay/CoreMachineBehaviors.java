@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.android.AndroidType;
+import io.github.imazere.slimefun.api.android.AndroidWorldActor;
 import io.github.imazere.slimefun.api.energy.EnergyNode;
 import io.github.imazere.slimefun.api.energy.EnergyNodeType;
 import io.github.imazere.slimefun.api.geo.GeoResource;
@@ -129,7 +130,7 @@ public final class CoreMachineBehaviors {
         pack.addConsumer(api, id("auto_drier"), 128L, 5L, 10);
         pack.addConsumer(api, id("auto_brewer"), 128L, 6L, 10);
 
-        pack.addConsumer(api, id("charging_bench"), 128L, 10L, 10);
+        pack.addChargingBench(api, id("charging_bench"), 128L, 10L);
         pack.addConsumer(api, id("electrified_crucible"), 1024L, 24L, 10);
         pack.addConsumer(api, id("electrified_crucible_2"), 1024L, 40L, 5);
         pack.addConsumer(api, id("electrified_crucible_3"), 1024L, 60L, 3);
@@ -142,7 +143,7 @@ public final class CoreMachineBehaviors {
         pack.addConsumer(api, id("auto_anvil"), 128L, 12L, 10);
         pack.addConsumer(api, id("auto_anvil_2"), 256L, 16L, 10);
         pack.addConsumer(api, id("book_binder"), 256L, 16L, 10);
-        pack.addConsumer(api, id("oil_pump"), 256L, 14L, 10);
+        pack.addOilPump(api, id("oil_pump"), 256L, 14L);
         pack.addGeoMiner(api, id("geo_miner"), 512L, 24L, 1);
         pack.addConsumer(api, id("refinery"), 256L, 16L, 10);
         pack.addConsumer(api, id("food_fabricator"), 256L, 7L, 10);
@@ -203,11 +204,11 @@ public final class CoreMachineBehaviors {
                 "industrial_miner",
                 "advanced_industrial_miner",
                 "block_placer",
-                "hologram_projector",
                 "solar_panel",
                 "xp_collector")) {
             pack.addIdle(api, id(path));
         }
+        pack.addHologram(api, id("hologram_projector"));
 
         // Programmable androids: script runtime (default START-TURN_LEFT-REPEAT).
         pack.addAndroid(api, id("programmable_android"), AndroidType.NONE);
@@ -454,9 +455,96 @@ public final class CoreMachineBehaviors {
         final AndroidType androidType = type;
         api.machineDefinitions()
                 .register(MachineDefinition.builder(id)
-                        .logic(ctx -> new AndroidScriptLogic(
-                                key, androidType, () -> api.menus().get(ctx.location())))
+                        .logic(ctx -> {
+                            MachineLocation loc = ctx.location();
+                            AndroidScriptLogic placed = new AndroidScriptLogic(
+                                    key,
+                                    androidType,
+                                    () -> api.menus().get(loc),
+                                    AndroidWorldActor.noop(),
+                                    loc.x().orElse(0),
+                                    loc.y().orElse(64),
+                                    loc.z().orElse(0));
+                            api.namedStorage()
+                                    .loadAndroidScript(locationKey(loc))
+                                    .ifPresent(placed::setScript);
+                            placed.setPaused(true);
+                            return placed;
+                        })
                         .build());
+    }
+
+    private void addChargingBench(SlimefunApi api, SlimefunItemId id, long capacity, long perTick) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ChargingBenchLogic prototype =
+                new ChargingBenchLogic(key, node, perTick, Optional::empty);
+        api.ticker().register(prototype);
+        consumers.put(key, new ElectricConsumerLogic(key, node, perTick, 10));
+        behaviors.add(prototype);
+        machineIds.add(id);
+
+        final long ept = perTick;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new ChargingBenchLogic(
+                                key, requireEnergy(ctx), ept, () -> api.menus().get(ctx.location())))
+                        .build());
+    }
+
+    private void addOilPump(SlimefunApi api, SlimefunItemId id, long capacity, long perTick) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        MachineLocation prototypeLoc = MachineLocation.of("minecraft:overworld", 0, 64, 0);
+        OilPumpLogic prototype = new OilPumpLogic(
+                key, node, perTick, api.geoSupplies(), Optional::empty, () -> prototypeLoc);
+        api.ticker().register(prototype);
+        consumers.put(key, new ElectricConsumerLogic(key, node, perTick, 10));
+        behaviors.add(prototype);
+        machineIds.add(id);
+
+        final long ept = perTick;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new OilPumpLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                api.geoSupplies(),
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location))
+                        .build());
+    }
+
+    private void addHologram(SlimefunApi api, SlimefunItemId id) {
+        String key = id.path();
+        MachineLocation prototypeLoc = MachineLocation.of("minecraft:overworld", 0, 64, 0);
+        HologramProjectorLogic logic =
+                new HologramProjectorLogic(key, () -> prototypeLoc, api.namedStorage());
+        api.ticker().register(logic);
+        idle.put(key, new IdleMachineLogic(key));
+        behaviors.add(logic);
+        machineIds.add(id);
+
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .logic(ctx -> new HologramProjectorLogic(
+                                key, ctx::location, api.namedStorage()))
+                        .build());
+    }
+
+    private static String locationKey(MachineLocation loc) {
+        return loc.dimension().orElse("minecraft:overworld")
+                + "@"
+                + loc.x().orElse(0)
+                + ","
+                + loc.y().orElse(0)
+                + ","
+                + loc.z().orElse(0);
     }
 
     private void addGeoMiner(

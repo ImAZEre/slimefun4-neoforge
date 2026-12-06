@@ -13,10 +13,7 @@ import io.github.imazere.slimefun.api.combat.DamageType;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
- * Combat-facing talisman definitions from upstream {@code SlimefunItemSetup} ctor args.
- *
- * <p>Non-combat talismans (miner/farmer/magician/…) remain registered for inventory presence but
- * do not participate in {@link TalismanCombat} damage procs.
+ * Talisman definitions from upstream {@code SlimefunItemSetup} ctor args (combat + non-combat).
  */
 public final class TalismanSpec {
     public enum Trigger {
@@ -24,20 +21,91 @@ public final class TalismanSpec {
         PROJECTILE_INCOMING,
         FIRE_INCOMING,
         FALL_INCOMING,
-        OUTGOING_MELEE
+        OUTGOING_MELEE,
+        BLOCK_BREAK,
+        CROP_HARVEST,
+        ENTITY_KILL,
+        ENCHANT,
+        SPRINT,
+        EXP_GAIN
     }
 
     private static final Map<SlimefunItemId, TalismanSpec> BY_ID = new LinkedHashMap<>();
 
     static {
-        // chance default 100 when omitted in 3-arg-effect ctors
-        register("angel_talisman", false, true, 75, Trigger.FALL_INCOMING);
-        register("fire_talisman", true, true, 100, Trigger.FIRE_INCOMING);
-        register("lava_talisman", true, true, 100, Trigger.FIRE_INCOMING);
-        register("warrior_talisman", true, true, 100, Trigger.INCOMING_DAMAGE);
-        register("knight_talisman", true, true, 30, Trigger.INCOMING_DAMAGE);
-        register("whirlwind_talisman", false, true, 60, Trigger.PROJECTILE_INCOMING);
-        register("water_talisman", true, true, 100, Trigger.INCOMING_DAMAGE);
+        // Combat / potion-bearing
+        register(
+                "angel_talisman",
+                false,
+                true,
+                75,
+                List.of(),
+                Trigger.FALL_INCOMING);
+        register(
+                "fire_talisman",
+                true,
+                true,
+                100,
+                List.of(effect("minecraft:fire_resistance", 3600, 4)),
+                Trigger.FIRE_INCOMING);
+        register(
+                "lava_talisman",
+                true,
+                true,
+                100,
+                List.of(effect("minecraft:fire_resistance", 3600, 4)),
+                Trigger.FIRE_INCOMING);
+        register(
+                "warrior_talisman",
+                true,
+                true,
+                100,
+                List.of(effect("minecraft:strength", 3600, 2)),
+                Trigger.INCOMING_DAMAGE);
+        register(
+                "knight_talisman",
+                true,
+                true,
+                30,
+                List.of(effect("minecraft:regeneration", 100, 3)),
+                Trigger.INCOMING_DAMAGE);
+        register(
+                "whirlwind_talisman",
+                false,
+                true,
+                60,
+                List.of(),
+                Trigger.PROJECTILE_INCOMING);
+        register(
+                "water_talisman",
+                true,
+                true,
+                100,
+                List.of(effect("minecraft:water_breathing", 3600, 4)),
+                Trigger.INCOMING_DAMAGE);
+        register(
+                "traveller_talisman",
+                false,
+                false,
+                60,
+                List.of(effect("minecraft:speed", 3600, 2)),
+                Trigger.SPRINT);
+        register(
+                "caveman_talisman",
+                false,
+                false,
+                50,
+                List.of(effect("minecraft:haste", 800, 2)),
+                Trigger.BLOCK_BREAK);
+
+        // Non-combat procs (no potion unless noted)
+        register("anvil_talisman", true, false, 100, List.of(), Trigger.BLOCK_BREAK);
+        register("miner_talisman", false, false, 20, List.of(), Trigger.BLOCK_BREAK);
+        register("farmer_talisman", false, false, 20, List.of(), Trigger.CROP_HARVEST);
+        register("hunter_talisman", false, false, 20, List.of(), Trigger.ENTITY_KILL);
+        register("magician_talisman", false, false, 100, List.of(), Trigger.ENCHANT);
+        register("wizard_talisman", false, false, 60, List.of(), Trigger.ENCHANT);
+        register("wise_talisman", false, false, 20, List.of(), Trigger.EXP_GAIN);
     }
 
     private final SlimefunItemId id;
@@ -45,13 +113,15 @@ public final class TalismanSpec {
     private final boolean cancelEvent;
     private final int chance;
     private final Set<Trigger> triggers;
+    private final List<TalismanEffect> effects;
 
     public TalismanSpec(
             SlimefunItemId id,
             boolean consumable,
             boolean cancelEvent,
             int chance,
-            Set<Trigger> triggers) {
+            Set<Trigger> triggers,
+            List<TalismanEffect> effects) {
         this.id = Objects.requireNonNull(id, "id");
         this.consumable = consumable;
         this.cancelEvent = cancelEvent;
@@ -63,6 +133,7 @@ public final class TalismanSpec {
         if (this.triggers.isEmpty()) {
             throw new IllegalArgumentException("triggers must not be empty");
         }
+        this.effects = List.copyOf(Objects.requireNonNull(effects, "effects"));
     }
 
     public SlimefunItemId id() {
@@ -83,6 +154,14 @@ public final class TalismanSpec {
 
     public Set<Trigger> triggers() {
         return triggers;
+    }
+
+    public List<TalismanEffect> effects() {
+        return effects;
+    }
+
+    public boolean hasTrigger(Trigger trigger) {
+        return triggers.contains(Objects.requireNonNull(trigger, "trigger"));
     }
 
     public boolean matches(DamageType type, boolean targetIsPlayer, boolean attackerIsPlayer) {
@@ -123,16 +202,46 @@ public final class TalismanSpec {
         return Optional.ofNullable(BY_ID.get(Objects.requireNonNull(id, "id")));
     }
 
-    public static Map<SlimefunItemId, TalismanSpec> combatAll() {
+    public static Map<SlimefunItemId, TalismanSpec> all() {
         return Collections.unmodifiableMap(BY_ID);
     }
 
+    /** Combat-facing subset (damage-related triggers). */
+    public static Map<SlimefunItemId, TalismanSpec> combatAll() {
+        Map<SlimefunItemId, TalismanSpec> out = new LinkedHashMap<>();
+        for (Map.Entry<SlimefunItemId, TalismanSpec> entry : BY_ID.entrySet()) {
+            TalismanSpec spec = entry.getValue();
+            if (spec.hasTrigger(Trigger.INCOMING_DAMAGE)
+                    || spec.hasTrigger(Trigger.PROJECTILE_INCOMING)
+                    || spec.hasTrigger(Trigger.FIRE_INCOMING)
+                    || spec.hasTrigger(Trigger.FALL_INCOMING)
+                    || spec.hasTrigger(Trigger.OUTGOING_MELEE)) {
+                out.put(entry.getKey(), spec);
+            }
+        }
+        return Collections.unmodifiableMap(out);
+    }
+
+    private static TalismanEffect effect(String id, int duration, int amplifier) {
+        return new TalismanEffect(id, duration, amplifier);
+    }
+
     private static void register(
-            String path, boolean consumable, boolean cancel, int chance, Trigger... triggers) {
+            String path,
+            boolean consumable,
+            boolean cancel,
+            int chance,
+            List<TalismanEffect> effects,
+            Trigger... triggers) {
         SlimefunItemId id = new SlimefunItemId("slimefun", path);
         BY_ID.put(
                 id,
                 new TalismanSpec(
-                        id, consumable, cancel, chance, EnumSet.copyOf(List.of(triggers))));
+                        id,
+                        consumable,
+                        cancel,
+                        chance,
+                        EnumSet.copyOf(List.of(triggers)),
+                        effects));
     }
 }
