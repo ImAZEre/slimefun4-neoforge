@@ -63,6 +63,66 @@ public final class CoreMultiblockBindings {
                 "Enhanced Crafting Table",
                 "minecraft:crafting_table",
                 RecipeType.ENHANCED_CRAFTING_TABLE);
+        pack.registerPedestal(
+                api,
+                id("armor_forge"),
+                "Armor Forge",
+                "minecraft:anvil",
+                RecipeType.ARMOR_FORGE);
+        pack.registerPedestal(
+                api,
+                id("magic_workbench"),
+                "Magic Workbench",
+                "minecraft:bookshelf",
+                RecipeType.MAGIC_WORKBENCH);
+        pack.registerPedestal(
+                api,
+                id("pressure_chamber"),
+                "Pressure Chamber",
+                "minecraft:glass",
+                new RecipeType("slimefun", "pressure_chamber"));
+        pack.registerPedestal(
+                api,
+                id("ore_washer"),
+                "Ore Washer",
+                "minecraft:cauldron",
+                new RecipeType("slimefun", "ore_washer"));
+        pack.registerPedestal(
+                api,
+                id("table_saw"),
+                "Table Saw",
+                "minecraft:stonecutter",
+                RecipeType.MACHINE);
+        pack.registerPedestal(
+                api,
+                id("composter"),
+                "Composter",
+                "minecraft:composter",
+                RecipeType.MACHINE);
+        pack.registerPedestal(
+                api,
+                id("juicer"),
+                "Juicer",
+                "minecraft:nether_brick_fence",
+                new RecipeType("slimefun", "juicer"));
+        pack.registerPedestal(
+                api,
+                id("ancient_altar"),
+                "Ancient Altar",
+                "minecraft:enchanting_table",
+                RecipeType.ANCIENT_ALTAR);
+        pack.registerPedestal(
+                api,
+                id("automated_panning_machine"),
+                "Automated Panning Machine",
+                "minecraft:oak_trapdoor",
+                new RecipeType("slimefun", "gold_pan"));
+        pack.registerPedestal(
+                api,
+                id("crucible"),
+                "Crucible",
+                "minecraft:terracotta",
+                RecipeType.MACHINE);
         return pack;
     }
 

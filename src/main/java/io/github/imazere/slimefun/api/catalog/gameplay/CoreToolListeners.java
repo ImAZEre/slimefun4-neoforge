@@ -42,5 +42,11 @@ public final class CoreToolListeners {
             "climbing_pick",
             "lumber_axe",
             "grappling_hook",
-            "cargo_motor");
+            "cargo_motor",
+            "gps_marker_tool",
+            "portable_geo_scanner",
+            "portable_teleporter",
+            "portable_crafter",
+            "portable_dustbin",
+            "multimeter");
 }

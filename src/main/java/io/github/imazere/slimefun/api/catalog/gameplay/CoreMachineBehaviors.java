@@ -109,6 +109,56 @@ public final class CoreMachineBehaviors {
         pack.addConsumer(api, id("auto_drier"), 128L, 5L, 10);
         pack.addConsumer(api, id("auto_brewer"), 128L, 6L, 10);
 
+        // Remaining electric processors (upstream SlimefunItemSetup capacities / rates).
+        pack.addConsumer(api, id("charging_bench"), 128L, 10L, 10);
+        pack.addConsumer(api, id("electrified_crucible"), 1024L, 24L, 10);
+        pack.addConsumer(api, id("electrified_crucible_2"), 1024L, 40L, 5);
+        pack.addConsumer(api, id("electrified_crucible_3"), 1024L, 60L, 3);
+        pack.addConsumer(api, id("heated_pressure_chamber"), 128L, 5L, 10);
+        pack.addConsumer(api, id("heated_pressure_chamber_2"), 256L, 22L, 2);
+        pack.addConsumer(api, id("electric_press"), 256L, 8L, 10);
+        pack.addConsumer(api, id("electric_press_2"), 1024L, 20L, 4);
+        pack.addConsumer(api, id("auto_disenchanter"), 128L, 9L, 10);
+        pack.addConsumer(api, id("auto_disenchanter_2"), 1024L, 24L, 4);
+        pack.addConsumer(api, id("auto_anvil"), 128L, 12L, 10);
+        pack.addConsumer(api, id("auto_anvil_2"), 256L, 16L, 10);
+        pack.addConsumer(api, id("book_binder"), 256L, 16L, 10);
+        pack.addConsumer(api, id("oil_pump"), 256L, 14L, 10);
+        pack.addConsumer(api, id("geo_miner"), 512L, 24L, 10);
+        pack.addConsumer(api, id("refinery"), 256L, 16L, 10);
+        pack.addConsumer(api, id("food_fabricator"), 256L, 7L, 10);
+        pack.addConsumer(api, id("food_fabricator_2"), 512L, 24L, 2);
+        pack.addConsumer(api, id("food_composter"), 256L, 8L, 10);
+        pack.addConsumer(api, id("food_composter_2"), 512L, 26L, 1);
+        pack.addConsumer(api, id("freezer"), 256L, 9L, 10);
+        pack.addConsumer(api, id("freezer_2"), 256L, 15L, 5);
+        pack.addConsumer(api, id("freezer_3"), 256L, 21L, 4);
+        pack.addConsumer(api, id("carbon_press"), 256L, 10L, 10);
+        pack.addConsumer(api, id("carbon_press_2"), 512L, 25L, 4);
+        pack.addConsumer(api, id("carbon_press_3"), 512L, 90L, 1);
+        pack.addConsumer(api, id("produce_collector"), 256L, 16L, 10);
+        pack.addConsumer(api, id("fluid_pump"), 512L, 32L, 10);
+        pack.addConsumer(api, id("auto_breeder"), 1024L, 60L, 10);
+        pack.addConsumer(api, id("animal_growth_accelerator"), 1024L, 14L, 10);
+        pack.addConsumer(api, id("tree_growth_accelerator"), 1024L, 24L, 10);
+        pack.addConsumer(api, id("crop_growth_accelerator"), 1024L, 25L, 4);
+        pack.addConsumer(api, id("crop_growth_accelerator_2"), 1024L, 30L, 3);
+        pack.addConsumer(api, id("iron_golem_assembler"), 4096L, 2048L, 10);
+        pack.addConsumer(api, id("wither_assembler"), 4096L, 4096L, 10);
+        pack.addConsumer(api, id("vanilla_auto_crafter"), 256L, 16L, 10);
+        pack.addConsumer(api, id("enhanced_auto_crafter"), 256L, 16L, 10);
+        pack.addConsumer(api, id("armor_auto_crafter"), 256L, 32L, 10);
+
+        // GPS transmitters: capacity = 4 << (2 * tier); consume each tick while active.
+        pack.addConsumer(api, id("gps_transmitter"), 16L, 1L, 1);
+        pack.addConsumer(api, id("gps_transmitter_2"), 64L, 3L, 1);
+        pack.addConsumer(api, id("gps_transmitter_3"), 256L, 11L, 1);
+        pack.addConsumer(api, id("gps_transmitter_4"), 1024L, 43L, 1);
+
+        // Reactors as generators (upstream getEnergyProduction / getCapacity).
+        pack.addGenerator(api, id("nuclear_reactor"), 16384L, 250L);
+        pack.addGenerator(api, id("netherstar_reactor"), 32768L, 512L);
+
         for (String path : List.of(
                 "enhanced_furnace",
                 "enhanced_furnace_2",
@@ -122,7 +172,17 @@ public final class CoreMachineBehaviors {
                 "enhanced_furnace_10",
                 "enhanced_furnace_11",
                 "reinforced_furnace",
-                "carbonado_edged_furnace")) {
+                "carbonado_edged_furnace",
+                "gps_control_panel",
+                "gps_geo_scanner",
+                "gps_teleporter_pylon",
+                "gps_teleportation_matrix",
+                "gps_activation_device_personal",
+                "gps_activation_device_shared",
+                "gps_emergency_transmitter",
+                "ignition_chamber",
+                "industrial_miner",
+                "advanced_industrial_miner")) {
             pack.addIdle(api, id(path));
         }
 
@@ -131,6 +191,8 @@ public final class CoreMachineBehaviors {
         pack.addCargo(api, id("cargo_node_input"), WirelessEndpoint.Role.INPUT, 0L);
         pack.addCargo(api, id("cargo_node_output"), WirelessEndpoint.Role.OUTPUT, 0L);
         pack.addCargo(api, id("cargo_node_output_advanced"), WirelessEndpoint.Role.OUTPUT, 0L);
+        pack.addCargo(api, id("reactor_access_port"), WirelessEndpoint.Role.BIDIRECTIONAL, 10_000L);
+        pack.addCargo(api, id("trash_can_block"), WirelessEndpoint.Role.INPUT, 0L);
 
         return pack;
     }
