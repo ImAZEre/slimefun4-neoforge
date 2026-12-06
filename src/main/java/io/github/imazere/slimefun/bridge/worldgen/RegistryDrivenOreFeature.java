@@ -1,15 +1,18 @@
 package io.github.imazere.slimefun.bridge.worldgen;
 
 import java.util.Optional;
+import java.util.Set;
 
 import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,6 +20,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.worldgen.BiomeFilter;
 import io.github.imazere.slimefun.api.worldgen.OreFeatureDefinition;
 
 /**
@@ -36,13 +40,19 @@ public record RegistryDrivenOreFeature() implements Feature {
             return false;
         }
         String dimension = level.getLevel().dimension().identifier().toString();
-        String biome = level.getBiome(origin)
+        Holder<Biome> biomeHolder = level.getBiome(origin);
+        String biome = biomeHolder
                 .unwrapKey()
                 .map(key -> key.identifier().toString())
                 .orElse("");
         boolean placedAny = false;
         for (OreFeatureDefinition ore : LinkedCopy.ores()) {
-            if (!matchesDimension(ore, dimension) || !matchesBiome(ore, biome)) {
+            if (!matchesDimension(ore, dimension)) {
+                continue;
+            }
+            Set<String> tags =
+                    WorldgenBiomeTags.tagsContaining(biomeHolder, WorldgenBiomeTags.tagEntries(ore.biomes()));
+            if (!BiomeFilter.matches(ore.biomes(), biome, tags)) {
                 continue;
             }
             int count = ore.countPerChunk();
@@ -95,10 +105,6 @@ public record RegistryDrivenOreFeature() implements Feature {
 
     private static boolean matchesDimension(OreFeatureDefinition ore, String dimension) {
         return ore.dimensions().isEmpty() || ore.dimensions().contains(dimension);
-    }
-
-    private static boolean matchesBiome(OreFeatureDefinition ore, String biome) {
-        return ore.biomes().isEmpty() || ore.biomes().contains(biome);
     }
 
     /** Avoid ConcurrentModification if registry mutates mid-gen. */

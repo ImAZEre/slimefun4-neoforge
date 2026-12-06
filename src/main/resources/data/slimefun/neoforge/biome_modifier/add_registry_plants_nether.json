@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_nether",
+  "features": "slimefun:registry_plants",
+  "step": "vegetal_decoration"
+}

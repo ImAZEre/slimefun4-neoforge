@@ -86,7 +86,10 @@ public final class OreFeatureDefinition {
         return maxY;
     }
 
-    /** Empty = all biomes. */
+    /**
+     * Empty = all biomes. Entries may be exact biome ids or {@code #tag} ids (see {@link
+     * BiomeFilter}).
+     */
     public Set<String> biomes() {
         return biomes;
     }

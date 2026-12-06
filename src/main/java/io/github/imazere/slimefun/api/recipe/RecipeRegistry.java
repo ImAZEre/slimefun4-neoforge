@@ -28,6 +28,9 @@ public final class RecipeRegistry {
         registerType(RecipeType.GRIND_STONE);
         registerType(RecipeType.ORE_CRUSHER);
         registerType(RecipeType.MACHINE);
+        registerType(RecipeType.ANCIENT_ALTAR);
+        registerType(RecipeType.MAGIC_WORKBENCH);
+        registerType(RecipeType.ARMOR_FORGE);
         registerType(RecipeType.NULL);
     }
 

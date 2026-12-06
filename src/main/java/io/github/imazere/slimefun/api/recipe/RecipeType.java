@@ -16,6 +16,10 @@ public final class RecipeType {
     public static final RecipeType GRIND_STONE = new RecipeType("slimefun", "grind_stone");
     public static final RecipeType ORE_CRUSHER = new RecipeType("slimefun", "ore_crusher");
     public static final RecipeType MACHINE = new RecipeType("slimefun", "machine");
+    /** Pedestal-ring ritual crafting (Ancient Altar). */
+    public static final RecipeType ANCIENT_ALTAR = new RecipeType("slimefun", "ancient_altar");
+    public static final RecipeType MAGIC_WORKBENCH = new RecipeType("slimefun", "magic_workbench");
+    public static final RecipeType ARMOR_FORGE = new RecipeType("slimefun", "armor_forge");
     public static final RecipeType NULL = new RecipeType("slimefun", "null");
 
     private final String namespace;

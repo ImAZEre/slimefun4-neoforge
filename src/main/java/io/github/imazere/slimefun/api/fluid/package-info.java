@@ -1,8 +1,7 @@
 /**
- * Fluid tanks and network graph stubs for pipes / condensers / molten loops.
+ * Fluid tanks, pipe-edge properties, and network graph APIs for pipes / condensers / molten loops.
  *
- * <p>Public types: {@link io.github.imazere.slimefun.api.fluid.FluidStack},
- * {@link io.github.imazere.slimefun.api.fluid.FluidTank},
- * {@link io.github.imazere.slimefun.api.fluid.FluidNetwork}.
+ * <p>Supports multi-hop routing, per-hop resistance loss, and pressure-limited transfer. NeoForge
+ * Fluid.BLOCK / Fluid.ITEM caps live under {@code bridge.fluid}.
  */
 package io.github.imazere.slimefun.api.fluid;

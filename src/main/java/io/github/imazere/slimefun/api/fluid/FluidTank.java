@@ -70,6 +70,22 @@ public final class FluidTank {
         return FluidStack.of(storedFluidId, storedMb);
     }
 
+    /** Fill ratio in {@code [0, 1]}. Empty or zero-capacity tanks report {@code 0}. */
+    public double fillRatio() {
+        if (capacityMb == 0 || storedMb == 0) {
+            return 0.0;
+        }
+        return (double) storedMb / (double) capacityMb;
+    }
+
+    /**
+     * Relative hydrostatic / head pressure in {@code [0, 1]} from fill ratio. Addons may scale this
+     * by pipe tier; empty tanks exert no pressure.
+     */
+    public double pressure() {
+        return fillRatio();
+    }
+
     public boolean accepts(String fluidId) {
         Objects.requireNonNull(fluidId, "fluidId");
         String trimmed = fluidId.trim();

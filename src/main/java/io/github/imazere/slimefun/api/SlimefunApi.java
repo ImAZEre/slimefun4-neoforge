@@ -2,6 +2,7 @@ package io.github.imazere.slimefun.api;
 
 import java.util.Objects;
 
+import io.github.imazere.slimefun.api.catalog.IngredientCatalog;
 import io.github.imazere.slimefun.api.combat.CombatRegistry;
 import io.github.imazere.slimefun.api.energy.EnergyNetwork;
 import io.github.imazere.slimefun.api.event.AddonListenerRegistry;
@@ -46,6 +47,7 @@ public final class SlimefunApi {
     private final WirelessNetwork wireless;
     private final StorageNetworkRegistry storage;
     private final WorldgenRegistry worldgen;
+    private final IngredientCatalog catalog;
 
     public SlimefunApi(
             ItemRegistry items,
@@ -64,7 +66,8 @@ public final class SlimefunApi {
             FoodRegistry foods,
             WirelessNetwork wireless,
             StorageNetworkRegistry storage,
-            WorldgenRegistry worldgen) {
+            WorldgenRegistry worldgen,
+            IngredientCatalog catalog) {
         this.items = Objects.requireNonNull(items, "items");
         this.recipes = Objects.requireNonNull(recipes, "recipes");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
@@ -83,6 +86,7 @@ public final class SlimefunApi {
         this.wireless = Objects.requireNonNull(wireless, "wireless");
         this.storage = Objects.requireNonNull(storage, "storage");
         this.worldgen = Objects.requireNonNull(worldgen, "worldgen");
+        this.catalog = Objects.requireNonNull(catalog, "catalog");
     }
 
     public static SlimefunApi createDefault() {
@@ -104,6 +108,8 @@ public final class SlimefunApi {
         CombatRegistry combat = new CombatRegistry();
         FoodRegistry foods = new FoodRegistry();
         WorldgenRegistry worldgen = new WorldgenRegistry();
+        IngredientCatalog catalog = IngredientCatalog.createDefaultSeed();
+        catalog.materialize(items);
         return new SlimefunApi(
                 items,
                 recipes,
@@ -121,7 +127,8 @@ public final class SlimefunApi {
                 foods,
                 wireless,
                 storage,
-                worldgen);
+                worldgen,
+                catalog);
     }
 
     public ItemRegistry items() {
@@ -195,5 +202,10 @@ public final class SlimefunApi {
 
     public WorldgenRegistry worldgen() {
         return worldgen;
+    }
+
+    /** SF-core ingredient catalog hooks (dusts / ingots / alloys / motors / capacitors). */
+    public IngredientCatalog catalog() {
+        return catalog;
     }
 }

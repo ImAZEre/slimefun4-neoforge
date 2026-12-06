@@ -2,5 +2,10 @@
   "mod.slimefun": "Slimefun",
   "block.slimefun.bridge_marker": "Bridge Marker",
   "item.slimefun.bridge_marker": "Bridge Marker",
-  "item.slimefun.bridge_dust": "Bridge Dust"
+  "item.slimefun.bridge_dust": "Bridge Dust",
+  "item.slimefun.portable_tank": "Portable Tank",
+  "block.slimefun.bridge_generator": "Bridge Generator",
+  "item.slimefun.bridge_generator": "Bridge Generator",
+  "block.slimefun.bridge_tank": "Bridge Tank",
+  "item.slimefun.bridge_tank": "Bridge Tank"
 }
