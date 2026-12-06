@@ -20,10 +20,10 @@ class CoreGameplayBindingsTest {
 
         CoreGameplayBindings pack = CoreGameplayBindings.apply(api, bridge);
 
-        assertTrue(pack.boundMachines().size() >= 130);
-        assertTrue(pack.boundBlocks().size() >= 18);
-        assertTrue(pack.boundItems().size() >= 40);
-        assertTrue(pack.totalBound() >= 190);
+        assertTrue(pack.boundMachines().size() >= 135);
+        assertTrue(pack.boundBlocks().size() >= 30);
+        assertTrue(pack.boundItems().size() >= 330);
+        assertTrue(pack.totalBound() >= 500);
 
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:coal_generator")));
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:smeltery")));
@@ -51,6 +51,16 @@ class CoreGameplayBindingsTest {
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:electric_motor")));
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:output_chest")));
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:infused_hopper")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:steel_ingot")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:angel_talisman")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:steel_jetpack")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:small_backpack")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:damascus_steel_helmet")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:ancient_pedestal")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:solar_panel")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:xp_collector")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:hardened_glass")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:soulbound_sword")));
         assertTrue(api.menus().getPreset(SlimefunItemId.parse("slimefun:coal_generator")).isPresent());
         assertTrue(api.menus().getPreset(SlimefunItemId.parse("slimefun:carbon_press")).isPresent());
         assertTrue(api.menus().getPreset(SlimefunItemId.parse("slimefun:enhanced_furnace")).isPresent());
