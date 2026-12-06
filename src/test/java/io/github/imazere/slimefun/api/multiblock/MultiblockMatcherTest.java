@@ -86,6 +86,15 @@ class MultiblockMatcherTest {
                 matched, java.util.UUID.randomUUID(), "tester", true)));
         assertEquals(1, activations.get());
         assertFalse(registry.matchAt(world, 1, 2, 3, "minecraft:dirt").isPresent());
+
+        io.github.imazere.slimefun.api.item.SlimefunItemId catalyst =
+                new io.github.imazere.slimefun.api.item.SlimefunItemId("slimefun", "ancient_altar_catalyst");
+        MultiblockInteraction withHeld =
+                new MultiblockInteraction(matched, java.util.UUID.randomUUID(), "tester", true, catalyst);
+        assertEquals(catalyst, withHeld.heldItemId().orElseThrow());
+        assertTrue(new MultiblockInteraction(matched, java.util.UUID.randomUUID(), "tester", true)
+                .heldItemId()
+                .isEmpty());
     }
 
     private static final class MapWorld implements StructureWorldView {
