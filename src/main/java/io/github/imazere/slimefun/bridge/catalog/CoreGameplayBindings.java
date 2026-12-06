@@ -8,6 +8,7 @@ import java.util.Objects;
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMachineBehaviors;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMachineMenus;
+import io.github.imazere.slimefun.api.catalog.gameplay.CoreMaterialBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMultiblockBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreToolListeners;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
@@ -51,6 +52,7 @@ public final class CoreGameplayBindings {
         CoreMachineMenus.register(api);
         CoreMultiblockBindings multiblocks = CoreMultiblockBindings.register(api);
         CoreToolListeners tools = CoreToolListeners.register(api);
+        CoreMaterialBindings materials = CoreMaterialBindings.create();
 
         CoreGameplayBindings pack = new CoreGameplayBindings();
 
@@ -64,6 +66,9 @@ public final class CoreGameplayBindings {
             pack.bindBlock(api, bridge, SlimefunItemId.parse("slimefun:" + path));
         }
         for (SlimefunItemId id : tools.toolIds()) {
+            pack.bindItem(api, bridge, id);
+        }
+        for (SlimefunItemId id : materials.materialIds()) {
             pack.bindItem(api, bridge, id);
         }
 

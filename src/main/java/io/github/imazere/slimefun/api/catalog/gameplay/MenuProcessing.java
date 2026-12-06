@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
@@ -148,19 +149,64 @@ public final class MenuProcessing {
     }
 
     /**
+     * Cargo whitelist templates: the last INPUT slot (slot 12 on the standard 3-row I/O preset).
+     * Empty = allow all identities. Reserved so filter stacks do not compete with cargo inserts.
+     */
+    public static List<LogicalItemStack> filterTemplates(BlockMenu menu) {
+        Objects.requireNonNull(menu, "menu");
+        OptionalInt filterSlot = filterSlot(menu);
+        if (filterSlot.isEmpty()) {
+            return List.of();
+        }
+        LogicalItemStack stack = menu.get(filterSlot.getAsInt());
+        return stack.isEmpty() ? List.of() : List.of(stack);
+    }
+
+    /** {@code true} when {@code templates} is empty or {@code stack} matches any template. */
+    public static boolean matchesAnyTemplate(LogicalItemStack stack, List<LogicalItemStack> templates) {
+        Objects.requireNonNull(stack, "stack");
+        Objects.requireNonNull(templates, "templates");
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (templates.isEmpty()) {
+            return true;
+        }
+        for (LogicalItemStack template : templates) {
+            if (!template.isEmpty() && stack.sameItem(template)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Moves up to {@code maxAmount} items from the first extractable stack in {@code from} into
      * {@code to}'s insertable slots (or voids when {@code to} is null).
      *
      * @return amount moved
      */
     public static int transferStacks(BlockMenu from, BlockMenu to, int maxAmount) {
+        return transferStacksMatching(from, to, maxAmount, List.of());
+    }
+
+    /**
+     * Like {@link #transferStacks} but skips extractable stacks that do not match any entry in
+     * {@code allowedTemplates}. An empty template list allows all identities. Destination inserts
+     * skip the reserved filter INPUT slot.
+     *
+     * @return amount moved
+     */
+    public static int transferStacksMatching(
+            BlockMenu from, BlockMenu to, int maxAmount, List<LogicalItemStack> allowedTemplates) {
         Objects.requireNonNull(from, "from");
+        Objects.requireNonNull(allowedTemplates, "allowedTemplates");
         if (maxAmount <= 0) {
             return 0;
         }
         for (int slot : extractSlots(from)) {
             LogicalItemStack current = from.get(slot);
-            if (current.isEmpty()) {
+            if (current.isEmpty() || !matchesAnyTemplate(current, allowedTemplates)) {
                 continue;
             }
             int take = Math.min(maxAmount, current.count());
@@ -170,8 +216,7 @@ public final class MenuProcessing {
                 from.set(slot, left == 0 ? LogicalItemStack.EMPTY : current.withCount(left));
                 return take;
             }
-            // Prefer dedicated INPUT slots on the destination (avoid BOTH filler slots).
-            int leftover = insertInto(to, moving, inputSlots(to));
+            int leftover = insertInto(to, moving, cargoInsertSlots(to));
             int moved = take - leftover;
             if (moved <= 0) {
                 continue;
@@ -181,6 +226,23 @@ public final class MenuProcessing {
             return moved;
         }
         return 0;
+    }
+
+    /** INPUT slots excluding the reserved filter slot (last INPUT). */
+    private static List<Integer> cargoInsertSlots(BlockMenu menu) {
+        List<Integer> inputs = inputSlots(menu);
+        if (inputs.size() <= 1) {
+            return inputs;
+        }
+        return inputs.subList(0, inputs.size() - 1);
+    }
+
+    private static OptionalInt filterSlot(BlockMenu menu) {
+        List<Integer> inputs = inputSlots(menu);
+        if (inputs.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        return OptionalInt.of(inputs.get(inputs.size() - 1));
     }
 
     private static int insertInto(BlockMenu menu, LogicalItemStack stack, List<Integer> slots) {

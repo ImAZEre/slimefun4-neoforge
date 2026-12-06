@@ -53,5 +53,6 @@ public final class CoreToolListeners {
             "reactor_collant_cell",
             "nether_ice_coolant_cell",
             "crafting_motor",
-            "infused_magnet");
+            "infused_magnet",
+            "android_memory_core");
 }

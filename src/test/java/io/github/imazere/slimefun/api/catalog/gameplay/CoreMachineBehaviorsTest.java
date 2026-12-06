@@ -56,6 +56,16 @@ class CoreMachineBehaviorsTest {
         assertTrue(api.machineDefinitions()
                 .get(SlimefunItemId.parse("slimefun:android_interface_items"))
                 .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:programmable_android"))
+                .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:output_chest"))
+                .isPresent());
+        assertTrue(api.machineDefinitions()
+                .get(SlimefunItemId.parse("slimefun:infused_hopper"))
+                .isPresent());
+        assertTrue(pack.machineIds().size() >= 130);
 
         assertNotNull(pack.generator("coal_generator"));
         assertTrue(pack.generator("coal_generator").energy().capacity() >= 64L);

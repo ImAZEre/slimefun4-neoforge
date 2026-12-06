@@ -28,6 +28,10 @@ public final class CoreMachineMenus {
             count++;
         }
         for (String path : FURNACES) {
+            registerFurnace(api, path, title(path));
+            count++;
+        }
+        for (String path : ANDROIDS) {
             registerIo(api, path, title(path));
             count++;
         }
@@ -42,6 +46,20 @@ public final class CoreMachineMenus {
                         .rows(3)
                         .inputSlots(10, 11, 12)
                         .outputSlots(14, 15, 16)
+                        .slot(13, MenuSlotRole.DECORATION)
+                        .build());
+    }
+
+    /** Slot 10 = smelt input, 11 = fuel, 12 = decoration, 14 = result (mirrors EnhancedFurnaceLogic). */
+    private static void registerFurnace(SlimefunApi api, String path, String title) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        api.menus()
+                .registerPreset(BlockMenuPreset.builder(id)
+                        .title(title)
+                        .rows(3)
+                        .inputSlots(10, 11)
+                        .outputSlots(14)
+                        .slot(12, MenuSlotRole.DECORATION)
                         .slot(13, MenuSlotRole.DECORATION)
                         .build());
     }
@@ -174,4 +192,19 @@ public final class CoreMachineMenus {
             "enhanced_furnace_11",
             "reinforced_furnace",
             "carbonado_edged_furnace");
+
+    private static final List<String> ANDROIDS = List.of(
+            "programmable_android",
+            "programmable_android_farmer",
+            "programmable_android_butcher",
+            "programmable_android_fisherman",
+            "programmable_android_miner",
+            "programmable_android_woodcutter",
+            "programmable_android_2",
+            "programmable_android_2_butcher",
+            "programmable_android_2_farmer",
+            "programmable_android_2_fisherman",
+            "programmable_android_3",
+            "programmable_android_3_butcher",
+            "programmable_android_3_fisherman");
 }
