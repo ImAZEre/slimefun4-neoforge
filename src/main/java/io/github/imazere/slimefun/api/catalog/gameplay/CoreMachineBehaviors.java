@@ -202,8 +202,20 @@ public final class CoreMachineBehaviors {
                 "advanced_industrial_miner",
                 "block_placer",
                 "hologram_projector",
-                "output_chest",
-                "infused_hopper")) {
+                // Programmable androids: placeable BoundMachine husks (script runtime residual).
+                "programmable_android",
+                "programmable_android_farmer",
+                "programmable_android_butcher",
+                "programmable_android_fisherman",
+                "programmable_android_miner",
+                "programmable_android_woodcutter",
+                "programmable_android_2",
+                "programmable_android_2_butcher",
+                "programmable_android_2_farmer",
+                "programmable_android_2_fisherman",
+                "programmable_android_3",
+                "programmable_android_3_butcher",
+                "programmable_android_3_fisherman")) {
             pack.addIdle(api, id(path));
         }
 
@@ -258,6 +270,19 @@ public final class CoreMachineBehaviors {
         pack.addCargo(
                 api,
                 id("android_interface_fuel"),
+                WirelessEndpoint.Role.INPUT,
+                CargoNetworkLogic.Mode.INPUT,
+                0L);
+        // Cargo-adjacent placeables previously idle — join the ITEM transfer graph.
+        pack.addCargo(
+                api,
+                id("output_chest"),
+                WirelessEndpoint.Role.OUTPUT,
+                CargoNetworkLogic.Mode.OUTPUT,
+                0L);
+        pack.addCargo(
+                api,
+                id("infused_hopper"),
                 WirelessEndpoint.Role.INPUT,
                 CargoNetworkLogic.Mode.INPUT,
                 0L);

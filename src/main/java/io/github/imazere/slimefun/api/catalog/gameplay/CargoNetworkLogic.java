@@ -1,5 +1,7 @@
 package io.github.imazere.slimefun.api.catalog.gameplay;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,8 +21,9 @@ import io.github.imazere.slimefun.api.network.WirelessTransfer;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
 
 /**
- * Cargo-node ticker: binds ITEM endpoints onto a shared channel and moves stacks between menus
- * (or into the manager {@link StorageNetwork} buffer) via {@link WirelessTransfer}.
+ * Cargo-node ticker: binds ITEM endpoints onto a per-manager channel (same dimension) and moves
+ * stacks between menus (or into the manager {@link StorageNetwork} buffer) via
+ * {@link WirelessTransfer}, honouring INPUT-slot whitelist templates when present.
  */
 public final class CargoNetworkLogic implements TickingMachine {
     public enum Mode {
@@ -37,6 +40,7 @@ public final class CargoNetworkLogic implements TickingMachine {
     }
 
     private static final String DEFAULT_CHANNEL = "slimefun:cargo_default";
+    private static final String CHANNEL_PREFIX = "slimefun:cargo@";
     private static final int TRANSFER_BATCH = 16;
 
     private final String name;
@@ -92,8 +96,8 @@ public final class CargoNetworkLogic implements TickingMachine {
         if (mode == Mode.TRASH) {
             return voidOwnMenu();
         }
-        UUID channelId = ensureBound();
         if (mode == Mode.MANAGER) {
+            UUID channelId = ensureManagerChannel();
             long moved = WirelessTransfer.transferAll(wireless, channelId, this::move);
             if (moved > 0) {
                 transfers += (int) Math.min(Integer.MAX_VALUE, moved);
@@ -101,7 +105,7 @@ public final class CargoNetworkLogic implements TickingMachine {
             }
             return 0;
         }
-        // INPUT / OUTPUT / CONNECTOR: topology only; manager drives transfers.
+        // INPUT / OUTPUT / CONNECTOR: topology only; manager drives bind + transfers.
         return 0;
     }
 
@@ -118,15 +122,17 @@ public final class CargoNetworkLogic implements TickingMachine {
         return 0;
     }
 
-    private UUID ensureBound() {
+    private UUID ensureManagerChannel() {
         Optional<UUID> existing = endpoint.channelId();
         UUID channelId;
         if (existing.isPresent()) {
             channelId = existing.get();
         } else {
+            String channelName = CHANNEL_PREFIX + endpoint.location().key();
             NetworkChannel channel = wireless
-                    .getChannelByName(DEFAULT_CHANNEL)
-                    .orElseGet(() -> wireless.createChannel(DEFAULT_CHANNEL, NetworkChannelType.ITEM));
+                    .getChannelByName(channelName)
+                    .or(() -> wireless.getChannelByName(DEFAULT_CHANNEL))
+                    .orElseGet(() -> wireless.createChannel(channelName, NetworkChannelType.ITEM));
             wireless.bind(endpoint.id(), channel.id());
             channelId = channel.id();
         }
@@ -135,12 +141,19 @@ public final class CargoNetworkLogic implements TickingMachine {
     }
 
     private void bindUnboundItemEndpoints(UUID channelId) {
+        Optional<String> managerDimension = endpoint.location().dimension();
         for (WirelessEndpoint ep : wireless.endpoints()) {
             if (ep.payloadType() != NetworkChannelType.ITEM) {
                 continue;
             }
             if (ep.channelId().isPresent()) {
                 continue;
+            }
+            if (managerDimension.isPresent()) {
+                Optional<String> epDim = ep.location().dimension();
+                if (epDim.isPresent() && !managerDimension.get().equals(epDim.get())) {
+                    continue;
+                }
             }
             wireless.bind(ep.id(), channelId);
         }
@@ -162,16 +175,44 @@ public final class CargoNetworkLogic implements TickingMachine {
         }
         // Transfers targeting the manager go into its storage buffer when present.
         if (toId.equals(endpoint.id())) {
-            return bufferIntoStorage(source.get());
+            List<LogicalItemStack> allowed = MenuProcessing.filterTemplates(source.get());
+            return bufferIntoStorage(source.get(), allowed);
         }
         Optional<BlockMenu> dest = resolveMenu(to.get());
         if (dest.isPresent()) {
-            return MenuProcessing.transferStacks(source.get(), dest.get(), TRANSFER_BATCH);
+            List<LogicalItemStack> allowed =
+                    combineFilters(source.get(), dest.get());
+            return MenuProcessing.transferStacksMatching(
+                    source.get(), dest.get(), TRANSFER_BATCH, allowed);
         }
-        return bufferIntoStorage(source.get());
+        List<LogicalItemStack> allowed = MenuProcessing.filterTemplates(source.get());
+        return bufferIntoStorage(source.get(), allowed);
     }
 
-    private long bufferIntoStorage(BlockMenu source) {
+    /**
+     * INPUT-slot stacks on either endpoint act as whitelist templates. Empty on both sides = allow
+     * all. When both sides declare templates, only identities present on both may move.
+     */
+    private static List<LogicalItemStack> combineFilters(BlockMenu source, BlockMenu dest) {
+        List<LogicalItemStack> sourceFilters = MenuProcessing.filterTemplates(source);
+        List<LogicalItemStack> destFilters = MenuProcessing.filterTemplates(dest);
+        if (sourceFilters.isEmpty()) {
+            return destFilters;
+        }
+        if (destFilters.isEmpty()) {
+            return sourceFilters;
+        }
+        List<LogicalItemStack> intersection = new ArrayList<>();
+        for (LogicalItemStack sourceFilter : sourceFilters) {
+            if (MenuProcessing.matchesAnyTemplate(sourceFilter, destFilters)) {
+                intersection.add(sourceFilter);
+            }
+        }
+        // No overlap → sentinel that matches nothing (empty list would mean allow-all).
+        return intersection.isEmpty() ? List.of(LogicalItemStack.EMPTY) : intersection;
+    }
+
+    private long bufferIntoStorage(BlockMenu source, List<LogicalItemStack> allowed) {
         if (storage == null) {
             return 0L;
         }
@@ -182,6 +223,9 @@ public final class CargoNetworkLogic implements TickingMachine {
             return 0L;
         }
         LogicalItemStack stack = extracted.get();
+        if (!MenuProcessing.matchesAnyTemplate(stack, allowed)) {
+            return 0L;
+        }
         int take = Math.min(TRANSFER_BATCH, stack.count());
         int inserted = storage.insert(stack.withCount(take));
         if (inserted <= 0) {

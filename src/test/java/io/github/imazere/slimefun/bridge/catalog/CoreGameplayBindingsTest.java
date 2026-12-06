@@ -20,10 +20,10 @@ class CoreGameplayBindingsTest {
 
         CoreGameplayBindings pack = CoreGameplayBindings.apply(api, bridge);
 
-        assertTrue(pack.boundMachines().size() >= 120);
+        assertTrue(pack.boundMachines().size() >= 130);
         assertTrue(pack.boundBlocks().size() >= 18);
-        assertTrue(pack.boundItems().size() >= 20);
-        assertTrue(pack.totalBound() >= 160);
+        assertTrue(pack.boundItems().size() >= 40);
+        assertTrue(pack.totalBound() >= 190);
 
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:coal_generator")));
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:smeltery")));
@@ -44,9 +44,17 @@ class CoreGameplayBindingsTest {
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:cooler")));
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:reactor_collant_cell")));
         assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:android_interface_items")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:programmable_android")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:android_memory_core")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:aluminum_dust")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:aluminum_ingot")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:electric_motor")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:output_chest")));
+        assertTrue(bridge.isBound(SlimefunItemId.parse("slimefun:infused_hopper")));
         assertTrue(api.menus().getPreset(SlimefunItemId.parse("slimefun:coal_generator")).isPresent());
         assertTrue(api.menus().getPreset(SlimefunItemId.parse("slimefun:carbon_press")).isPresent());
         assertTrue(api.menus().getPreset(SlimefunItemId.parse("slimefun:enhanced_furnace")).isPresent());
+        assertTrue(api.menus().getPreset(SlimefunItemId.parse("slimefun:programmable_android")).isPresent());
         assertTrue(api.multiblocks().get(SlimefunItemId.parse("slimefun:smeltery")).isPresent());
         assertTrue(api.multiblocks().get(SlimefunItemId.parse("slimefun:armor_forge")).isPresent());
     }
