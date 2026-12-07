@@ -13,6 +13,7 @@ import io.github.imazere.slimefun.api.food.FoodRegistry;
 import io.github.imazere.slimefun.api.geo.ChunkGeoSupplies;
 import io.github.imazere.slimefun.api.geo.GeoResourceRegistry;
 import io.github.imazere.slimefun.api.guide.GuideIndex;
+import io.github.imazere.slimefun.api.i18n.LanguagePackRegistry;
 import io.github.imazere.slimefun.api.inventory.BlockMenuRegistry;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
 import io.github.imazere.slimefun.api.machine.MachineDefinitionRegistry;
@@ -55,6 +56,7 @@ public final class SlimefunApi {
     private final GeoResourceRegistry geo;
     private final ChunkGeoSupplies geoSupplies;
     private final BackpackInventoryStore backpacks;
+    private final LanguagePackRegistry languages;
 
     public SlimefunApi(
             ItemRegistry items,
@@ -78,6 +80,54 @@ public final class SlimefunApi {
             GeoResourceRegistry geo,
             ChunkGeoSupplies geoSupplies,
             BackpackInventoryStore backpacks) {
+        this(
+                items,
+                recipes,
+                ticker,
+                energy,
+                persistence,
+                machineDefinitions,
+                worldMachines,
+                menus,
+                multiblocks,
+                listeners,
+                guide,
+                fluids,
+                combat,
+                foods,
+                wireless,
+                storage,
+                worldgen,
+                catalog,
+                geo,
+                geoSupplies,
+                backpacks,
+                new LanguagePackRegistry());
+    }
+
+    public SlimefunApi(
+            ItemRegistry items,
+            RecipeRegistry recipes,
+            MachineTickScheduler ticker,
+            EnergyNetwork energy,
+            WorldPersistenceHooks persistence,
+            MachineDefinitionRegistry machineDefinitions,
+            WorldMachineTracker worldMachines,
+            BlockMenuRegistry menus,
+            MultiblockRegistry multiblocks,
+            AddonListenerRegistry listeners,
+            GuideIndex guide,
+            FluidNetwork fluids,
+            CombatRegistry combat,
+            FoodRegistry foods,
+            WirelessNetwork wireless,
+            StorageNetworkRegistry storage,
+            WorldgenRegistry worldgen,
+            IngredientCatalog catalog,
+            GeoResourceRegistry geo,
+            ChunkGeoSupplies geoSupplies,
+            BackpackInventoryStore backpacks,
+            LanguagePackRegistry languages) {
         this.items = Objects.requireNonNull(items, "items");
         this.recipes = Objects.requireNonNull(recipes, "recipes");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
@@ -100,6 +150,7 @@ public final class SlimefunApi {
         this.geo = Objects.requireNonNull(geo, "geo");
         this.geoSupplies = Objects.requireNonNull(geoSupplies, "geoSupplies");
         this.backpacks = Objects.requireNonNull(backpacks, "backpacks");
+        this.languages = Objects.requireNonNull(languages, "languages");
     }
 
     public static SlimefunApi createDefault() {
@@ -244,5 +295,10 @@ public final class SlimefunApi {
     /** Portable backpack inventory store. */
     public BackpackInventoryStore backpacks() {
         return backpacks;
+    }
+
+    /** Resource-loadable Guide language packs ({@code assets/slimefun/lang/*.json}). */
+    public LanguagePackRegistry languages() {
+        return languages;
     }
 }

@@ -7,5 +7,21 @@
   "block.slimefun.bridge_generator": "Bridge Generator",
   "item.slimefun.bridge_generator": "Bridge Generator",
   "block.slimefun.bridge_tank": "Bridge Tank",
-  "item.slimefun.bridge_tank": "Bridge Tank"
+  "item.slimefun.bridge_tank": "Bridge Tank",
+  "guide.language.name": "English",
+  "guide.languages": "Languages",
+  "guide.languages.active": " — active",
+  "guide.languages.hint": "Drop more packs in assets/slimefun/lang (Crowdin import grows this list)",
+  "guide.back": "Back",
+  "guide.home": "Home",
+  "guide.search": "Search",
+  "guide.settings": "Settings",
+  "guide.contributors": "Contributors",
+  "guide.settings.learning_on": "Learning animation: ON",
+  "guide.settings.learning_off": "Learning animation: OFF",
+  "guide.settings.fireworks_on": "Fireworks: ON",
+  "guide.settings.fireworks_off": "Fireworks: OFF",
+  "guide.settings.browse_researches": "Browse researches",
+  "guide.world_disabled": "§cSlimefun Guide is disabled in this world.",
+  "guide.furnace.smeltery_hint": "Uses Slimefun SMELTERY recipes (vanilla furnace recipe book not bridged)"
 }

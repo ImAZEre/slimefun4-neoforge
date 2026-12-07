@@ -28,6 +28,9 @@ import io.github.imazere.slimefun.api.guide.GuideMode;
 import io.github.imazere.slimefun.api.guide.GuideWorldSettings;
 import io.github.imazere.slimefun.api.guide.ItemGroup;
 import io.github.imazere.slimefun.api.guide.Research;
+import io.github.imazere.slimefun.api.i18n.GuideKeys;
+import io.github.imazere.slimefun.api.i18n.LanguagePack;
+import io.github.imazere.slimefun.api.i18n.LanguagePackRegistry;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
@@ -72,7 +75,7 @@ public final class GuideChestMenu {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(session, "session");
         if (!isGuideAllowedInWorld(player)) {
-            player.sendSystemMessage(Component.literal("§cSlimefun Guide is disabled in this world."));
+            player.sendSystemMessage(Component.literal(tr(session, GuideKeys.WORLD_DISABLED)));
             return;
         }
         GuideSessionTracker.put(player, session);
@@ -573,7 +576,11 @@ public final class GuideChestMenu {
                 21,
                 named(
                         session.learningAnimation() ? Items.GLOWSTONE_DUST : Items.GUNPOWDER,
-                        "Learning animation: " + (session.learningAnimation() ? "ON" : "OFF")),
+                        tr(
+                                session,
+                                session.learningAnimation()
+                                        ? GuideKeys.LEARNING_ON
+                                        : GuideKeys.LEARNING_OFF)),
                 (s, p) -> {
                     s.setLearningAnimation(!s.learningAnimation());
                     return true;
@@ -584,7 +591,11 @@ public final class GuideChestMenu {
                 23,
                 named(
                         session.fireworks() ? Items.FIREWORK_ROCKET : Items.FIREWORK_STAR,
-                        "Fireworks: " + (session.fireworks() ? "ON" : "OFF")),
+                        tr(
+                                session,
+                                session.fireworks()
+                                        ? GuideKeys.FIREWORKS_ON
+                                        : GuideKeys.FIREWORKS_OFF)),
                 (s, p) -> {
                     s.setFireworks(!s.fireworks());
                     return true;
@@ -593,7 +604,7 @@ public final class GuideChestMenu {
                 container,
                 actions,
                 25,
-                named(Items.EXPERIENCE_BOTTLE, "Browse researches"),
+                named(Items.EXPERIENCE_BOTTLE, tr(session, GuideKeys.BROWSE_RESEARCHES)),
                 (s, p) -> {
                     s.openResearchList();
                     return true;
@@ -602,7 +613,7 @@ public final class GuideChestMenu {
                 container,
                 actions,
                 28,
-                named(Items.PLAYER_HEAD, "Contributors"),
+                named(Items.PLAYER_HEAD, tr(session, GuideKeys.CONTRIBUTORS)),
                 (s, p) -> {
                     s.openContributors();
                     return true;
@@ -611,7 +622,7 @@ public final class GuideChestMenu {
                 container,
                 actions,
                 30,
-                named(Items.PAPER, "Languages"),
+                named(Items.PAPER, tr(session, GuideKeys.LANGUAGES)),
                 (s, p) -> {
                     s.openLanguages();
                     return true;
@@ -644,18 +655,37 @@ public final class GuideChestMenu {
             SimpleContainer container,
             List<BiPredicate<GuideBookSession, ServerPlayer>> actions) {
         createHeader(session, container, actions, true);
-        setSlot(
-                container,
-                actions,
-                CONTENT_START,
-                named(Items.BOOK, "English (default) — active"),
-                none());
-        setSlot(
-                container,
-                actions,
-                CONTENT_START + 1,
-                named(Items.WRITABLE_BOOK, "More languages require localization packs (deferred)"),
-                none());
+        LanguagePackRegistry languages = languageRegistry();
+        int slot = CONTENT_START;
+        for (LanguagePack pack : languages.list()) {
+            if (slot >= CONTENT_END) {
+                break;
+            }
+            boolean active = pack.code().equals(session.languageCode());
+            String label = pack.displayName()
+                    + " ("
+                    + pack.code()
+                    + ")"
+                    + (active ? tr(session, GuideKeys.LANGUAGES_ACTIVE) : "");
+            setSlot(
+                    container,
+                    actions,
+                    slot,
+                    named(active ? Items.BOOK : Items.WRITABLE_BOOK, label),
+                    (s, p) -> {
+                        s.setLanguageCode(pack.code());
+                        return true;
+                    });
+            slot++;
+        }
+        if (slot < CONTENT_END) {
+            setSlot(
+                    container,
+                    actions,
+                    slot,
+                    named(Items.PAPER, tr(session, GuideKeys.LANGUAGES_HINT)),
+                    none());
+        }
     }
 
     private static void createHeader(
@@ -670,13 +700,33 @@ public final class GuideChestMenu {
             setSlot(container, actions, i, named(Items.STAINED_GLASS_PANE.pick(DyeColor.GRAY), " "), none());
         }
         if (withBack) {
-            setSlot(container, actions, 0, named(Items.ENCHANTED_BOOK, "Back"), back());
+            setSlot(
+                    container,
+                    actions,
+                    0,
+                    named(Items.ENCHANTED_BOOK, tr(session, GuideKeys.BACK)),
+                    back());
         }
         if (session.mode().isSurvival()) {
-            setSlot(container, actions, 1, named(Items.COMPARATOR, "Settings"), openSettings());
+            setSlot(
+                    container,
+                    actions,
+                    1,
+                    named(Items.COMPARATOR, tr(session, GuideKeys.SETTINGS)),
+                    openSettings());
         }
-        setSlot(container, actions, 7, named(Items.NAME_TAG, "Search"), promptSearch());
-        setSlot(container, actions, 8, named(Items.BED.pick(DyeColor.RED), "Home"), home());
+        setSlot(
+                container,
+                actions,
+                7,
+                named(Items.NAME_TAG, tr(session, GuideKeys.SEARCH)),
+                promptSearch());
+        setSlot(
+                container,
+                actions,
+                8,
+                named(Items.BED.pick(DyeColor.RED), tr(session, GuideKeys.HOME)),
+                home());
     }
 
     private static void addPagination(
@@ -726,6 +776,16 @@ public final class GuideChestMenu {
         ItemStack stack = new ItemStack(item);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
         return stack;
+    }
+
+    private static final LanguagePackRegistry FALLBACK_LANGUAGES = new LanguagePackRegistry();
+
+    private static LanguagePackRegistry languageRegistry() {
+        return Slimefun.isLoaded() ? Slimefun.api().languages() : FALLBACK_LANGUAGES;
+    }
+
+    private static String tr(GuideBookSession session, String key) {
+        return languageRegistry().translate(session.languageCode(), key);
     }
 
     private static ItemStack iconFor(SlimefunItemId itemId, boolean locked) {

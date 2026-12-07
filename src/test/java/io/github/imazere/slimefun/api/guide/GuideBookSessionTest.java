@@ -116,6 +116,15 @@ class GuideBookSessionTest {
     }
 
     @Test
+    void languageCodeSwitchableForGuidePacks() {
+        assertEquals("en_us", session.languageCode());
+        session.openLanguages();
+        assertEquals(GuidePageType.LANGUAGES, session.pageType());
+        session.setLanguageCode("de-DE");
+        assertEquals("de_de", session.languageCode());
+    }
+
+    @Test
     void lockedGroupRequiresParentFullyUnlocked() {
         SlimefunItemId lockedId = SlimefunItemId.parse("slimefun:advanced");
         guide.itemGroups()

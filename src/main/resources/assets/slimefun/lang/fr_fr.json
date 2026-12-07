@@ -1,0 +1,18 @@
+{
+  "guide.language.name": "Français",
+  "guide.languages": "Langues",
+  "guide.languages.active": " — actif",
+  "guide.languages.hint": "Ajoutez des packs dans assets/slimefun/lang (import Crowdin)",
+  "guide.back": "Retour",
+  "guide.home": "Accueil",
+  "guide.search": "Recherche",
+  "guide.settings": "Paramètres",
+  "guide.contributors": "Contributeurs",
+  "guide.settings.learning_on": "Animation d'apprentissage : ON",
+  "guide.settings.learning_off": "Animation d'apprentissage : OFF",
+  "guide.settings.fireworks_on": "Feux d'artifice : ON",
+  "guide.settings.fireworks_off": "Feux d'artifice : OFF",
+  "guide.settings.browse_researches": "Parcourir les recherches",
+  "guide.world_disabled": "§cLe guide Slimefun est désactivé dans ce monde.",
+  "guide.furnace.smeltery_hint": "Utilise les recettes SMELTERY Slimefun (pas le livre de recettes fourneau)"
+}
