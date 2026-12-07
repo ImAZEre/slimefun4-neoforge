@@ -2,8 +2,11 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Supplier;
 
+import io.github.imazere.slimefun.api.android.AndroidFuelCatalog;
+import io.github.imazere.slimefun.api.android.AndroidFuelSource;
 import io.github.imazere.slimefun.api.android.AndroidInstruction;
 import io.github.imazere.slimefun.api.android.AndroidScript;
 import io.github.imazere.slimefun.api.android.AndroidScriptEditor;
@@ -16,11 +19,14 @@ import io.github.imazere.slimefun.api.tick.TickingMachine;
 /**
  * Programmable android script runtime.
  *
- * <p>Mirrors upstream BlockStorage script / index / fuel / paused fields. Dig/move/farm call into
- * an optional {@link AndroidWorldActor}; counters remain for tests when the actor is a no-op.
+ * <p>Mirrors upstream BlockStorage script / index / fuel / paused fields plus tiered fuel tables,
+ * facing-constrained attack, fish loot chance, vein chop (hold index until done), and interface
+ * fuel/item opcodes.
  */
 public final class AndroidScriptLogic implements TickingMachine {
+    /** First INPUT slot on the NeoForge 3-row android menu (upstream uses chest slot 43). */
     public static final int FUEL_SLOT = 10;
+
     public static final int FUEL_PER_ACTION = 1;
 
     public enum Facing {
@@ -66,6 +72,8 @@ public final class AndroidScriptLogic implements TickingMachine {
 
     private final String name;
     private final AndroidType type;
+    private final int tier;
+    private final AndroidFuelSource fuelSource;
     private final Supplier<Optional<BlockMenu>> menu;
     private AndroidWorldActor worldActor;
     private AndroidScript script;
@@ -87,9 +95,18 @@ public final class AndroidScriptLogic implements TickingMachine {
     private int worldDigHits;
     private int worldMoveHits;
     private int worldFarmHits;
+    private int worldAttackHits;
+    private int worldFishHits;
+    private int worldChopHits;
+    private int fuelsConsumed;
 
     public AndroidScriptLogic(String name, AndroidType type, Supplier<Optional<BlockMenu>> menu) {
-        this(name, type, menu, AndroidWorldActor.noop(), 0, 64, 0);
+        this(name, type, 1, menu, AndroidWorldActor.noop(), 0, 64, 0);
+    }
+
+    public AndroidScriptLogic(
+            String name, AndroidType type, int tier, Supplier<Optional<BlockMenu>> menu) {
+        this(name, type, tier, menu, AndroidWorldActor.noop(), 0, 64, 0);
     }
 
     public AndroidScriptLogic(
@@ -100,8 +117,25 @@ public final class AndroidScriptLogic implements TickingMachine {
             int worldX,
             int worldY,
             int worldZ) {
+        this(name, type, 1, menu, worldActor, worldX, worldY, worldZ);
+    }
+
+    public AndroidScriptLogic(
+            String name,
+            AndroidType type,
+            int tier,
+            Supplier<Optional<BlockMenu>> menu,
+            AndroidWorldActor worldActor,
+            int worldX,
+            int worldY,
+            int worldZ) {
         this.name = Objects.requireNonNull(name, "name");
         this.type = Objects.requireNonNull(type, "type");
+        if (tier < 1 || tier > 3) {
+            throw new IllegalArgumentException("tier must be 1..3");
+        }
+        this.tier = tier;
+        this.fuelSource = AndroidFuelSource.forTier(tier);
         this.menu = Objects.requireNonNull(menu, "menu");
         this.worldActor = Objects.requireNonNull(worldActor, "worldActor");
         this.script = AndroidScript.defaultScript();
@@ -119,6 +153,14 @@ public final class AndroidScriptLogic implements TickingMachine {
 
     public AndroidType type() {
         return type;
+    }
+
+    public int tier() {
+        return tier;
+    }
+
+    public AndroidFuelSource fuelSource() {
+        return fuelSource;
     }
 
     public AndroidScript script() {
@@ -165,6 +207,17 @@ public final class AndroidScriptLogic implements TickingMachine {
 
     public Facing facing() {
         return facing;
+    }
+
+    public void setFacing(Facing facing) {
+        this.facing = Objects.requireNonNull(facing, "facing");
+    }
+
+    public void setIndex(int index) {
+        if (index < 0) {
+            throw new IllegalArgumentException("index must be >= 0");
+        }
+        this.index = index % Math.max(1, script.length());
     }
 
     public int worldX() {
@@ -229,6 +282,27 @@ public final class AndroidScriptLogic implements TickingMachine {
         return worldFarmHits;
     }
 
+    public int worldAttackHits() {
+        return worldAttackHits;
+    }
+
+    public int worldFishHits() {
+        return worldFishHits;
+    }
+
+    public int worldChopHits() {
+        return worldChopHits;
+    }
+
+    public int fuelsConsumed() {
+        return fuelsConsumed;
+    }
+
+    /** Upstream butcher damage: tier 3 = 20, else {@code 4 * tier}. */
+    public float attackDamage() {
+        return tier >= 3 ? 20.0f : 4.0f * tier;
+    }
+
     @Override
     public int tick() {
         if (paused) {
@@ -255,66 +329,157 @@ public final class AndroidScriptLogic implements TickingMachine {
             advance();
             return 1;
         }
-        execute(instruction);
+        boolean advance = execute(instruction);
         consumeFuel();
-        advance();
+        if (advance) {
+            advance();
+        }
         return 1;
     }
 
-    private void execute(AndroidInstruction instruction) {
+    /** @return {@code true} when the script index should advance */
+    private boolean execute(AndroidInstruction instruction) {
         actions++;
-        switch (instruction) {
-            case TURN_LEFT -> facing = facing.turnLeft();
-            case TURN_RIGHT -> facing = facing.turnRight();
-            case GO_FORWARD -> moveBy(facing.dx(), 0, facing.dz());
-            case GO_UP -> moveBy(0, 1, 0);
-            case GO_DOWN -> moveBy(0, -1, 0);
-            case DIG_UP -> digAt(worldX, worldY + 1, worldZ);
-            case DIG_FORWARD -> digAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
-            case DIG_DOWN -> digAt(worldX, worldY - 1, worldZ);
+        return switch (instruction) {
+            case TURN_LEFT -> {
+                facing = facing.turnLeft();
+                yield true;
+            }
+            case TURN_RIGHT -> {
+                facing = facing.turnRight();
+                yield true;
+            }
+            case GO_FORWARD -> {
+                moveBy(facing.dx(), 0, facing.dz());
+                yield true;
+            }
+            case GO_UP -> {
+                moveBy(0, 1, 0);
+                yield true;
+            }
+            case GO_DOWN -> {
+                moveBy(0, -1, 0);
+                yield true;
+            }
+            case DIG_UP -> {
+                digAt(worldX, worldY + 1, worldZ);
+                yield true;
+            }
+            case DIG_FORWARD -> {
+                digAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
+                yield true;
+            }
+            case DIG_DOWN -> {
+                digAt(worldX, worldY - 1, worldZ);
+                yield true;
+            }
             case MOVE_AND_DIG_UP -> {
                 digAt(worldX, worldY + 1, worldZ);
                 moveBy(0, 1, 0);
+                yield true;
             }
             case MOVE_AND_DIG_FORWARD -> {
                 digAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
                 moveBy(facing.dx(), 0, facing.dz());
+                yield true;
             }
             case MOVE_AND_DIG_DOWN -> {
                 digAt(worldX, worldY - 1, worldZ);
                 moveBy(0, -1, 0);
+                yield true;
             }
-            case ATTACK_MOBS_ANIMALS -> attackNearby("ALL");
-            case ATTACK_MOBS -> attackNearby("MOBS");
-            case ATTACK_ANIMALS -> attackNearby("ANIMALS");
-            case ATTACK_ANIMALS_ADULT -> attackNearby("ANIMALS_ADULT");
-            case FARM_FORWARD -> farmAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
-            case FARM_DOWN -> farmAt(worldX, worldY - 1, worldZ);
-            case FARM_EXOTIC_FORWARD -> farmAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
-            case FARM_EXOTIC_DOWN -> farmAt(worldX, worldY - 1, worldZ);
-            case CATCH_FISH -> fishNearby();
+            case ATTACK_MOBS_ANIMALS -> {
+                attackNearby("ALL");
+                yield true;
+            }
+            case ATTACK_MOBS -> {
+                attackNearby("MOBS");
+                yield true;
+            }
+            case ATTACK_ANIMALS -> {
+                attackNearby("ANIMALS");
+                yield true;
+            }
+            case ATTACK_ANIMALS_ADULT -> {
+                attackNearby("ANIMALS_ADULT");
+                yield true;
+            }
+            case FARM_FORWARD -> {
+                farmAt(worldX + facing.dx(), worldY, worldZ + facing.dz(), false);
+                yield true;
+            }
+            case FARM_DOWN -> {
+                farmAt(worldX, worldY - 1, worldZ, false);
+                yield true;
+            }
+            case FARM_EXOTIC_FORWARD -> {
+                farmAt(worldX + facing.dx(), worldY, worldZ + facing.dz(), true);
+                yield true;
+            }
+            case FARM_EXOTIC_DOWN -> {
+                farmAt(worldX, worldY - 1, worldZ, true);
+                yield true;
+            }
+            case CATCH_FISH -> {
+                fishNearby();
+                yield true;
+            }
             case CHOP_TREE -> chopNearby();
-            case INTERFACE_ITEMS, INTERFACE_FUEL -> interfaceOps++;
-            default -> {}
-        }
+            case INTERFACE_ITEMS -> {
+                interfaceOps++;
+                worldActor.depositItems(
+                        new AndroidWorldActor.Pos(
+                                worldX + facing.dx(), worldY, worldZ + facing.dz()));
+                yield true;
+            }
+            case INTERFACE_FUEL -> {
+                interfaceOps++;
+                worldActor.pullFuel(
+                        new AndroidWorldActor.Pos(
+                                worldX + facing.dx(), worldY, worldZ + facing.dz()));
+                yield true;
+            }
+            default -> true;
+        };
     }
 
     private void attackNearby(String filter) {
         attacks++;
-        worldActor.attack(new AndroidWorldActor.Pos(worldX, worldY, worldZ), filter);
+        if (worldActor.attack(
+                new AndroidWorldActor.Pos(worldX, worldY, worldZ),
+                facing.dx(),
+                facing.dz(),
+                filter,
+                attackDamage(),
+                4.0d + tier)) {
+            worldAttackHits++;
+        }
     }
 
     private void fishNearby() {
         fishes++;
-        worldActor.fish(new AndroidWorldActor.Pos(worldX, worldY, worldZ));
+        boolean caught = worldActor.fish(
+                new AndroidWorldActor.Pos(worldX, worldY, worldZ),
+                tier,
+                loot -> menu.get().ifPresent(m -> m.pushOutput(loot)));
+        if (caught) {
+            worldFishHits++;
+        }
     }
 
-    private void chopNearby() {
+    /**
+     * @return {@code true} when chopping is finished and the script may advance (upstream
+     *     {@code chopTree} contract)
+     */
+    private boolean chopNearby() {
         chops++;
-        if (worldActor.chop(new AndroidWorldActor.Pos(
-                worldX + facing.dx(), worldY, worldZ + facing.dz()))) {
+        boolean finished = worldActor.chopTree(
+                new AndroidWorldActor.Pos(worldX, worldY, worldZ), facing.dx(), facing.dz());
+        if (!finished) {
+            worldChopHits++;
             worldDigHits++;
         }
+        return finished;
     }
 
     private void digAt(int x, int y, int z) {
@@ -324,9 +489,9 @@ public final class AndroidScriptLogic implements TickingMachine {
         }
     }
 
-    private void farmAt(int x, int y, int z) {
+    private void farmAt(int x, int y, int z, boolean exotic) {
         farms++;
-        if (worldActor.farm(new AndroidWorldActor.Pos(x, y, z))) {
+        if (worldActor.farm(new AndroidWorldActor.Pos(x, y, z), exotic)) {
             worldFarmHits++;
         }
     }
@@ -337,10 +502,10 @@ public final class AndroidScriptLogic implements TickingMachine {
         AndroidWorldActor.Pos to = new AndroidWorldActor.Pos(worldX + dx, worldY + dy, worldZ + dz);
         if (worldActor.move(from, to)) {
             worldMoveHits++;
+            worldX = to.x();
+            worldY = to.y();
+            worldZ = to.z();
         }
-        worldX = to.x();
-        worldY = to.y();
-        worldZ = to.z();
     }
 
     private void advance() {
@@ -364,10 +529,17 @@ public final class AndroidScriptLogic implements TickingMachine {
         if (stack.isEmpty()) {
             return false;
         }
+        OptionalInt ticks = AndroidFuelCatalog.ticksFor(fuelSource, stack);
+        if (ticks.isEmpty()) {
+            return false;
+        }
         int left = stack.count() - 1;
         blockMenu.set(FUEL_SLOT, left <= 0 ? LogicalItemStack.EMPTY : stack.withCount(left));
-        // Upstream fuels vary; one solid fuel item grants a small run budget.
-        fuel += 8;
+        if (fuelSource == AndroidFuelSource.LIQUID) {
+            blockMenu.pushOutput(LogicalItemStack.ofVanilla("minecraft:bucket", 1));
+        }
+        fuel += ticks.getAsInt();
+        fuelsConsumed++;
         return true;
     }
 }

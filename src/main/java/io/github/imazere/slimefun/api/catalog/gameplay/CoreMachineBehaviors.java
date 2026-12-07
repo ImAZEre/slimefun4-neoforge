@@ -306,19 +306,20 @@ public final class CoreMachineBehaviors {
         pack.addHologram(api, id("hologram_projector"));
 
         // Programmable androids: script runtime (default START-TURN_LEFT-REPEAT).
-        pack.addAndroid(api, id("programmable_android"), AndroidType.NONE);
-        pack.addAndroid(api, id("programmable_android_farmer"), AndroidType.FARMER);
-        pack.addAndroid(api, id("programmable_android_butcher"), AndroidType.FIGHTER);
-        pack.addAndroid(api, id("programmable_android_fisherman"), AndroidType.FISHERMAN);
-        pack.addAndroid(api, id("programmable_android_miner"), AndroidType.MINER);
-        pack.addAndroid(api, id("programmable_android_woodcutter"), AndroidType.WOODCUTTER);
-        pack.addAndroid(api, id("programmable_android_2"), AndroidType.NONE);
-        pack.addAndroid(api, id("programmable_android_2_butcher"), AndroidType.FIGHTER);
-        pack.addAndroid(api, id("programmable_android_2_farmer"), AndroidType.ADVANCED_FARMER);
-        pack.addAndroid(api, id("programmable_android_2_fisherman"), AndroidType.FISHERMAN);
-        pack.addAndroid(api, id("programmable_android_3"), AndroidType.NONE);
-        pack.addAndroid(api, id("programmable_android_3_butcher"), AndroidType.FIGHTER);
-        pack.addAndroid(api, id("programmable_android_3_fisherman"), AndroidType.FISHERMAN);
+        // Tier selects fuel source: 1=SOLID, 2=LIQUID, 3=NUCLEAR (upstream AndroidFuelSource).
+        pack.addAndroid(api, id("programmable_android"), AndroidType.NONE, 1);
+        pack.addAndroid(api, id("programmable_android_farmer"), AndroidType.FARMER, 1);
+        pack.addAndroid(api, id("programmable_android_butcher"), AndroidType.FIGHTER, 1);
+        pack.addAndroid(api, id("programmable_android_fisherman"), AndroidType.FISHERMAN, 1);
+        pack.addAndroid(api, id("programmable_android_miner"), AndroidType.MINER, 1);
+        pack.addAndroid(api, id("programmable_android_woodcutter"), AndroidType.WOODCUTTER, 1);
+        pack.addAndroid(api, id("programmable_android_2"), AndroidType.NONE, 2);
+        pack.addAndroid(api, id("programmable_android_2_butcher"), AndroidType.FIGHTER, 2);
+        pack.addAndroid(api, id("programmable_android_2_farmer"), AndroidType.ADVANCED_FARMER, 2);
+        pack.addAndroid(api, id("programmable_android_2_fisherman"), AndroidType.FISHERMAN, 2);
+        pack.addAndroid(api, id("programmable_android_3"), AndroidType.NONE, 3);
+        pack.addAndroid(api, id("programmable_android_3_butcher"), AndroidType.FIGHTER, 3);
+        pack.addAndroid(api, id("programmable_android_3_fisherman"), AndroidType.FISHERMAN, 3);
 
         pack.addCargo(
                 api,
@@ -881,14 +882,15 @@ public final class CoreMachineBehaviors {
                         .build());
     }
 
-    private void addAndroid(SlimefunApi api, SlimefunItemId id, AndroidType type) {
+    private void addAndroid(SlimefunApi api, SlimefunItemId id, AndroidType type, int tier) {
         String key = id.path();
-        AndroidScriptLogic logic = new AndroidScriptLogic(key, type, Optional::empty);
+        AndroidScriptLogic logic = new AndroidScriptLogic(key, type, tier, Optional::empty);
         api.ticker().register(logic);
         behaviors.add(logic);
         machineIds.add(id);
 
         final AndroidType androidType = type;
+        final int androidTier = tier;
         api.machineDefinitions()
                 .register(MachineDefinition.builder(id)
                         .logic(ctx -> {
@@ -896,6 +898,7 @@ public final class CoreMachineBehaviors {
                             AndroidScriptLogic placed = new AndroidScriptLogic(
                                     key,
                                     androidType,
+                                    androidTier,
                                     () -> api.menus().get(loc),
                                     AndroidWorldActor.noop(),
                                     loc.x().orElse(0),
