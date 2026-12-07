@@ -1,5 +1,5 @@
 /**
- * Energy network graph stubs (nodes, adjacency, transfer).
+ * Energy network graph (nodes, adjacency, BFS transfer, distribute).
  *
  * <p>Public types: {@link io.github.imazere.slimefun.api.energy.EnergyNodeType},
  * {@link io.github.imazere.slimefun.api.energy.EnergyNode},

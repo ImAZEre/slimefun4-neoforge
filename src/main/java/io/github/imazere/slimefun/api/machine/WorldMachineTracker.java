@@ -158,7 +158,34 @@ public final class WorldMachineTracker {
         PlacedMachine machine = new PlacedMachine(
                 definition.id(), location, node, logic, environment, tank, storageNetwork, endpoint);
         placed.put(location, machine);
+        if (node != null) {
+            linkAdjacentEnergy(machine);
+        }
         return machine;
+    }
+
+    /**
+     * Connects {@code machine}'s energy node to any already-placed cardinal neighbour that also has
+     * an energy node (cable / capacitor / generator / consumer adjacency).
+     */
+    private void linkAdjacentEnergy(PlacedMachine machine) {
+        Optional<UUID> selfId = machine.energyId();
+        if (selfId.isEmpty()) {
+            return;
+        }
+        for (MachineLocation neighborLoc : machine.location().cardinalNeighbors()) {
+            PlacedMachine neighbor = placed.get(neighborLoc);
+            if (neighbor == null) {
+                continue;
+            }
+            Optional<UUID> otherId = neighbor.energyId();
+            if (otherId.isEmpty()) {
+                continue;
+            }
+            if (!energy.areConnected(selfId.get(), otherId.get())) {
+                energy.connect(selfId.get(), otherId.get());
+            }
+        }
     }
 
     public synchronized PlacedMachine place(MachineDefinition definition, MachineLocation location) {

@@ -3,6 +3,7 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
@@ -15,8 +16,8 @@ import io.github.imazere.slimefun.api.recipe.RecipeType;
  * Registers classic multiblock processors (smeltery / grind stone / ore crusher / compressor /
  * makeshift smeltery) against already-seeded catalog ids.
  *
- * <p>Patterns are simplified pedestal-on-dispenser stand-ins; recipe families reuse
- * {@link RecipeType#SMELTERY} / {@link RecipeType#GRIND_STONE} / compressor hooks from feature seeds.
+ * <p>Patterns are simplified pedestal-on-support stand-ins. Interact handlers craft from the held
+ * Slimefun item via {@link MultiblockCraftLogic} against the bound {@link RecipeType} family.
  */
 public final class CoreMultiblockBindings {
     private final List<SlimefunItemId> boundIds = new ArrayList<>();
@@ -56,7 +57,7 @@ public final class CoreMultiblockBindings {
                 id("compressor"),
                 "Compressor",
                 "minecraft:piston",
-                new RecipeType("slimefun", "compressor"));
+                ensureType(api, "slimefun:compressor"));
         pack.registerPedestal(
                 api,
                 id("enhanced_crafting_table"),
@@ -80,13 +81,13 @@ public final class CoreMultiblockBindings {
                 id("pressure_chamber"),
                 "Pressure Chamber",
                 "minecraft:glass",
-                new RecipeType("slimefun", "pressure_chamber"));
+                ensureType(api, "slimefun:pressure_chamber"));
         pack.registerPedestal(
                 api,
                 id("ore_washer"),
                 "Ore Washer",
                 "minecraft:cauldron",
-                new RecipeType("slimefun", "ore_washer"));
+                ensureType(api, "slimefun:ore_washer"));
         pack.registerPedestal(
                 api,
                 id("table_saw"),
@@ -104,7 +105,7 @@ public final class CoreMultiblockBindings {
                 id("juicer"),
                 "Juicer",
                 "minecraft:nether_brick_fence",
-                new RecipeType("slimefun", "juicer"));
+                ensureType(api, "slimefun:juicer"));
         pack.registerPedestal(
                 api,
                 id("ancient_altar"),
@@ -116,7 +117,7 @@ public final class CoreMultiblockBindings {
                 id("automated_panning_machine"),
                 "Automated Panning Machine",
                 "minecraft:oak_trapdoor",
-                new RecipeType("slimefun", "gold_pan"));
+                ensureType(api, "slimefun:gold_pan"));
         pack.registerPedestal(
                 api,
                 id("crucible"),
@@ -132,6 +133,7 @@ public final class CoreMultiblockBindings {
             String displayName,
             String supportVanillaId,
             RecipeType recipeType) {
+        RecipeType type = Objects.requireNonNull(recipeType, "recipeType");
         api.multiblocks()
                 .register(MultiblockDefinition.builder(originId)
                         .displayName(displayName)
@@ -140,12 +142,26 @@ public final class CoreMultiblockBindings {
                                 .at(0, -1, 0, StructureBlockMatcher.vanilla(supportVanillaId))
                                 .rotatable(false)
                                 .build())
-                        .handler(interaction -> {
-                            // Recipe-family marker: processors consume via RecipeType registries.
-                            return recipeType != null;
-                        })
+                        .handler(MultiblockCraftLogic.handler(api.recipes(), type))
                         .build());
         boundIds.add(originId);
+    }
+
+    private static RecipeType ensureType(SlimefunApi api, String id) {
+        return api.recipes()
+                .getType(id)
+                .orElseGet(() -> {
+                    String[] parts = id.split(":", 2);
+                    RecipeType type = new RecipeType(parts[0], parts[1]);
+                    if (api.recipes().getType(id).isEmpty()) {
+                        try {
+                            api.recipes().registerType(type);
+                        } catch (IllegalStateException ignored) {
+                            // Concurrent / already registered under race — re-read.
+                        }
+                    }
+                    return api.recipes().getType(id).orElse(type);
+                });
     }
 
     private static SlimefunItemId id(String path) {

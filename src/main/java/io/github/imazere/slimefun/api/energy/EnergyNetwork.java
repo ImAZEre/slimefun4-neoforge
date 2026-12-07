@@ -1,9 +1,11 @@
 package io.github.imazere.slimefun.api.energy;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -12,12 +14,15 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Undirected energy network graph: nodes, adjacency, BFS reachability, and transfer.
+ * Undirected energy network graph: nodes, adjacency, BFS reachability, transfer, and distribute.
  *
  * <p>{@link #transfer(UUID, UUID, long)} succeeds when both nodes exist and a path of cable links
  * connects them (multi-hop), matching upstream energy network pathfinding. Multi-hop transfers
  * apply {@link #LOSS_PER_HOP} joules of loss per cable hop (floor; at least 0 delivered if loss
  * exceeds amount).
+ *
+ * <p>{@link #distribute(long)} pushes stored energy from generators/capacitors into reachable
+ * hungry consumers (regulator tick).
  */
 public final class EnergyNetwork {
     /** Joules lost per intermediate cable hop on a multi-hop transfer. */
@@ -25,6 +30,7 @@ public final class EnergyNetwork {
 
     private final Map<UUID, EnergyNode> nodes = new HashMap<>();
     private final Map<UUID, Set<UUID>> adjacency = new HashMap<>();
+    private int distributeCursor;
 
     public synchronized EnergyNode addNode(EnergyNode node) {
         Objects.requireNonNull(node, "node");
@@ -104,6 +110,72 @@ public final class EnergyNetwork {
 
     public synchronized int nodeCount() {
         return nodes.size();
+    }
+
+    /** Snapshot of all nodes currently in the network. */
+    public synchronized List<EnergyNode> nodes() {
+        return List.copyOf(nodes.values());
+    }
+
+    /**
+     * Pushes energy from generators and capacitors into reachable consumers that still have free
+     * capacity. Each source may contribute up to {@code maxPerSource} joules this call. Consumers
+     * are visited in round-robin order so no single sink starves the rest.
+     *
+     * @return total joules delivered into consumers (after hop loss)
+     */
+    public synchronized long distribute(long maxPerSource) {
+        if (maxPerSource < 0) {
+            throw new IllegalArgumentException("maxPerSource must be >= 0");
+        }
+        if (maxPerSource == 0 || nodes.isEmpty()) {
+            return 0L;
+        }
+        List<EnergyNode> sources = new ArrayList<>();
+        List<EnergyNode> sinks = new ArrayList<>();
+        for (EnergyNode node : nodes.values()) {
+            if ((node.type() == EnergyNodeType.GENERATOR || node.type() == EnergyNodeType.CAPACITOR)
+                    && node.stored() > 0) {
+                sources.add(node);
+            }
+            if (node.type() == EnergyNodeType.CONSUMER && node.freeCapacity() > 0) {
+                sinks.add(node);
+            }
+        }
+        if (sources.isEmpty() || sinks.isEmpty()) {
+            return 0L;
+        }
+        long delivered = 0L;
+        int sinkCount = sinks.size();
+        for (EnergyNode source : sources) {
+            long budget = Math.min(maxPerSource, source.stored());
+            if (budget <= 0) {
+                continue;
+            }
+            for (int attempt = 0; attempt < sinkCount && budget > 0; attempt++) {
+                int index = Math.floorMod(distributeCursor + attempt, sinkCount);
+                EnergyNode sink = sinks.get(index);
+                if (sink.freeCapacity() <= 0) {
+                    continue;
+                }
+                if (!hasPath(source.id(), sink.id())) {
+                    continue;
+                }
+                long want = Math.min(budget, sink.freeCapacity());
+                if (want <= 0) {
+                    continue;
+                }
+                long before = source.stored();
+                long moved = transfer(source.id(), sink.id(), want);
+                if (moved <= 0) {
+                    continue;
+                }
+                delivered += moved;
+                budget -= before - source.stored();
+                distributeCursor = Math.floorMod(index + 1, sinkCount);
+            }
+        }
+        return delivered;
     }
 
     /**

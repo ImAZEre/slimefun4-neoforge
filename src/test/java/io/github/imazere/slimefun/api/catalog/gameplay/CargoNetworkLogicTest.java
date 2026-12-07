@@ -131,6 +131,105 @@ class CargoNetworkLogicTest {
     }
 
     @Test
+    void managerRoundRobinsAcrossOutputs() {
+        WirelessNetwork wireless = new WirelessNetwork();
+        MachineLocation inLoc = MachineLocation.of("minecraft:overworld", 20, 64, 0);
+        MachineLocation outA = MachineLocation.of("minecraft:overworld", 22, 64, 0);
+        MachineLocation outB = MachineLocation.of("minecraft:overworld", 22, 64, 2);
+        MachineLocation mgrLoc = MachineLocation.of("minecraft:overworld", 21, 64, 0);
+
+        WirelessEndpoint input = WirelessEndpoint.create(inLoc, NetworkChannelType.ITEM, WirelessEndpoint.Role.INPUT);
+        WirelessEndpoint outputA =
+                WirelessEndpoint.create(outA, NetworkChannelType.ITEM, WirelessEndpoint.Role.OUTPUT);
+        WirelessEndpoint outputB =
+                WirelessEndpoint.create(outB, NetworkChannelType.ITEM, WirelessEndpoint.Role.OUTPUT);
+        WirelessEndpoint manager = WirelessEndpoint.create(
+                mgrLoc, NetworkChannelType.ITEM, WirelessEndpoint.Role.BIDIRECTIONAL);
+        wireless.addEndpoint(input);
+        wireless.addEndpoint(outputA);
+        wireless.addEndpoint(outputB);
+        wireless.addEndpoint(manager);
+
+        BlockMenu inMenu = ioMenu(SlimefunItemId.parse("slimefun:cargo_node_input"));
+        BlockMenu outMenuA = ioMenu(SlimefunItemId.parse("slimefun:cargo_node_output"));
+        BlockMenu outMenuB = ioMenu(SlimefunItemId.parse("slimefun:cargo_node_output_advanced"));
+        BlockMenu mgrMenu = ioMenu(SlimefunItemId.parse("slimefun:cargo_manager"));
+        SlimefunItemId item = SlimefunItemId.parse("slimefun:aluminum_ingot");
+        inMenu.set(14, LogicalItemStack.ofSlimefun(item, 32));
+
+        CargoNetworkLogic logic = new CargoNetworkLogic(
+                "cargo_manager",
+                CargoNetworkLogic.Mode.MANAGER,
+                wireless,
+                manager,
+                null,
+                () -> Optional.of(mgrMenu),
+                loc -> {
+                    if (loc.equals(inLoc)) {
+                        return Optional.of(inMenu);
+                    }
+                    if (loc.equals(outA)) {
+                        return Optional.of(outMenuA);
+                    }
+                    if (loc.equals(outB)) {
+                        return Optional.of(outMenuB);
+                    }
+                    if (loc.equals(mgrLoc)) {
+                        return Optional.of(mgrMenu);
+                    }
+                    return Optional.empty();
+                });
+
+        for (int i = 0; i < 4; i++) {
+            logic.tick();
+        }
+        assertTrue(logic.transfers() > 0);
+        assertTrue(outMenuA.get(10).count() > 0);
+        assertTrue(outMenuB.get(10).count() > 0);
+    }
+
+    @Test
+    void managerWithdrawsStorageBufferIntoOutputs() {
+        WirelessNetwork wireless = new WirelessNetwork();
+        MachineLocation outLoc = MachineLocation.of("minecraft:overworld", 32, 64, 0);
+        MachineLocation mgrLoc = MachineLocation.of("minecraft:overworld", 31, 64, 0);
+
+        WirelessEndpoint output =
+                WirelessEndpoint.create(outLoc, NetworkChannelType.ITEM, WirelessEndpoint.Role.OUTPUT);
+        WirelessEndpoint manager = WirelessEndpoint.create(
+                mgrLoc, NetworkChannelType.ITEM, WirelessEndpoint.Role.BIDIRECTIONAL);
+        wireless.addEndpoint(output);
+        wireless.addEndpoint(manager);
+
+        BlockMenu outMenu = ioMenu(SlimefunItemId.parse("slimefun:cargo_node_output"));
+        BlockMenu mgrMenu = ioMenu(SlimefunItemId.parse("slimefun:cargo_manager"));
+        StorageNetwork storage = StorageNetwork.create(10_000L);
+        SlimefunItemId item = SlimefunItemId.parse("slimefun:copper_ingot");
+        storage.insert(LogicalItemStack.ofSlimefun(item, 12));
+
+        CargoNetworkLogic logic = new CargoNetworkLogic(
+                "cargo_manager",
+                CargoNetworkLogic.Mode.MANAGER,
+                wireless,
+                manager,
+                storage,
+                () -> Optional.of(mgrMenu),
+                loc -> {
+                    if (loc.equals(outLoc)) {
+                        return Optional.of(outMenu);
+                    }
+                    if (loc.equals(mgrLoc)) {
+                        return Optional.of(mgrMenu);
+                    }
+                    return Optional.empty();
+                });
+
+        assertTrue(logic.tick() > 0);
+        assertTrue(outMenu.get(10).count() > 0);
+        assertTrue(storage.stored() < 12);
+    }
+
+    @Test
     void trashVoidsMenuContents() {
         WirelessNetwork wireless = new WirelessNetwork();
         MachineLocation loc = MachineLocation.of("minecraft:overworld", 5, 64, 5);

@@ -99,7 +99,7 @@ public final class CoreMachineBehaviors {
         pack.addCapacitor(api, id("large_capacitor"), 8192L);
         pack.addCapacitor(api, id("carbonado_edged_capacitor"), 65536L);
         pack.addCapacitor(api, id("energized_capacitor"), 524288L);
-        pack.addCapacitor(api, id("energy_regulator"), 1L);
+        pack.addEnergyRegulator(api, id("energy_regulator"), 1L);
         pack.addCapacitor(api, id("energy_connector"), 1L);
 
         // Electric furnaces / smelteries / ingot factories: energy + SMELTERY recipe consume.
@@ -348,6 +348,23 @@ public final class CoreMachineBehaviors {
                 .register(MachineDefinition.builder(id)
                         .energy(EnergyNodeType.CAPACITOR, capacity)
                         .logic(ctx -> new IdleMachineLogic(key))
+                        .build());
+    }
+
+    private void addEnergyRegulator(SlimefunApi api, SlimefunItemId id, long capacity) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CAPACITOR, capacity);
+        api.energy().addNode(node);
+        EnergyRegulatorLogic logic = new EnergyRegulatorLogic(key, api.energy());
+        api.ticker().register(logic);
+        idle.put(key, new IdleMachineLogic(key));
+        behaviors.add(logic);
+        machineIds.add(id);
+
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CAPACITOR, capacity)
+                        .logic(ctx -> new EnergyRegulatorLogic(key, api.energy()))
                         .build());
     }
 
