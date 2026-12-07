@@ -178,10 +178,10 @@ public final class CoreMachineBehaviors {
         pack.addProcessingConsumer(api, id("electric_dust_washer_2"), 128L, 5L, 5, requireType(api, "slimefun:ore_washer"));
         pack.addProcessingConsumer(api, id("electric_dust_washer_3"), 512L, 15L, 1, requireType(api, "slimefun:ore_washer"));
         pack.addProcessingConsumer(api, id("electric_ingot_pulverizer"), 512L, 7L, 10, RecipeType.GRIND_STONE);
-        pack.addConsumer(api, id("auto_enchanter"), 128L, 9L, 10);
-        pack.addConsumer(api, id("auto_enchanter_2"), 1024L, 24L, 5);
-        pack.addConsumer(api, id("auto_drier"), 128L, 5L, 10);
-        pack.addConsumer(api, id("auto_brewer"), 128L, 6L, 10);
+        pack.addAutoEnchanter(api, id("auto_enchanter"), 128L, 9L, 10);
+        pack.addAutoEnchanter(api, id("auto_enchanter_2"), 1024L, 24L, 5);
+        pack.addProcessingConsumer(api, id("auto_drier"), 128L, 5L, 10, RecipeType.MACHINE);
+        pack.addProcessingConsumer(api, id("auto_brewer"), 128L, 6L, 10, RecipeType.MACHINE);
 
         pack.addChargingBench(api, id("charging_bench"), 128L, 10L);
         pack.addProcessingConsumer(api, id("electrified_crucible"), 1024L, 24L, 10, RecipeType.SMELTERY);
@@ -193,11 +193,11 @@ public final class CoreMachineBehaviors {
                 api, id("heated_pressure_chamber_2"), 256L, 22L, 2, requireType(api, "slimefun:heated_pressure_chamber"));
         pack.addProcessingConsumer(api, id("electric_press"), 256L, 8L, 10, requireType(api, "slimefun:compressor"));
         pack.addProcessingConsumer(api, id("electric_press_2"), 1024L, 20L, 4, requireType(api, "slimefun:compressor"));
-        pack.addConsumer(api, id("auto_disenchanter"), 128L, 9L, 10);
-        pack.addConsumer(api, id("auto_disenchanter_2"), 1024L, 24L, 4);
-        pack.addConsumer(api, id("auto_anvil"), 128L, 12L, 10);
-        pack.addConsumer(api, id("auto_anvil_2"), 256L, 16L, 10);
-        pack.addConsumer(api, id("book_binder"), 256L, 16L, 10);
+        pack.addAutoEnchanter(api, id("auto_disenchanter"), 128L, 9L, 10);
+        pack.addAutoEnchanter(api, id("auto_disenchanter_2"), 1024L, 24L, 4);
+        pack.addProcessingConsumer(api, id("auto_anvil"), 128L, 12L, 10, RecipeType.MACHINE);
+        pack.addProcessingConsumer(api, id("auto_anvil_2"), 256L, 16L, 10, RecipeType.MACHINE);
+        pack.addProcessingConsumer(api, id("book_binder"), 256L, 16L, 10, RecipeType.MACHINE);
         pack.addOilPump(api, id("oil_pump"), 256L, 14L);
         pack.addGeoMiner(api, id("geo_miner"), 512L, 24L, 1);
         pack.addProcessingConsumer(api, id("refinery"), 256L, 16L, 10, requireType(api, "slimefun:refinery"));
@@ -216,25 +216,61 @@ public final class CoreMachineBehaviors {
         pack.addProcessingConsumer(api, id("carbon_press_2"), 512L, 25L, 4, requireType(api, "slimefun:compressor"));
         pack.addProcessingConsumer(api, id("carbon_press_3"), 512L, 90L, 1, requireType(api, "slimefun:compressor"));
         pack.addConsumer(api, id("produce_collector"), 256L, 16L, 10);
-        pack.addConsumer(api, id("fluid_pump"), 512L, 32L, 10);
-        pack.addConsumer(api, id("auto_breeder"), 1024L, 60L, 10);
-        pack.addConsumer(api, id("animal_growth_accelerator"), 1024L, 14L, 10);
-        pack.addConsumer(api, id("tree_growth_accelerator"), 1024L, 24L, 10);
-        pack.addConsumer(api, id("crop_growth_accelerator"), 1024L, 25L, 4);
-        pack.addConsumer(api, id("crop_growth_accelerator_2"), 1024L, 30L, 3);
-        pack.addConsumer(api, id("iron_golem_assembler"), 4096L, 2048L, 10);
-        pack.addConsumer(api, id("wither_assembler"), 4096L, 4096L, 10);
-        pack.addConsumer(api, id("vanilla_auto_crafter"), 256L, 16L, 10);
-        pack.addConsumer(api, id("enhanced_auto_crafter"), 256L, 16L, 10);
-        pack.addConsumer(api, id("armor_auto_crafter"), 256L, 32L, 10);
+        pack.addFluidPump(api, id("fluid_pump"), 512L, 32L, 10);
+        pack.addGrowthAccelerator(api, id("auto_breeder"), 1024L, 60L, 10, 3, GrowthAcceleratorLogic.Mode.ANIMAL);
+        pack.addGrowthAccelerator(api, id("animal_growth_accelerator"), 1024L, 14L, 10, 4, GrowthAcceleratorLogic.Mode.ANIMAL);
+        pack.addGrowthAccelerator(api, id("tree_growth_accelerator"), 1024L, 24L, 10, 4, GrowthAcceleratorLogic.Mode.TREE);
+        pack.addGrowthAccelerator(api, id("crop_growth_accelerator"), 1024L, 25L, 4, 3, GrowthAcceleratorLogic.Mode.CROP);
+        pack.addGrowthAccelerator(api, id("crop_growth_accelerator_2"), 1024L, 30L, 3, 5, GrowthAcceleratorLogic.Mode.CROP);
+        pack.addEntityAssembler(
+                api,
+                id("iron_golem_assembler"),
+                4096L,
+                2048L,
+                10,
+                "minecraft:iron_golem",
+                java.util.List.of(
+                        io.github.imazere.slimefun.api.recipe.RecipeIngredient.ofVanilla("minecraft:iron_block", 4),
+                        io.github.imazere.slimefun.api.recipe.RecipeIngredient.ofVanilla("minecraft:carved_pumpkin")));
+        pack.addEntityAssembler(
+                api,
+                id("wither_assembler"),
+                4096L,
+                4096L,
+                10,
+                "minecraft:wither",
+                java.util.List.of(
+                        io.github.imazere.slimefun.api.recipe.RecipeIngredient.ofVanilla("minecraft:soul_sand", 4),
+                        io.github.imazere.slimefun.api.recipe.RecipeIngredient.ofVanilla("minecraft:wither_skeleton_skull", 3)));
+        pack.addProcessingConsumer(api, id("vanilla_auto_crafter"), 256L, 16L, 10, RecipeType.ENHANCED_CRAFTING_TABLE);
+        pack.addProcessingConsumer(api, id("enhanced_auto_crafter"), 256L, 16L, 10, RecipeType.ENHANCED_CRAFTING_TABLE);
+        pack.addProcessingConsumer(api, id("armor_auto_crafter"), 256L, 32L, 10, RecipeType.ARMOR_FORGE);
 
-        pack.addConsumer(api, id("gps_transmitter"), 16L, 1L, 1);
-        pack.addConsumer(api, id("gps_transmitter_2"), 64L, 3L, 1);
-        pack.addConsumer(api, id("gps_transmitter_3"), 256L, 11L, 1);
-        pack.addConsumer(api, id("gps_transmitter_4"), 1024L, 43L, 1);
+        pack.addGpsTransmitter(api, id("gps_transmitter"), 16L, 1L);
+        pack.addGpsTransmitter(api, id("gps_transmitter_2"), 64L, 3L);
+        pack.addGpsTransmitter(api, id("gps_transmitter_3"), 256L, 11L);
+        pack.addGpsTransmitter(api, id("gps_transmitter_4"), 1024L, 43L);
 
-        pack.addGenerator(api, id("nuclear_reactor"), 16384L, 250L);
-        pack.addGenerator(api, id("netherstar_reactor"), 32768L, 512L);
+        pack.addReactor(
+                api,
+                id("nuclear_reactor"),
+                16384L,
+                250L,
+                20,
+                java.util.Set.of(
+                        "slimefun:uranium",
+                        "slimefun:neptunium",
+                        "slimefun:plutonium",
+                        "slimefun:boosted_uranium"),
+                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"));
+        pack.addReactor(
+                api,
+                id("netherstar_reactor"),
+                32768L,
+                512L,
+                16,
+                java.util.Set.of("minecraft:nether_star"),
+                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"));
 
         // Enhanced furnaces: logical smelting bridge (speed / fuel / fortune from ItemSetup).
         pack.addEnhancedFurnace(api, id("enhanced_furnace"), 1, 1, 1);
@@ -355,6 +391,193 @@ public final class CoreMachineBehaviors {
         return pack;
     }
 
+
+
+    private void addAutoEnchanter(
+            SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int ticksPerCycle) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, ticksPerCycle);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        final int tpc = ticksPerCycle;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new AutoEnchanterLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                tpc,
+                                () -> api.menus().get(ctx.location()),
+                                WorldActionHooks.enchantTransfer()))
+                        .build());
+    }
+
+    private void addGrowthAccelerator(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int ticksPerCycle,
+            int radius,
+            GrowthAcceleratorLogic.Mode mode) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, ticksPerCycle);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        final int tpc = ticksPerCycle;
+        final int rad = radius;
+        final GrowthAcceleratorLogic.Mode growthMode = mode;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new GrowthAcceleratorLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                tpc,
+                                rad,
+                                growthMode,
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location,
+                                WorldActionHooks.growth()))
+                        .build());
+    }
+
+    private void addEntityAssembler(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int ticksPerCycle,
+            String entityId,
+            java.util.List<io.github.imazere.slimefun.api.recipe.RecipeIngredient> ingredients) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, ticksPerCycle);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        final int tpc = ticksPerCycle;
+        final String entity = entityId;
+        final java.util.List<io.github.imazere.slimefun.api.recipe.RecipeIngredient> ings = ingredients;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new EntityAssemblerLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                tpc,
+                                entity,
+                                ings,
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location,
+                                WorldActionHooks.entitySpawn()))
+                        .build());
+    }
+
+    private void addFluidPump(
+            SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int ticksPerCycle) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, ticksPerCycle);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        final int tpc = ticksPerCycle;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .fluidTank(8000L)
+                        .logic(ctx -> new FluidPumpLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                tpc,
+                                () -> api.menus().get(ctx.location()),
+                                ctx::fluidTank,
+                                ctx::location,
+                                WorldActionHooks.fluidPump()))
+                        .build());
+    }
+
+    private void addGpsTransmitter(SlimefunApi api, SlimefunItemId id, long capacity, long perTick) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, 1);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        final long contrib = io.github.imazere.slimefun.api.gps.GpsComplexityPool.contributionForTransmitter(key);
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new GpsTransmitterLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                contrib,
+                                api.gpsComplexity(),
+                                () -> api.namedStorage()
+                                        .loadMachineOwner(locationKey(ctx.location()))
+                                        .map(java.util.UUID::fromString)))
+                        .build());
+    }
+
+
+    private void addReactor(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int burnTicks,
+            java.util.Set<String> fuels,
+            java.util.Set<String> coolants) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.GENERATOR, capacity);
+        api.energy().addNode(node);
+        GeneratorLogic prototype = new GeneratorLogic(key, node, perTick);
+        api.ticker().register(prototype);
+        generators.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        final int burn = burnTicks;
+        final java.util.Set<String> fuelKeys = java.util.Set.copyOf(fuels);
+        final java.util.Set<String> coolantKeys = java.util.Set.copyOf(coolants);
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.GENERATOR, capacity)
+                        .logic(ctx -> new ReactorLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                burn,
+                                fuelKeys,
+                                coolantKeys,
+                                () -> api.menus().get(ctx.location())))
+                        .build());
+    }
 
     private void addFuelGenerator(
             SlimefunApi api,
@@ -555,7 +778,12 @@ public final class CoreMachineBehaviors {
         api.machineDefinitions()
                 .register(MachineDefinition.builder(id)
                         .energy(EnergyNodeType.CAPACITOR, capacity)
-                        .logic(ctx -> new EnergyRegulatorLogic(key, api.energy()))
+                        .logic(ctx -> new FePushRegulatorLogic(
+                                key,
+                                api.energy(),
+                                EnergyRegulatorLogic.DEFAULT_MAX_PER_SOURCE,
+                                ctx::location,
+                                1024L))
                         .build());
     }
 
@@ -676,7 +904,7 @@ public final class CoreMachineBehaviors {
                             api.namedStorage()
                                     .loadAndroidScript(locationKey(loc))
                                     .ifPresent(placed::setScript);
-                            placed.setPaused(true);
+                            placed.setPaused(false);
                             return placed;
                         })
                         .build());

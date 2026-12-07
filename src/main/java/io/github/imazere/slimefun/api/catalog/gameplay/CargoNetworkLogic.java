@@ -106,7 +106,19 @@ public final class CargoNetworkLogic implements TickingMachine {
             }
             return 0;
         }
-        // INPUT / OUTPUT / CONNECTOR: topology only; manager drives bind + transfers.
+        if (mode == Mode.CONNECTOR) {
+            Optional<BlockMenu> live = menu.get();
+            if (live.isEmpty()) {
+                return 0;
+            }
+            int synced = WorldActionHooks.cargoChestSync().sync(endpoint.location(), live.get());
+            if (synced > 0) {
+                transfers += synced;
+                return 1;
+            }
+            return 0;
+        }
+        // INPUT / OUTPUT: topology only; manager drives bind + transfers.
         return 0;
     }
 

@@ -1,0 +1,435 @@
+package io.github.imazere.slimefun.bridge.gadget;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+
+import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.combat.DamageType;
+import io.github.imazere.slimefun.api.combat.ProjectileDefinition;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.api.machine.MachineLocation;
+import io.github.imazere.slimefun.bridge.combat.ProjectileSpawner;
+import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.bridge.machine.MachineBlock;
+
+/**
+ * Leftover base mechanics: bows, soulbound keep, armor set bonuses, specialty tools, rainbow cycle,
+ * wither-proof blocks, GPS transmitter ownership.
+ */
+@EventBusSubscriber(modid = Slimefun.MOD_ID)
+public final class RemainingMechanicsGameEvents {
+    private static final SlimefunItemId EXPLOSIVE_BOW = SlimefunItemId.parse("slimefun:explosive_bow");
+    private static final SlimefunItemId ICY_BOW = SlimefunItemId.parse("slimefun:icy_bow");
+    private static final Set<String> WITHER_PROOF = Set.of("wither_proof_glass", "wither_proof_obsidian");
+    private static boolean projectilesRegistered;
+
+    private RemainingMechanicsGameEvents() {}
+
+    private static void ensureProjectiles() {
+        if (projectilesRegistered) {
+            return;
+        }
+        projectilesRegistered = true;
+        try {
+            Slimefun.api()
+                    .combat()
+                    .registerProjectile(ProjectileDefinition.builder(id("explosive_arrow"))
+                            .sourceItem(EXPLOSIVE_BOW)
+                            .baseDamage(6.0f)
+                            .speed(2.2f)
+                            .damageType(DamageType.EXPLOSION)
+                            .build());
+            Slimefun.api()
+                    .combat()
+                    .registerProjectile(ProjectileDefinition.builder(id("icy_arrow"))
+                            .sourceItem(ICY_BOW)
+                            .baseDamage(4.0f)
+                            .speed(2.0f)
+                            .damageType(DamageType.PROJECTILE)
+                            .build());
+        } catch (RuntimeException ignored) {
+            // already registered / api unavailable in tests
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBowShoot(net.neoforged.neoforge.event.entity.player.ArrowLooseEvent event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        ensureProjectiles();
+        Player player = event.getEntity();
+        ItemStack bow = event.getBow();
+        Optional<SlimefunItemId> bowId = LogicalItemStackBridge.fromItemStack(bow).slimefunId();
+        if (bowId.isEmpty()) {
+            return;
+        }
+        if (!(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (EXPLOSIVE_BOW.equals(bowId.get())) {
+            var def = Slimefun.api().combat().getProjectile(id("explosive_arrow"));
+            def.ifPresent(d -> {
+                var arrow = ProjectileSpawner.spawnFromShooter(serverLevel, player, d);
+                arrow.getPersistentData().putBoolean("slimefun_explosive", true);
+            });
+            event.setCanceled(true);
+        } else if (ICY_BOW.equals(bowId.get())) {
+            var def = Slimefun.api().combat().getProjectile(id("icy_arrow"));
+            def.ifPresent(d -> ProjectileSpawner.spawnFromShooter(serverLevel, player, d));
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onProjectileHit(net.neoforged.neoforge.event.entity.ProjectileImpactEvent event) {
+        Projectile projectile = event.getProjectile();
+        if (projectile.level().isClientSide()) {
+            return;
+        }
+        if (projectile.getPersistentData().getBooleanOr("slimefun_explosive", false)
+                && projectile.level() instanceof ServerLevel serverLevel) {
+            serverLevel.explode(
+                    projectile,
+                    projectile.getX(),
+                    projectile.getY(),
+                    projectile.getZ(),
+                    2.0f,
+                    false,
+                    Level.ExplosionInteraction.TNT);
+            projectile.discard();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClone(PlayerEvent.Clone event) {
+        if (!event.isWasDeath()) {
+            return;
+        }
+        Player original = event.getOriginal();
+        Player clone = event.getEntity();
+        List<ItemStack> keep = new ArrayList<>();
+        for (int i = 0; i < original.getInventory().getContainerSize(); i++) {
+            ItemStack stack = original.getInventory().getItem(i);
+            if (isSoulbound(stack)) {
+                keep.add(stack.copy());
+                original.getInventory().setItem(i, ItemStack.EMPTY);
+            }
+        }
+        for (ItemStack stack : keep) {
+            if (!clone.getInventory().add(stack)) {
+                clone.drop(stack, false, net.minecraft.util.Prediction.PREDICTED);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (player.level().isClientSide() || player.tickCount % 40 != 0) {
+            return;
+        }
+        if (wearing(player, "glowstone_helmet", "glowstone_chestplate", "glowstone_leggings", "glowstone_boots")) {
+            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 220, 0, true, false));
+        }
+        if (wearing(player, "rainbow_helmet", "rainbow_chestplate", "rainbow_leggings", "rainbow_boots")) {
+            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 0, true, false));
+        }
+        if (wearing(player, "farmer_shoes") || pathEquals(player.getItemBySlot(EquipmentSlot.FEET), "farmer_shoes")) {
+            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 80, 0, true, false));
+        }
+        // Infused magnet
+        ItemStack off = player.getOffhandItem();
+        ItemStack main = player.getMainHandItem();
+        if (pathEquals(main, "infused_magnet") || pathEquals(off, "infused_magnet")) {
+            AABB box = player.getBoundingBox().inflate(5);
+            for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class, box)) {
+                item.setPickUpDelay(0);
+                item.playerTouch(player);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBreak(BreakBlockEvent event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        ItemStack stack = player.getMainHandItem();
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        if (id.isEmpty()) {
+            return;
+        }
+        String path = id.get().path();
+        if (!(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        BlockPos origin = event.getPos();
+        if ("lumber_axe".equals(path)) {
+            chopTree(serverLevel, origin, player, 32);
+        } else if ("smelters_pickaxe".equals(path)) {
+            // Smelt cobble/iron ore drops: replace broken block drop with smelted form when applicable.
+            BlockState state = event.getState();
+            if (state.is(net.minecraft.world.level.block.Blocks.IRON_ORE)
+                    || state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_IRON_ORE)) {
+                event.setCanceled(true);
+                serverLevel.setBlock(origin, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                player.getInventory().add(new ItemStack(Items.IRON_INGOT));
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClick(PlayerInteractEvent.RightClickItem event) {
+        Player player = event.getEntity();
+        if (player.level().isClientSide()) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        if (id.isEmpty()) {
+            return;
+        }
+        if ("grappling_hook".equals(id.get().path())) {
+            Vec3 look = player.getLookAngle().scale(2.5);
+            player.setDeltaMovement(player.getDeltaMovement().add(look));
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        Level level = event.getLevel();
+        if (level.isClientSide()) {
+            return;
+        }
+        // Claim GPS transmitter ownership when a player interacts while sneaking with empty hand.
+        BlockState state = level.getBlockState(event.getPos());
+        Optional<SlimefunItemId> blockId = slimefunBlockId(state);
+        if (blockId.isPresent() && blockId.get().path().startsWith("gps_transmitter")) {
+            Player player = event.getEntity();
+            if (player.isShiftKeyDown()) {
+                MachineLocation loc = MachineLocation.of(
+                        level.dimension().identifier().toString(),
+                        event.getPos().getX(),
+                        event.getPos().getY(),
+                        event.getPos().getZ());
+                String key = loc.dimension().orElse("minecraft:overworld")
+                        + "@"
+                        + loc.x().orElse(0)
+                        + ","
+                        + loc.y().orElse(0)
+                        + ","
+                        + loc.z().orElse(0);
+                Slimefun.api().namedStorage().saveMachineOwner(key, player.getUUID().toString());
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§aGPS transmitter linked."));
+                event.setCanceled(true);
+            }
+        }
+        ItemStack held = event.getItemStack();
+        Optional<SlimefunItemId> tool = LogicalItemStackBridge.fromItemStack(held).slimefunId();
+        if (tool.filter(t -> "climbing_pick".equals(t.path())).isPresent()) {
+            // Allow brief levitation to climb walls.
+            event.getEntity().addEffect(new MobEffectInstance(MobEffects.LEVITATION, 15, 0, true, false));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onExplosion(ExplosionEvent.Detonate event) {
+        event.getAffectedBlocks()
+                .removeIf(pos -> {
+                    BlockState state = event.getLevel().getBlockState(pos);
+                    Optional<SlimefunItemId> id = slimefunBlockId(state);
+                    return id.filter(sf -> WITHER_PROOF.contains(sf.path())).isPresent();
+                });
+    }
+
+    @SubscribeEvent
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % 20 != 0) {
+            return;
+        }
+        // Rainbow BoundBlocks cannot recolor without multi-block CMD; pulse cycling dust so players see the cycle.
+        float hue = (serverLevel.getGameTime() % 160) / 160.0f;
+        int color = hsvToRgb(hue, 0.9f, 1.0f);
+        var dust = new net.minecraft.core.particles.DustParticleOptions(color, 1.0f);
+        String dim = serverLevel.dimension().identifier().toString();
+        for (var placed : Slimefun.api().worldMachines().all()) {
+            if (!placed.itemId().path().startsWith("rainbow_")) {
+                continue;
+            }
+            if (!dim.equals(placed.location().dimension().orElse(""))) {
+                continue;
+            }
+            BlockPos pos = new BlockPos(
+                    placed.location().x().orElse(0),
+                    placed.location().y().orElse(64),
+                    placed.location().z().orElse(0));
+            serverLevel.sendParticles(dust, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 3, 0.25, 0.1, 0.25, 0.0);
+        }
+    }
+
+    /** Compact HSV→RGB24 for rainbow dust (avoids AWT). */
+    private static int hsvToRgb(float h, float s, float v) {
+        float c = v * s;
+        float x = c * (1 - Math.abs((h * 6) % 2 - 1));
+        float m = v - c;
+        float r;
+        float g;
+        float b;
+        int sector = (int) Math.floor(h * 6) % 6;
+        switch (sector) {
+            case 0 -> {
+                r = c;
+                g = x;
+                b = 0;
+            }
+            case 1 -> {
+                r = x;
+                g = c;
+                b = 0;
+            }
+            case 2 -> {
+                r = 0;
+                g = c;
+                b = x;
+            }
+            case 3 -> {
+                r = 0;
+                g = x;
+                b = c;
+            }
+            case 4 -> {
+                r = x;
+                g = 0;
+                b = c;
+            }
+            default -> {
+                r = c;
+                g = 0;
+                b = x;
+            }
+        }
+        int ri = Math.min(255, Math.max(0, (int) ((r + m) * 255)));
+        int gi = Math.min(255, Math.max(0, (int) ((g + m) * 255)));
+        int bi = Math.min(255, Math.max(0, (int) ((b + m) * 255)));
+        return (ri << 16) | (gi << 8) | bi;
+    }
+
+    private static void chopTree(ServerLevel level, BlockPos origin, Player player, int budget) {
+        List<BlockPos> open = new ArrayList<>();
+        open.add(origin);
+        int broken = 0;
+        while (!open.isEmpty() && broken < budget) {
+            BlockPos pos = open.remove(open.size() - 1);
+            BlockState state = level.getBlockState(pos);
+            if (!state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES)) {
+                continue;
+            }
+            level.destroyBlock(pos, true, player);
+            broken++;
+            for (DirectionOffset offset : DirectionOffset.CARDINAL_UP) {
+                open.add(pos.offset(offset.dx(), offset.dy(), offset.dz()));
+            }
+        }
+    }
+
+    private record DirectionOffset(int dx, int dy, int dz) {
+        private static final DirectionOffset[] CARDINAL_UP = {
+            new DirectionOffset(1, 0, 0),
+            new DirectionOffset(-1, 0, 0),
+            new DirectionOffset(0, 1, 0),
+            new DirectionOffset(0, 0, 1),
+            new DirectionOffset(0, 0, -1),
+            new DirectionOffset(1, 1, 0),
+            new DirectionOffset(-1, 1, 0),
+            new DirectionOffset(0, 1, 1),
+            new DirectionOffset(0, 1, -1)
+        };
+    }
+
+    private static boolean isSoulbound(ItemStack stack) {
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        return id.filter(sf -> sf.path().startsWith("soulbound_") || "bound_backpack".equals(sf.path()))
+                .isPresent();
+    }
+
+    private static boolean wearing(Player player, String... paths) {
+        for (String path : paths) {
+            if (!pathEquals(player.getItemBySlot(slotFor(path)), path)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static EquipmentSlot slotFor(String path) {
+        if (path.contains("helmet")) {
+            return EquipmentSlot.HEAD;
+        }
+        if (path.contains("chest") || path.contains("suit")) {
+            return EquipmentSlot.CHEST;
+        }
+        if (path.contains("leg")) {
+            return EquipmentSlot.LEGS;
+        }
+        return EquipmentSlot.FEET;
+    }
+
+    private static boolean pathEquals(ItemStack stack, String path) {
+        return LogicalItemStackBridge.fromItemStack(stack)
+                .slimefunId()
+                .filter(id -> path.equals(id.path()))
+                .isPresent();
+    }
+
+    private static Optional<SlimefunItemId> slimefunBlockId(BlockState state) {
+        if (state.getBlock() instanceof MachineBlock machine) {
+            return Optional.of(machine.slimefunId());
+        }
+        Identifier key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        SlimefunItemId candidate = new SlimefunItemId(key.getNamespace(), key.getPath());
+        try {
+            if (Slimefun.getInstance().itemBridge().isBound(candidate)) {
+                return Optional.of(candidate);
+            }
+        } catch (IllegalStateException ignored) {
+            // tests
+        }
+        return Optional.empty();
+    }
+
+    private static SlimefunItemId id(String path) {
+        return SlimefunItemId.parse("slimefun:" + path);
+    }
+}
