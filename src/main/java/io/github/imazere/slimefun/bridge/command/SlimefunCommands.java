@@ -9,19 +9,25 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.guide.GuideBookSession;
+import io.github.imazere.slimefun.api.guide.GuideMode;
 import io.github.imazere.slimefun.api.guide.PlayerResearchProgress;
 import io.github.imazere.slimefun.api.guide.Research;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.guide.GuideChestMenu;
+import io.github.imazere.slimefun.bridge.guide.GuideGameEvents;
+import io.github.imazere.slimefun.bridge.guide.GuideSessionTracker;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
 
 /**
- * In-game guide commands: items, bindings, groups, researches, unlock, progress.
+ * In-game guide commands: items, bindings, groups, researches, unlock, progress, guide, cheat, search.
  */
 public final class SlimefunCommands {
     private SlimefunCommands() {}
@@ -31,7 +37,7 @@ public final class SlimefunCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(
+        var slimefun = dispatcher.register(
                 Commands.literal("slimefun")
                         .executes(SlimefunCommands::help)
                         .then(Commands.literal("items").executes(SlimefunCommands::listItems))
@@ -46,7 +52,17 @@ public final class SlimefunCommands {
                                                                 "research",
                                                                 StringArgumentType.string())
                                                         .executes(SlimefunCommands::unlockResearch)))
-                        .then(Commands.literal("guide").executes(SlimefunCommands::openGuideHome)));
+                        .then(Commands.literal("guide").executes(SlimefunCommands::giveOrOpenGuide))
+                        .then(Commands.literal("open_guide").executes(SlimefunCommands::openGuideHome))
+                        .then(Commands.literal("cheat")
+                                .requires(s -> s.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                                .executes(SlimefunCommands::openCheat))
+                        .then(
+                                Commands.literal("search")
+                                        .then(
+                                                Commands.argument("term", StringArgumentType.greedyString())
+                                                        .executes(SlimefunCommands::searchGuide))));
+        dispatcher.register(Commands.literal("sf").redirect(slimefun));
     }
 
     private static int help(CommandContext<CommandSourceStack> context) {
@@ -64,7 +80,13 @@ public final class SlimefunCommands {
         source.sendSuccess(
                 () -> Component.literal("  /slimefun unlock <id> — unlock a research (costs XP)"), false);
         source.sendSuccess(
-                () -> Component.literal("  /slimefun guide — open guide chest UI (home)"), false);
+                () -> Component.literal("  /slimefun guide — give survival guide book"), false);
+        source.sendSuccess(
+                () -> Component.literal("  /slimefun open_guide — open survival guide UI"), false);
+        source.sendSuccess(
+                () -> Component.literal("  /slimefun cheat — open cheat guide (op)"), false);
+        source.sendSuccess(
+                () -> Component.literal("  /slimefun search <term> — search items in guide"), false);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -205,13 +227,32 @@ public final class SlimefunCommands {
         return spent;
     }
 
+    private static int giveOrOpenGuide(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("Only players can receive the guide."));
+            return 0;
+        }
+        ItemStack guide = GuideGameEvents.createGuideItem(GuideMode.SURVIVAL);
+        if (guide.isEmpty()) {
+            GuideChestMenu.open(player, GuideMode.SURVIVAL);
+            source.sendSuccess(() -> Component.literal("Guide book unbound; opened survival guide UI."), false);
+            return Command.SINGLE_SUCCESS;
+        }
+        if (!player.getInventory().add(guide)) {
+            player.drop(guide, false, Prediction.PREDICTED);
+        }
+        source.sendSuccess(() -> Component.literal("Gave Slimefun Guide (survival)."), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
     private static int openGuideHome(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
         if (!(source.getEntity() instanceof ServerPlayer player)) {
             source.sendFailure(Component.literal("Only players can open the guide."));
             return 0;
         }
-        GuideBookSession session = GuideChestMenu.openSession(player);
+        GuideBookSession session = GuideChestMenu.openSession(player, GuideMode.SURVIVAL);
         GuideChestMenu.open(player, session);
         source.sendSuccess(
                 () -> Component.literal(
@@ -221,6 +262,32 @@ public final class SlimefunCommands {
                                 + session.visibleResearches().size()
                                 + " researches)."),
                 false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int openCheat(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("Only players can open the cheat guide."));
+            return 0;
+        }
+        GuideChestMenu.open(player, GuideMode.CHEAT);
+        source.sendSuccess(() -> Component.literal("Cheat guide opened."), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int searchGuide(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("Only players can search the guide."));
+            return 0;
+        }
+        String term = StringArgumentType.getString(context, "term");
+        GuideBookSession session = GuideSessionTracker.getOrCreate(player);
+        session.setMode(GuideMode.SURVIVAL);
+        session.openSearch(term, true);
+        GuideChestMenu.open(player, session);
+        source.sendSuccess(() -> Component.literal("Search: " + term), false);
         return Command.SINGLE_SUCCESS;
     }
 

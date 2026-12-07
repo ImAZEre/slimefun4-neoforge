@@ -1,0 +1,122 @@
+package io.github.imazere.slimefun.bridge.guide;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.minecraft.server.permissions.Permissions;
+import net.neoforged.neoforge.event.ServerChatEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.guide.GuideBookSession;
+import io.github.imazere.slimefun.api.guide.GuideMode;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.registry.ModDataComponents;
+
+/**
+ * Guide book item use, open-on-join, and chat search prompt handling.
+ */
+@EventBusSubscriber(modid = Slimefun.MOD_ID)
+public final class GuideGameEvents {
+    public static final SlimefunItemId GUIDE_ID = SlimefunItemId.parse("slimefun:slimefun_guide");
+
+    private GuideGameEvents() {}
+
+    @SubscribeEvent
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        if (!isGuide(stack)) {
+            return;
+        }
+        event.setCanceled(true);
+        GuideMode mode = modeOf(stack);
+        if (player.isShiftKeyDown()) {
+            GuideBookSession session = GuideSessionTracker.getOrCreate(player);
+            session.setMode(mode);
+            session.openSettings();
+            GuideChestMenu.open(player, session);
+            return;
+        }
+        if (mode.isCheat() && !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+            player.sendSystemMessage(Component.literal("§cNo permission for cheat guide."));
+            return;
+        }
+        GuideChestMenu.open(player, mode);
+    }
+
+    @SubscribeEvent
+    public static void onJoin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (hasGuide(player)) {
+            return;
+        }
+        ItemStack guide = createGuideItem(GuideMode.SURVIVAL);
+        if (!guide.isEmpty()) {
+            player.getInventory().add(guide);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChat(ServerChatEvent event) {
+        ServerPlayer player = event.getPlayer();
+        if (!GuideSearchPrompt.takeIfPending(player.getUUID())) {
+            return;
+        }
+        event.setCanceled(true);
+        String term = event.getRawText();
+        GuideBookSession session = GuideSessionTracker.getOrCreate(player);
+        session.openSearch(term, true);
+        GuideChestMenu.open(player, session);
+    }
+
+    public static boolean isGuide(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        String mode = stack.get(ModDataComponents.GUIDE_MODE.get());
+        if (mode != null) {
+            return true;
+        }
+        LogicalItemStack logical = LogicalItemStackBridge.fromItemStack(stack);
+        return logical.slimefunId().filter(GUIDE_ID::equals).isPresent();
+    }
+
+    public static GuideMode modeOf(ItemStack stack) {
+        String token = stack.get(ModDataComponents.GUIDE_MODE.get());
+        return GuideMode.fromToken(token);
+    }
+
+    public static ItemStack createGuideItem(GuideMode mode) {
+        ItemStack stack = LogicalItemStackBridge.toItemStack(LogicalItemStack.ofSlimefun(GUIDE_ID, 1));
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        GuideMode resolved = mode == null ? GuideMode.SURVIVAL : mode;
+        stack.set(ModDataComponents.GUIDE_MODE.get(), resolved.token());
+        String title = resolved.isCheat()
+                ? "§cSlimefun Guide §4(Cheat Sheet)"
+                : "§aSlimefun Guide §7(Chest GUI)";
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(title));
+        return stack;
+    }
+
+    private static boolean hasGuide(ServerPlayer player) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (isGuide(player.getInventory().getItem(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

@@ -40,5 +40,13 @@ public final class ModDataComponents {
                             .persistent(Codec.STRING)
                             .networkSynchronized(ByteBufCodecs.STRING_UTF8));
 
+    /** Guide book mode token: {@code survival} or {@code cheat}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> GUIDE_MODE =
+            DATA_COMPONENTS.registerComponentType(
+                    "guide_mode",
+                    builder -> builder
+                            .persistent(Codec.STRING)
+                            .networkSynchronized(ByteBufCodecs.STRING_UTF8));
+
     private ModDataComponents() {}
 }
