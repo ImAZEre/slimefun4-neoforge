@@ -14,6 +14,7 @@ public final class NamedWorldStorage {
     public static final String ANDROID_SCRIPT_PREFIX = "android-script:";
     public static final String CARGO_FREQUENCY_PREFIX = "cargo-freq:";
     public static final String GPS_WAYPOINTS_PREFIX = "gps-waypoints:";
+    public static final String MACHINE_OWNER_PREFIX = "machine-owner:";
 
     private final WorldPersistenceHooks hooks;
 
@@ -99,6 +100,14 @@ public final class NamedWorldStorage {
 
     public Optional<String> loadGpsWaypoints(String ownerKey) {
         return hooks.load(GPS_WAYPOINTS_PREFIX + requireKey(ownerKey)).map(PersistedPayload::data);
+    }
+
+    public void saveMachineOwner(String locationKey, String ownerUuid) {
+        hooks.save(MACHINE_OWNER_PREFIX + requireKey(locationKey), PersistedPayload.ofCurrent(ownerUuid));
+    }
+
+    public Optional<String> loadMachineOwner(String locationKey) {
+        return hooks.load(MACHINE_OWNER_PREFIX + requireKey(locationKey)).map(PersistedPayload::data);
     }
 
     private static String requireKey(String key) {

@@ -12,6 +12,7 @@ import io.github.imazere.slimefun.api.fluid.FluidNetwork;
 import io.github.imazere.slimefun.api.food.FoodRegistry;
 import io.github.imazere.slimefun.api.geo.ChunkGeoSupplies;
 import io.github.imazere.slimefun.api.geo.GeoResourceRegistry;
+import io.github.imazere.slimefun.api.gps.GpsComplexityPool;
 import io.github.imazere.slimefun.api.gps.GpsWaypointStore;
 import io.github.imazere.slimefun.api.guide.GuideIndex;
 import io.github.imazere.slimefun.api.i18n.LanguagePackRegistry;
@@ -59,6 +60,7 @@ public final class SlimefunApi {
     private final BackpackInventoryStore backpacks;
     private final LanguagePackRegistry languages;
     private final GpsWaypointStore gpsWaypoints = new GpsWaypointStore();
+    private final GpsComplexityPool gpsComplexity = new GpsComplexityPool();
 
     public SlimefunApi(
             ItemRegistry items,
@@ -233,6 +235,10 @@ public final class SlimefunApi {
 
     public GpsWaypointStore gpsWaypoints() {
         return gpsWaypoints;
+    }
+
+    public GpsComplexityPool gpsComplexity() {
+        return gpsComplexity;
     }
 
     public MachineDefinitionRegistry machineDefinitions() {

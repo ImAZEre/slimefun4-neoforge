@@ -19,6 +19,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.gps.GpsComplexityPool;
 import io.github.imazere.slimefun.api.gps.GpsWaypointStore;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
@@ -133,8 +134,17 @@ public final class GpsGameEvents {
             return;
         }
         GpsWaypointStore.Waypoint target = wp.get();
+        BlockPos from = player.blockPosition();
+        long cost = GpsComplexityPool.teleportCost(target, from.getX(), from.getY(), from.getZ());
+        long available = Slimefun.api().gpsComplexity().get(player.getUUID());
+        if (!Slimefun.api().gpsComplexity().consume(player.getUUID(), cost)) {
+            player.sendSystemMessage(Component.literal(
+                    "§cNot enough GPS complexity (need " + cost + ", have " + available + ")."));
+            return;
+        }
         serverPlayer.teleportTo(target.x() + 0.5, target.y(), target.z() + 0.5);
-        serverPlayer.sendSystemMessage(Component.literal("§aTeleported to §e" + target.name()));
+        serverPlayer.sendSystemMessage(Component.literal(
+                "§aTeleported to §e" + target.name() + " §7(-" + cost + " complexity)"));
     }
 
     private static void persist(Player player) {

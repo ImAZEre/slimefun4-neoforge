@@ -24,6 +24,8 @@ public final class CoreFeatureSeeds {
         registerResearches(api);
         registerMaterialRecipes(api);
         registerGeoRecipes(api);
+        registerFoodComponents(api);
+        registerUtilityMachineRecipes(api);
     }
 
     private static void registerRecipeFamilies(SlimefunApi api) {
@@ -1017,6 +1019,39 @@ public final class CoreFeatureSeeds {
             SlimefunApi api, RecipeType type, String resultPath, RecipeIngredient... ingredients) {
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(id(resultPath), type, ingredients));
+    }
+
+
+    private static void registerFoodComponents(SlimefunApi api) {
+        food(api, "organic_food", 4, 0.4f);
+        food(api, "wheat_flour", 2, 0.3f);
+        food(api, "apple_juice", 3, 0.3f);
+        food(api, "carrot_juice", 3, 0.3f);
+        food(api, "melon_juice", 3, 0.3f);
+    }
+
+    private static void food(SlimefunApi api, String path, int nutrition, float saturation) {
+        api.foods()
+                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
+                        .nutrition(nutrition)
+                        .saturation(saturation)
+                        .alwaysEdible(true)
+                        .build());
+    }
+
+    private static void registerUtilityMachineRecipes(SlimefunApi api) {
+        // Auto-drier / brewer / anvil sample recipes so ProcessingConsumerLogic crafts.
+        shapeless(
+                api,
+                RecipeType.MACHINE,
+                "wheat_flour",
+                RecipeIngredient.ofVanilla("minecraft:wheat", 2));
+        shapeless(
+                api,
+                RecipeType.MACHINE,
+                "magical_glass",
+                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
+                RecipeIngredient.ofVanilla("minecraft:glass"));
     }
 
     private static void smelt(SlimefunApi api, String dustPath, String ingotPath) {
