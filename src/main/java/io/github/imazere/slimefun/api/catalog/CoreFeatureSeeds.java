@@ -1,5 +1,7 @@
 package io.github.imazere.slimefun.api.catalog;
 
+import java.util.List;
+
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.guide.ItemGroup;
 import io.github.imazere.slimefun.api.guide.Research;
@@ -1024,10 +1026,28 @@ public final class CoreFeatureSeeds {
 
     private static void registerFoodComponents(SlimefunApi api) {
         food(api, "organic_food", 4, 0.4f);
+        for (String variant : List.of(
+                "organic_food_wheat",
+                "organic_food_carrot",
+                "organic_food_potato",
+                "organic_food_seeds",
+                "organic_food_beetroot",
+                "organic_food_melon",
+                "organic_food_apple",
+                "organic_food_sweet_berries",
+                "organic_food_kelp",
+                "organic_food_cocoa",
+                "organic_food_seagrass")) {
+            food(api, variant, 4, 0.4f);
+        }
         food(api, "wheat_flour", 2, 0.3f);
         food(api, "apple_juice", 3, 0.3f);
         food(api, "carrot_juice", 3, 0.3f);
         food(api, "melon_juice", 3, 0.3f);
+        food(api, "pumpkin_juice", 3, 0.3f);
+        food(api, "sweet_berry_juice", 3, 0.3f);
+        food(api, "glow_berry_juice", 3, 0.3f);
+        food(api, "golden_apple_juice", 6, 0.8f);
     }
 
     private static void food(SlimefunApi api, String path, int nutrition, float saturation) {

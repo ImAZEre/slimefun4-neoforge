@@ -215,7 +215,7 @@ public final class CoreMachineBehaviors {
         pack.addProcessingConsumer(api, id("carbon_press"), 256L, 10L, 10, requireType(api, "slimefun:compressor"));
         pack.addProcessingConsumer(api, id("carbon_press_2"), 512L, 25L, 4, requireType(api, "slimefun:compressor"));
         pack.addProcessingConsumer(api, id("carbon_press_3"), 512L, 90L, 1, requireType(api, "slimefun:compressor"));
-        pack.addConsumer(api, id("produce_collector"), 256L, 16L, 10);
+        pack.addProduceCollector(api, id("produce_collector"), 256L, 16L, 10, 2);
         pack.addFluidPump(api, id("fluid_pump"), 512L, 32L, 10);
         pack.addGrowthAccelerator(api, id("auto_breeder"), 1024L, 60L, 10, 3, GrowthAcceleratorLogic.Mode.ANIMAL);
         pack.addGrowthAccelerator(api, id("animal_growth_accelerator"), 1024L, 14L, 10, 4, GrowthAcceleratorLogic.Mode.ANIMAL);
@@ -296,10 +296,11 @@ public final class CoreMachineBehaviors {
                 "gps_activation_device_shared",
                 "gps_emergency_transmitter",
                 "ignition_chamber",
-                "solar_panel",
-                "xp_collector")) {
+                "solar_panel")) {
             pack.addIdle(api, id(path));
         }
+        // Upstream ExpCollector: 1024 buffer / 20 J/s; vacuum radius 4.
+        pack.addExpCollector(api, id("xp_collector"), 1024L, 10L, 4);
         pack.addIndustrialMiner(api, id("industrial_miner"), 256L, 16L, 10, 2);
         pack.addIndustrialMiner(api, id("advanced_industrial_miner"), 512L, 32L, 4, 4);
         pack.addBlockPlacer(api, id("block_placer"), 128L, 8L, 10);
@@ -516,6 +517,65 @@ public final class CoreMachineBehaviors {
                                 ctx::fluidTank,
                                 ctx::location,
                                 WorldActionHooks.fluidPump()))
+                        .build());
+    }
+
+    private void addProduceCollector(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int ticksPerCycle,
+            int radius) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, ticksPerCycle);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        final int tpc = ticksPerCycle;
+        final int rad = radius;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new ProduceCollectorLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                tpc,
+                                rad,
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location,
+                                WorldActionHooks.produceAnimals()))
+                        .build());
+    }
+
+    private void addExpCollector(
+            SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int radius) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, 1);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        final int rad = radius;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new ExpCollectorLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                rad,
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location,
+                                WorldActionHooks.expVacuum()))
                         .build());
     }
 

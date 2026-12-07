@@ -132,6 +132,7 @@ public final class CoreMachineMenus {
             "carbon_press_2",
             "carbon_press_3",
             "produce_collector",
+            "xp_collector",
             "fluid_pump",
             "auto_breeder",
             "animal_growth_accelerator",
