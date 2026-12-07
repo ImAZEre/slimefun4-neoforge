@@ -134,6 +134,64 @@ public final class AndroidGameEvents {
                 }
                 return false;
             }
+
+            @Override
+            public boolean attack(Pos origin, String filter) {
+                BlockPos center = new BlockPos(origin.x(), origin.y(), origin.z());
+                var box = new net.minecraft.world.phys.AABB(center).inflate(1.5d);
+                for (var entity : level.getEntitiesOfClass(
+                        net.minecraft.world.entity.LivingEntity.class, box)) {
+                    if (entity instanceof Player) {
+                        continue;
+                    }
+                    boolean animal = entity instanceof net.minecraft.world.entity.animal.Animal;
+                    boolean adultAnimal = animal
+                            && entity instanceof net.minecraft.world.entity.AgeableMob ageable
+                            && !ageable.isBaby();
+                    boolean mob = entity instanceof net.minecraft.world.entity.monster.Enemy;
+                    boolean match = switch (filter) {
+                        case "MOBS" -> mob;
+                        case "ANIMALS" -> animal;
+                        case "ANIMALS_ADULT" -> adultAnimal;
+                        default -> mob || animal;
+                    };
+                    if (match) {
+                        entity.hurtServer(level, level.damageSources().generic(), 4.0f);
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public boolean fish(Pos pos) {
+                BlockPos blockPos = new BlockPos(pos.x(), pos.y(), pos.z());
+                BlockState state = level.getBlockState(blockPos);
+                if (!state.getFluidState().isSource()
+                        && !level.getBlockState(blockPos.below()).getFluidState().isSource()) {
+                    return false;
+                }
+                ItemStack fish = new ItemStack(Items.COD);
+                net.minecraft.world.entity.item.ItemEntity drop =
+                        new net.minecraft.world.entity.item.ItemEntity(
+                                level,
+                                blockPos.getX() + 0.5,
+                                blockPos.getY() + 1.0,
+                                blockPos.getZ() + 0.5,
+                                fish);
+                return level.addFreshEntity(drop);
+            }
+
+            @Override
+            public boolean chop(Pos pos) {
+                BlockPos blockPos = new BlockPos(pos.x(), pos.y(), pos.z());
+                BlockState state = level.getBlockState(blockPos);
+                if (!state.is(net.minecraft.tags.BlockTags.LOGS)
+                        && !state.is(net.minecraft.tags.BlockTags.LEAVES)) {
+                    return false;
+                }
+                return level.destroyBlock(blockPos, true);
+            }
         };
     }
 

@@ -16,5 +16,9 @@ public enum GuidePageType {
     /** Search results. */
     SEARCH,
     /** Guide settings (mode toggle, etc.). */
-    SETTINGS
+    SETTINGS,
+    /** Static contributors credits page (upstream GitHub contributors surface). */
+    CONTRIBUTORS,
+    /** Language picker (English-only until full localization packs land). */
+    LANGUAGES
 }

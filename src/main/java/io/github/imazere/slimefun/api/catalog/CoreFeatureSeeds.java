@@ -20,6 +20,7 @@ public final class CoreFeatureSeeds {
     public static void apply(SlimefunApi api) {
         registerRecipeFamilies(api);
         registerItemGroups(api);
+        api.guide().registerDefaultFlexGroups();
         registerResearches(api);
         registerMaterialRecipes(api);
         registerGeoRecipes(api);

@@ -15,9 +15,14 @@ import java.util.UUID;
  * Undirected energy network graph: nodes, adjacency, BFS reachability, and transfer.
  *
  * <p>{@link #transfer(UUID, UUID, long)} succeeds when both nodes exist and a path of cable links
- * connects them (multi-hop), matching upstream energy network pathfinding.
+ * connects them (multi-hop), matching upstream energy network pathfinding. Multi-hop transfers
+ * apply {@link #LOSS_PER_HOP} joules of loss per cable hop (floor; at least 0 delivered if loss
+ * exceeds amount).
  */
 public final class EnergyNetwork {
+    /** Joules lost per intermediate cable hop on a multi-hop transfer. */
+    public static final long LOSS_PER_HOP = 1L;
+
     private final Map<UUID, EnergyNode> nodes = new HashMap<>();
     private final Map<UUID, Set<UUID>> adjacency = new HashMap<>();
 
@@ -117,12 +122,19 @@ public final class EnergyNetwork {
         }
         EnergyNode source = requireNode(from);
         EnergyNode sink = requireNode(to);
-        if (!from.equals(to) && findPath(from, to) == null) {
+        if (from.equals(to)) {
             return 0;
         }
+        int hops = pathHopCount(from, to);
+        if (hops < 0) {
+            return 0;
+        }
+        // Direct links (1 hop) are lossless; each intermediate hop burns LOSS_PER_HOP.
+        long loss = Math.max(0, hops - 1) * LOSS_PER_HOP;
         long extracted = source.extract(amount);
-        long inserted = sink.insert(extracted);
-        long leftover = extracted - inserted;
+        long afterLoss = Math.max(0L, extracted - loss);
+        long inserted = sink.insert(afterLoss);
+        long leftover = afterLoss - inserted;
         if (leftover > 0) {
             source.insert(leftover);
         }
@@ -130,30 +142,48 @@ public final class EnergyNetwork {
     }
 
     /**
-     * BFS from {@code start} to {@code goal}; returns the visited set size along the path for
-     * tests, or {@code null} when unreachable.
+     * BFS hop count between {@code start} and {@code goal} (number of edges). Returns {@code -1}
+     * when unreachable.
      */
-    private Set<UUID> findPath(UUID start, UUID goal) {
+    private int pathHopCount(UUID start, UUID goal) {
+        if (start.equals(goal)) {
+            return 0;
+        }
         Queue<UUID> queue = new ArrayDeque<>();
-        Set<UUID> visited = new HashSet<>();
+        Map<UUID, Integer> dist = new HashMap<>();
         queue.add(start);
-        visited.add(start);
+        dist.put(start, 0);
         while (!queue.isEmpty()) {
             UUID current = queue.poll();
-            if (current.equals(goal)) {
-                return visited;
-            }
+            int d = dist.get(current);
             Set<UUID> next = adjacency.get(current);
             if (next == null) {
                 continue;
             }
             for (UUID neighbour : next) {
-                if (visited.add(neighbour)) {
-                    queue.add(neighbour);
+                if (dist.containsKey(neighbour)) {
+                    continue;
                 }
+                int nd = d + 1;
+                if (neighbour.equals(goal)) {
+                    return nd;
+                }
+                dist.put(neighbour, nd);
+                queue.add(neighbour);
             }
         }
-        return null;
+        return -1;
+    }
+
+    /** True when a path exists (used by {@link #hasPath}). */
+    private Set<UUID> findPath(UUID start, UUID goal) {
+        if (pathHopCount(start, goal) < 0) {
+            return null;
+        }
+        Set<UUID> visited = new HashSet<>();
+        visited.add(start);
+        visited.add(goal);
+        return visited;
     }
 
     private EnergyNode requireNode(UUID id) {

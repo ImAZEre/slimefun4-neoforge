@@ -284,15 +284,36 @@ public final class AndroidScriptLogic implements TickingMachine {
                 digAt(worldX, worldY - 1, worldZ);
                 moveBy(0, -1, 0);
             }
-            case ATTACK_MOBS_ANIMALS, ATTACK_MOBS, ATTACK_ANIMALS, ATTACK_ANIMALS_ADULT -> attacks++;
+            case ATTACK_MOBS_ANIMALS -> attackNearby("ALL");
+            case ATTACK_MOBS -> attackNearby("MOBS");
+            case ATTACK_ANIMALS -> attackNearby("ANIMALS");
+            case ATTACK_ANIMALS_ADULT -> attackNearby("ANIMALS_ADULT");
             case FARM_FORWARD -> farmAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
             case FARM_DOWN -> farmAt(worldX, worldY - 1, worldZ);
             case FARM_EXOTIC_FORWARD -> farmAt(worldX + facing.dx(), worldY, worldZ + facing.dz());
             case FARM_EXOTIC_DOWN -> farmAt(worldX, worldY - 1, worldZ);
-            case CATCH_FISH -> fishes++;
-            case CHOP_TREE -> chops++;
+            case CATCH_FISH -> fishNearby();
+            case CHOP_TREE -> chopNearby();
             case INTERFACE_ITEMS, INTERFACE_FUEL -> interfaceOps++;
             default -> {}
+        }
+    }
+
+    private void attackNearby(String filter) {
+        attacks++;
+        worldActor.attack(new AndroidWorldActor.Pos(worldX, worldY, worldZ), filter);
+    }
+
+    private void fishNearby() {
+        fishes++;
+        worldActor.fish(new AndroidWorldActor.Pos(worldX, worldY, worldZ));
+    }
+
+    private void chopNearby() {
+        chops++;
+        if (worldActor.chop(new AndroidWorldActor.Pos(
+                worldX + facing.dx(), worldY, worldZ + facing.dz()))) {
+            worldDigHits++;
         }
     }
 

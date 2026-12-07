@@ -64,7 +64,8 @@ public final class MachineFurnaceMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        // AbstractFurnace-style: keep menu open while the machine inventory is still bound.
+        return machineInventory != null && !player.isSpectator();
     }
 
     @Override
