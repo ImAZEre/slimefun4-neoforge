@@ -73,7 +73,7 @@ public final class AndroidGameEvents {
         event.setCanceled(true);
     }
 
-    static AndroidWorldActor levelActor(ServerLevel level) {
+    public static AndroidWorldActor levelActor(ServerLevel level) {
         return new AndroidWorldActor() {
             @Override
             public boolean dig(Pos pos) {

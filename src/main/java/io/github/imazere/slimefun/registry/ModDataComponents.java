@@ -48,5 +48,13 @@ public final class ModDataComponents {
                             .persistent(Codec.STRING)
                             .networkSynchronized(ByteBufCodecs.STRING_UTF8));
 
+    /** Multi-tool mode token: {@code PICKAXE}/{@code AXE}/{@code SHOVEL}/{@code SHEARS}/{@code HOE}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> MULTI_TOOL_MODE =
+            DATA_COMPONENTS.registerComponentType(
+                    "multi_tool_mode",
+                    builder -> builder
+                            .persistent(Codec.STRING)
+                            .networkSynchronized(ByteBufCodecs.STRING_UTF8));
+
     private ModDataComponents() {}
 }

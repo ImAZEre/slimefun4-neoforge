@@ -12,6 +12,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -35,6 +36,7 @@ import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.catalog.gameplay.AndroidScriptLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.FurnaceCookState;
 import io.github.imazere.slimefun.api.fluid.FluidStack;
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
@@ -46,6 +48,7 @@ import io.github.imazere.slimefun.api.machine.PlacedMachine;
 import io.github.imazere.slimefun.api.machine.PlacementExtras;
 import io.github.imazere.slimefun.api.machine.WorldMachineTracker;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
+import io.github.imazere.slimefun.bridge.android.AndroidGameEvents;
 import io.github.imazere.slimefun.bridge.inventory.MachineChestMenu;
 import io.github.imazere.slimefun.bridge.inventory.MachineFurnaceMenu;
 import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
@@ -187,6 +190,34 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         attached = true;
         LIVE.add(this);
         ensureInventory();
+        wireWorldBehaviors(level);
+    }
+
+    private void wireWorldBehaviors(Level level) {
+        if (!(level instanceof ServerLevel serverLevel) || placed == null) {
+            return;
+        }
+        placed.logic().ifPresent(logic -> {
+            if (logic instanceof AndroidScriptLogic android) {
+                android.setWorldActor(AndroidGameEvents.levelActor(serverLevel));
+            }
+            if (logic instanceof io.github.imazere.slimefun.api.catalog.gameplay.HologramProjectorLogic hologram) {
+                io.github.imazere.slimefun.bridge.gadget.HologramGameEvents.syncWorldDisplay(
+                        serverLevel, getBlockPos(), hologram);
+            }
+        });
+    }
+
+    private void clearWorldBehaviors(Level level) {
+        if (!(level instanceof ServerLevel serverLevel) || placed == null) {
+            return;
+        }
+        placed.logic().ifPresent(logic -> {
+            if (logic instanceof io.github.imazere.slimefun.api.catalog.gameplay.HologramProjectorLogic hologram) {
+                io.github.imazere.slimefun.bridge.gadget.HologramGameEvents.removeWorldDisplay(
+                        serverLevel, hologram);
+            }
+        });
     }
 
     /**
@@ -223,6 +254,10 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         LIVE.remove(this);
         if (!attached && inventory == null) {
             return;
+        }
+        Level level = getLevel();
+        if (level != null) {
+            clearWorldBehaviors(level);
         }
         snapshotEnergy();
         dropInventory();
@@ -281,6 +316,7 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     public void setRemoved() {
         Level level = getLevel();
         if (level != null && !level.isClientSide() && (attached || inventory != null)) {
+            clearWorldBehaviors(level);
             snapshotEnergy();
             // Chunk unload: keep items in BE NBT; do not drop.
             if (inventory != null) {
