@@ -73,7 +73,7 @@ public final class AndroidGameEvents {
         event.setCanceled(true);
     }
 
-    static AndroidWorldActor levelActor(ServerLevel level) {
+    public static AndroidWorldActor levelActor(ServerLevel level) {
         return new AndroidWorldActor() {
             @Override
             public boolean dig(Pos pos) {
@@ -87,8 +87,40 @@ public final class AndroidGameEvents {
 
             @Override
             public boolean move(Pos from, Pos to) {
+                BlockPos source = new BlockPos(from.x(), from.y(), from.z());
                 BlockPos dest = new BlockPos(to.x(), to.y(), to.z());
-                return level.getBlockState(dest).isAir();
+                if (!level.getBlockState(dest).isAir()) {
+                    return false;
+                }
+                BlockEntity be = level.getBlockEntity(source);
+                if (!(be instanceof MachineBlockEntity machine)) {
+                    return level.getBlockState(dest).isAir();
+                }
+                BlockState state = level.getBlockState(source);
+                // Snapshot + clear source, then place identical machine at destination.
+                machine.ensureAttached();
+                var placedOpt = machine.placed();
+                long stored = placedOpt.flatMap(p -> p.energy().map(n -> n.stored())).orElse(0L);
+                machine.detach();
+                level.removeBlock(source, false);
+                level.setBlock(dest, state, Block.UPDATE_ALL);
+                BlockEntity destBe = level.getBlockEntity(dest);
+                if (destBe instanceof MachineBlockEntity destMachine) {
+                    // Persist energy id onto the new BE via place path.
+                    destMachine.ensureAttached();
+                    destMachine
+                            .placed()
+                            .flatMap(p -> p.energy())
+                            .ifPresent(node -> {
+                                if (stored > 0) {
+                                    node.setStored(Math.min(node.capacity(), stored));
+                                }
+                            });
+                    return true;
+                }
+                // Fallback: restore source if dest failed.
+                level.setBlock(source, state, Block.UPDATE_ALL);
+                return false;
             }
 
             @Override
