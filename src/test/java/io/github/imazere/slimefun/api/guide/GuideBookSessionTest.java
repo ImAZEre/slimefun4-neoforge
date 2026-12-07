@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
+// wiki coverage uses SlimefunItem directly
 
 class GuideBookSessionTest {
     private GuideIndex guide;
@@ -112,5 +113,41 @@ class GuideBookSessionTest {
         assertTrue(session.mode().isCheat());
         assertFalse(session.fireworks());
         assertFalse(session.learningAnimation());
+    }
+
+    @Test
+    void lockedGroupRequiresParentFullyUnlocked() {
+        SlimefunItemId lockedId = SlimefunItemId.parse("slimefun:advanced");
+        guide.itemGroups()
+                .register(ItemGroup.builder(lockedId)
+                        .displayName("Advanced")
+                        .lockedParent(rootId)
+                        .item(dust)
+                        .build());
+        ItemGroup locked = guide.itemGroups().get(lockedId).orElseThrow();
+        assertFalse(session.canOpenGroup(locked));
+        session.unlockItem(pick, 10);
+        // Root still has only pick; fully unlocked once pick accessible.
+        assertTrue(session.canOpenGroup(locked));
+        session.setMode(GuideMode.CHEAT);
+        assertTrue(session.canOpenGroup(locked));
+    }
+
+    @Test
+    void worldSettingsGateGuide() {
+        assertTrue(guide.worlds().isWorldEnabled("overworld"));
+        guide.worlds().disableWorld("overworld");
+        assertFalse(guide.worlds().isWorldEnabled("overworld"));
+        assertFalse(session.isWorldEnabled("overworld"));
+        guide.worlds().enableWorld("overworld");
+        assertTrue(session.isWorldEnabled("overworld"));
+    }
+
+    @Test
+    void wikiUrlOptionalOnItems() {
+        SlimefunItem item = new SlimefunItem(pick, "Pick");
+        assertTrue(item.wikiUrl().isEmpty());
+        item.setWikiUrl("https://example.com/wiki/pick");
+        assertEquals("https://example.com/wiki/pick", item.wikiUrl().orElseThrow());
     }
 }
