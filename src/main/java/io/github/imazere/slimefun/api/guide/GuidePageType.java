@@ -1,13 +1,20 @@
 package io.github.imazere.slimefun.api.guide;
 
 /**
- * Logical guide book pages beyond the command stubs.
+ * Logical guide book pages (upstream ChestMenu surfaces).
  */
 public enum GuidePageType {
+    /** Paginated root item groups (upstream main menu). */
     HOME,
-    GROUP_LIST,
+    /** Items (and nested subgroups) inside one group. */
     GROUP,
+    /** Research unlock detail (optional; unlock also works from locked tiles). */
     RESEARCH_LIST,
     RESEARCH,
-    ITEM
+    /** Recipe / item detail page. */
+    ITEM,
+    /** Search results. */
+    SEARCH,
+    /** Guide settings (mode toggle, etc.). */
+    SETTINGS
 }

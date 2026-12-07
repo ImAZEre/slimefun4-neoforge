@@ -43,6 +43,7 @@ import io.github.imazere.slimefun.bridge.command.SlimefunCommands;
 import io.github.imazere.slimefun.bridge.energy.EnergyNetworkFeBridge;
 import io.github.imazere.slimefun.bridge.fluid.FluidNetworkCapBridge;
 import io.github.imazere.slimefun.bridge.fluid.PortableFluidGameEvents;
+import io.github.imazere.slimefun.bridge.guide.GuideGameEvents;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
 import io.github.imazere.slimefun.registry.ModBlockEntities;
 import io.github.imazere.slimefun.registry.ModBlocks;
@@ -117,6 +118,10 @@ public class Slimefun {
      * addon wave content arrives.
      */
     private void registerBridgeSamples() {
+        SlimefunItem guideBook =
+                new SlimefunItem(GuideGameEvents.GUIDE_ID, "Slimefun Guide");
+        itemBridge.registerBoundItem(api.items(), guideBook);
+
         SlimefunItem marker = new SlimefunItem(
                 SlimefunItemId.parse("slimefun:bridge_marker"), "Bridge Marker");
         itemBridge.registerBoundBlock(api.items(), marker);

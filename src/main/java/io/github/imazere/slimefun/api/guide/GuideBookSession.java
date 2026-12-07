@@ -1,25 +1,36 @@
 package io.github.imazere.slimefun.api.guide;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
- * Per-player guide navigation state (home / groups / researches / item detail).
+ * Per-player guide navigation state (upstream Survival/Cheat guide session).
  *
- * <p>Chest GUI rendering is deferred to a bridge; this models unlock-aware browsing.
+ * <p>Models unlock-aware browsing, search, settings, pagination, and history with focus.
  */
 public final class GuideBookSession {
+    public static final int PAGE_SIZE = 36;
+
     private final UUID playerId;
     private final GuideIndex guide;
     private final ResearchProgressStore progress;
+    private GuideMode mode = GuideMode.SURVIVAL;
     private GuidePageType pageType = GuidePageType.HOME;
     private SlimefunItemId focusId;
-    private final List<GuidePageType> history = new ArrayList<>();
+    private String searchTerm;
+    private int page = 1;
+    private int recipeIndex;
+    private final List<GuideHistoryEntry> history = new ArrayList<>();
+    private boolean learningAnimation = true;
+    private boolean fireworks = true;
 
     public GuideBookSession(UUID playerId, GuideIndex guide, ResearchProgressStore progress) {
         this.playerId = Objects.requireNonNull(playerId, "playerId");
@@ -31,6 +42,14 @@ public final class GuideBookSession {
         return playerId;
     }
 
+    public GuideMode mode() {
+        return mode;
+    }
+
+    public void setMode(GuideMode mode) {
+        this.mode = Objects.requireNonNull(mode, "mode");
+    }
+
     public GuidePageType pageType() {
         return pageType;
     }
@@ -39,23 +58,67 @@ public final class GuideBookSession {
         return Optional.ofNullable(focusId);
     }
 
+    public Optional<String> searchTerm() {
+        return Optional.ofNullable(searchTerm);
+    }
+
+    public int page() {
+        return page;
+    }
+
+    public int recipeIndex() {
+        return recipeIndex;
+    }
+
+    public boolean learningAnimation() {
+        return learningAnimation;
+    }
+
+    public void setLearningAnimation(boolean learningAnimation) {
+        this.learningAnimation = learningAnimation;
+    }
+
+    public boolean fireworks() {
+        return fireworks;
+    }
+
+    public void setFireworks(boolean fireworks) {
+        this.fireworks = fireworks;
+    }
+
     public PlayerResearchProgress researchProgress() {
         return progress.of(playerId);
     }
 
+    /** Opens the main menu (paginated root groups). Clears survival history like upstream. */
     public void openHome() {
-        pushHistory();
-        pageType = GuidePageType.HOME;
-        focusId = null;
+        openHome(1, true);
     }
 
+    public void openHome(int page, boolean clearHistory) {
+        if (clearHistory && mode.isSurvival()) {
+            history.clear();
+        } else if (!clearHistory) {
+            pushHistory();
+        }
+        this.pageType = GuidePageType.HOME;
+        this.focusId = null;
+        this.searchTerm = null;
+        this.page = Math.max(1, page);
+        this.recipeIndex = 0;
+    }
+
+    /** @deprecated use {@link #openHome()}; kept for older call sites that meant group list. */
+    @Deprecated
     public void openGroupList() {
-        pushHistory();
-        pageType = GuidePageType.GROUP_LIST;
-        focusId = null;
+        openHome(1, false);
     }
 
     public void openGroup(SlimefunItemId groupId) {
+        openGroup(groupId, 1);
+    }
+
+    public void openGroup(SlimefunItemId groupId, int page) {
         Objects.requireNonNull(groupId, "groupId");
         if (guide.itemGroups().get(groupId).isEmpty()) {
             throw new IllegalArgumentException("Unknown group: " + groupId);
@@ -63,12 +126,22 @@ public final class GuideBookSession {
         pushHistory();
         pageType = GuidePageType.GROUP;
         focusId = groupId;
+        searchTerm = null;
+        this.page = Math.max(1, page);
+        recipeIndex = 0;
     }
 
     public void openResearchList() {
+        openResearchList(1);
+    }
+
+    public void openResearchList(int page) {
         pushHistory();
         pageType = GuidePageType.RESEARCH_LIST;
         focusId = null;
+        searchTerm = null;
+        this.page = Math.max(1, page);
+        recipeIndex = 0;
     }
 
     public void openResearch(SlimefunItemId researchId) {
@@ -79,13 +152,60 @@ public final class GuideBookSession {
         pushHistory();
         pageType = GuidePageType.RESEARCH;
         focusId = researchId;
+        searchTerm = null;
+        page = 1;
+        recipeIndex = 0;
     }
 
     public void openItem(SlimefunItemId itemId) {
+        openItem(itemId, 0);
+    }
+
+    public void openItem(SlimefunItemId itemId, int recipeIndex) {
         Objects.requireNonNull(itemId, "itemId");
         pushHistory();
         pageType = GuidePageType.ITEM;
         focusId = itemId;
+        searchTerm = null;
+        page = 1;
+        this.recipeIndex = Math.max(0, recipeIndex);
+    }
+
+    public void openSearch(String term) {
+        openSearch(term, true);
+    }
+
+    public void openSearch(String term, boolean addToHistory) {
+        Objects.requireNonNull(term, "term");
+        String normalized = term.trim();
+        if (normalized.isEmpty()) {
+            return;
+        }
+        if (addToHistory) {
+            pushHistory();
+        }
+        pageType = GuidePageType.SEARCH;
+        focusId = null;
+        searchTerm = normalized;
+        page = 1;
+        recipeIndex = 0;
+    }
+
+    public void openSettings() {
+        pushHistory();
+        pageType = GuidePageType.SETTINGS;
+        focusId = null;
+        searchTerm = null;
+        page = 1;
+        recipeIndex = 0;
+    }
+
+    public void setPage(int page) {
+        this.page = Math.max(1, page);
+    }
+
+    public void setRecipeIndex(int recipeIndex) {
+        this.recipeIndex = Math.max(0, recipeIndex);
     }
 
     /**
@@ -101,22 +221,38 @@ public final class GuideBookSession {
         return researchProgress().tryUnlock(research, availableXpLevels);
     }
 
+    /**
+     * Unlocks the research that gates {@code itemId} (survival locked-tile click).
+     *
+     * @return levels spent
+     */
+    public int unlockItem(SlimefunItemId itemId, int availableXpLevels) {
+        Objects.requireNonNull(itemId, "itemId");
+        Optional<Research> research = guide.researches().byUnlockedItem(itemId);
+        if (research.isEmpty()) {
+            return 0;
+        }
+        return researchProgress().tryUnlock(research.get(), availableXpLevels);
+    }
+
     public boolean back() {
         if (history.isEmpty()) {
             return false;
         }
-        pageType = history.remove(history.size() - 1);
-        // Focus is best-effort; callers re-open with an id when needed.
-        if (pageType == GuidePageType.HOME
-                || pageType == GuidePageType.GROUP_LIST
-                || pageType == GuidePageType.RESEARCH_LIST) {
-            focusId = null;
-        }
+        GuideHistoryEntry entry = history.remove(history.size() - 1);
+        applyEntry(entry);
         return true;
     }
 
+    /** Root groups only, tier-ordered (upstream main menu). */
     public List<ItemGroup> visibleGroups() {
-        return guide.itemGroups().all().stream().toList();
+        return guide.itemGroups().roots().stream()
+                .sorted(Comparator.comparingInt(ItemGroup::tier).thenComparing(g -> g.id().toString()))
+                .toList();
+    }
+
+    public List<ItemGroup> childGroups(SlimefunItemId parentId) {
+        return guide.itemGroups().childrenOf(parentId);
     }
 
     public List<Research> visibleResearches() {
@@ -128,10 +264,61 @@ public final class GuideBookSession {
     }
 
     public boolean canAccessItem(SlimefunItemId itemId) {
+        if (mode.isCheat()) {
+            return true;
+        }
         return researchProgress().canAccessItem(guide.researches(), itemId);
     }
 
+    public Optional<Research> researchForItem(SlimefunItemId itemId) {
+        return guide.researches().byUnlockedItem(itemId);
+    }
+
+    /** Case-insensitive display-name / id substring search over registered items. */
+    public List<SlimefunItemId> searchItemIds(Iterable<SlimefunItem> items) {
+        String term = searchTerm == null ? "" : searchTerm.toLowerCase(Locale.ROOT);
+        List<SlimefunItemId> matches = new ArrayList<>();
+        if (term.isEmpty()) {
+            return matches;
+        }
+        for (SlimefunItem item : items) {
+            if (!item.isEnabled()) {
+                continue;
+            }
+            String name = item.getDisplayName().toLowerCase(Locale.ROOT);
+            String id = item.getId().toString().toLowerCase(Locale.ROOT);
+            if (name.contains(term) || id.contains(term) || item.getId().path().toLowerCase(Locale.ROOT).contains(term)) {
+                matches.add(item.getId());
+            }
+        }
+        return matches;
+    }
+
+    public int pageCount(int totalEntries) {
+        if (totalEntries <= 0) {
+            return 1;
+        }
+        return (totalEntries - 1) / PAGE_SIZE + 1;
+    }
+
+    public <T> List<T> pageSlice(List<T> all) {
+        int from = (page - 1) * PAGE_SIZE;
+        if (from >= all.size()) {
+            return List.of();
+        }
+        int to = Math.min(all.size(), from + PAGE_SIZE);
+        return all.subList(from, to);
+    }
+
     private void pushHistory() {
-        history.add(pageType);
+        history.add(new GuideHistoryEntry(pageType, focusId, page, searchTerm));
+    }
+
+    private void applyEntry(GuideHistoryEntry entry) {
+        pageType = entry.pageType();
+        focusId = entry.focusId().orElse(null);
+        searchTerm = entry.searchTerm().orElse(null);
+        page = entry.page();
+        recipeIndex = 0;
     }
 }

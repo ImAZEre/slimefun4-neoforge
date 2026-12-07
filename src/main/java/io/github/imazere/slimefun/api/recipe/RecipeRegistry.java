@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
  * Registers recipe types and recipe stubs for later crafting / machine wiring.
@@ -71,6 +72,18 @@ public final class RecipeRegistry {
     public synchronized List<SlimefunRecipe> byType(RecipeType type) {
         Objects.requireNonNull(type, "type");
         return recipes.stream().filter(r -> r.type().equals(type)).toList();
+    }
+
+    /** All recipes that produce {@code resultId} (guide recipe pages). */
+    public synchronized List<SlimefunRecipe> byResult(SlimefunItemId resultId) {
+        Objects.requireNonNull(resultId, "resultId");
+        return recipes.stream().filter(r -> r.result().equals(resultId)).toList();
+    }
+
+    /** First recipe for {@code resultId}, if any. */
+    public synchronized Optional<SlimefunRecipe> findByResult(SlimefunItemId resultId) {
+        List<SlimefunRecipe> matches = byResult(resultId);
+        return matches.isEmpty() ? Optional.empty() : Optional.of(matches.get(0));
     }
 
     public synchronized int size() {
