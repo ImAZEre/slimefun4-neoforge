@@ -97,4 +97,36 @@ class WorldMachineTrackerTest {
         tracker.place(definition, location);
         assertThrows(IllegalStateException.class, () -> tracker.place(definition, location));
     }
+
+    @Test
+    void placeAutoLinksAdjacentEnergyNodes() {
+        EnergyNetwork energy = new EnergyNetwork();
+        MachineTickScheduler ticker = new MachineTickScheduler();
+        WorldMachineTracker tracker = new WorldMachineTracker(energy, ticker);
+
+        MachineDefinition generator = MachineDefinition.builder(SlimefunItemId.parse("slimefun:gen"))
+                .energy(EnergyNodeType.GENERATOR, 100)
+                .build();
+        MachineDefinition connector = MachineDefinition.builder(SlimefunItemId.parse("slimefun:cable"))
+                .energy(EnergyNodeType.CONNECTOR, 0)
+                .build();
+        MachineDefinition consumer = MachineDefinition.builder(SlimefunItemId.parse("slimefun:use"))
+                .energy(EnergyNodeType.CONSUMER, 50)
+                .build();
+
+        PlacedMachine gen =
+                tracker.place(generator, MachineLocation.of("minecraft:overworld", 0, 64, 0));
+        PlacedMachine mid =
+                tracker.place(connector, MachineLocation.of("minecraft:overworld", 1, 64, 0));
+        PlacedMachine sink =
+                tracker.place(consumer, MachineLocation.of("minecraft:overworld", 2, 64, 0));
+
+        assertTrue(energy.areConnected(gen.energyId().orElseThrow(), mid.energyId().orElseThrow()));
+        assertTrue(energy.areConnected(mid.energyId().orElseThrow(), sink.energyId().orElseThrow()));
+        assertTrue(energy.hasPath(gen.energyId().orElseThrow(), sink.energyId().orElseThrow()));
+
+        gen.energy().orElseThrow().insert(30);
+        assertEquals(30 - EnergyNetwork.LOSS_PER_HOP, energy.distribute(30));
+        assertEquals(30 - EnergyNetwork.LOSS_PER_HOP, sink.energy().orElseThrow().stored());
+    }
 }

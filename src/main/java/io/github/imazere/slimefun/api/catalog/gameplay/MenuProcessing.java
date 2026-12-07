@@ -103,29 +103,20 @@ public final class MenuProcessing {
         if (stack.isEmpty()) {
             return 0;
         }
-        int remaining = stack.count();
-        for (int slot : outputSlots(menu)) {
-            if (remaining <= 0) {
-                break;
-            }
-            LogicalItemStack current = menu.get(slot);
-            if (current.isEmpty()) {
-                menu.set(slot, stack.withCount(remaining));
-                remaining = 0;
-                break;
-            }
-            if (!current.sameItem(stack)) {
-                continue;
-            }
-            int space = 64 - current.count();
-            if (space <= 0) {
-                continue;
-            }
-            int moved = Math.min(space, remaining);
-            menu.set(slot, current.withCount(current.count() + moved));
-            remaining -= moved;
+        return insertInto(menu, stack, outputSlots(menu));
+    }
+
+    /**
+     * Inserts into cargo destination INPUT slots (skips the reserved filter INPUT). Returns leftover
+     * count that did not fit.
+     */
+    public static int insertCargo(BlockMenu menu, LogicalItemStack stack) {
+        Objects.requireNonNull(menu, "menu");
+        Objects.requireNonNull(stack, "stack");
+        if (stack.isEmpty()) {
+            return 0;
         }
-        return remaining;
+        return insertInto(menu, stack, cargoInsertSlots(menu));
     }
 
     public static boolean canFitOutput(BlockMenu menu, SlimefunItemId resultId, int amount) {

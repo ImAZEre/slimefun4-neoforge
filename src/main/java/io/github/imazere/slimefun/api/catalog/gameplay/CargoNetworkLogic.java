@@ -17,13 +17,12 @@ import io.github.imazere.slimefun.api.network.NetworkChannelType;
 import io.github.imazere.slimefun.api.network.StorageNetwork;
 import io.github.imazere.slimefun.api.network.WirelessEndpoint;
 import io.github.imazere.slimefun.api.network.WirelessNetwork;
-import io.github.imazere.slimefun.api.network.WirelessTransfer;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
 
 /**
  * Cargo-node ticker: binds ITEM endpoints onto a per-manager channel (same dimension) and moves
- * stacks between menus (or into the manager {@link StorageNetwork} buffer) via
- * {@link WirelessTransfer}, honouring INPUT-slot whitelist templates when present.
+ * stacks between menus (or into / out of the manager {@link StorageNetwork} buffer) with
+ * round-robin outputs, honouring INPUT-slot whitelist templates when present.
  */
 public final class CargoNetworkLogic implements TickingMachine {
     public enum Mode {
@@ -52,6 +51,7 @@ public final class CargoNetworkLogic implements TickingMachine {
     private final Function<MachineLocation, Optional<BlockMenu>> menuAt;
     private int transfers;
     private int ticks;
+    private int roundRobin;
 
     public CargoNetworkLogic(
             String name,
@@ -98,7 +98,8 @@ public final class CargoNetworkLogic implements TickingMachine {
         }
         if (mode == Mode.MANAGER) {
             UUID channelId = ensureManagerChannel();
-            long moved = WirelessTransfer.transferAll(wireless, channelId, this::move);
+            long moved = transferRoundRobin(channelId);
+            moved += withdrawStorageToOutputs(channelId);
             if (moved > 0) {
                 transfers += (int) Math.min(Integer.MAX_VALUE, moved);
                 return 1;
@@ -159,6 +160,93 @@ public final class CargoNetworkLogic implements TickingMachine {
         }
     }
 
+    /**
+     * One successful transfer per input per tick, walking outputs in round-robin order so chests
+     * share load instead of always filling the first output.
+     */
+    private long transferRoundRobin(UUID channelId) {
+        List<WirelessEndpoint> inputs = wireless.inputsOn(channelId);
+        List<WirelessEndpoint> outputs = wireless.outputsOn(channelId);
+        if (inputs.isEmpty() || outputs.isEmpty()) {
+            return 0L;
+        }
+        long total = 0L;
+        int outCount = outputs.size();
+        for (WirelessEndpoint input : inputs) {
+            if (input.id().equals(endpoint.id())) {
+                continue;
+            }
+            for (int attempt = 0; attempt < outCount; attempt++) {
+                int index = Math.floorMod(roundRobin + attempt, outCount);
+                WirelessEndpoint output = outputs.get(index);
+                if (output.id().equals(input.id())) {
+                    continue;
+                }
+                long moved = move(input.id(), output.id());
+                if (moved > 0) {
+                    total += moved;
+                    roundRobin = Math.floorMod(index + 1, outCount);
+                    break;
+                }
+            }
+        }
+        return total;
+    }
+
+    /** When the manager buffer holds items, push them into channel outputs (round-robin). */
+    private long withdrawStorageToOutputs(UUID channelId) {
+        if (storage == null || storage.stored() <= 0) {
+            return 0L;
+        }
+        List<WirelessEndpoint> outputs = wireless.outputsOn(channelId);
+        if (outputs.isEmpty()) {
+            return 0L;
+        }
+        List<LogicalItemStack> contents = storage.contents();
+        if (contents.isEmpty()) {
+            return 0L;
+        }
+        long total = 0L;
+        int outCount = outputs.size();
+        for (LogicalItemStack stack : contents) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            for (int attempt = 0; attempt < outCount; attempt++) {
+                int index = Math.floorMod(roundRobin + attempt, outCount);
+                WirelessEndpoint output = outputs.get(index);
+                if (output.id().equals(endpoint.id())) {
+                    continue;
+                }
+                Optional<BlockMenu> dest = resolveMenu(output);
+                if (dest.isEmpty()) {
+                    continue;
+                }
+                List<LogicalItemStack> allowed = MenuProcessing.filterTemplates(dest.get());
+                if (!MenuProcessing.matchesAnyTemplate(stack, allowed)) {
+                    continue;
+                }
+                int take = Math.min(TRANSFER_BATCH, stack.count());
+                LogicalItemStack extracted = storage.extract(stack, take);
+                if (extracted.isEmpty()) {
+                    break;
+                }
+                // Same destination insert path as menu→menu cargo (INPUT slots, skip filter).
+                int leftover = MenuProcessing.insertCargo(dest.get(), extracted);
+                int moved = extracted.count() - leftover;
+                if (leftover > 0) {
+                    storage.insert(extracted.withCount(leftover));
+                }
+                if (moved > 0) {
+                    total += moved;
+                    roundRobin = Math.floorMod(index + 1, outCount);
+                    break;
+                }
+            }
+        }
+        return total;
+    }
+
     private long move(UUID fromId, UUID toId) {
         // Manager orchestrates; it is not an item source in the transfer graph.
         if (fromId.equals(endpoint.id())) {
@@ -180,8 +268,7 @@ public final class CargoNetworkLogic implements TickingMachine {
         }
         Optional<BlockMenu> dest = resolveMenu(to.get());
         if (dest.isPresent()) {
-            List<LogicalItemStack> allowed =
-                    combineFilters(source.get(), dest.get());
+            List<LogicalItemStack> allowed = combineFilters(source.get(), dest.get());
             return MenuProcessing.transferStacksMatching(
                     source.get(), dest.get(), TRANSFER_BATCH, allowed);
         }

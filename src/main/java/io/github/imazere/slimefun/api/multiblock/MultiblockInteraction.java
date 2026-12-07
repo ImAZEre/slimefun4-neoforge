@@ -8,6 +8,9 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
  * Context for a player interacting with a matched multiblock.
+ *
+ * <p>Handlers may call {@link #acceptCraft} so the world bridge can shrink the held stack and give
+ * the result without the API depending on Minecraft types.
  */
 public final class MultiblockInteraction {
     private final MatchedMultiblock matched;
@@ -15,10 +18,12 @@ public final class MultiblockInteraction {
     private final String playerName;
     private final boolean mainHand;
     private final SlimefunItemId heldItemId;
+    private final int heldCount;
+    private CraftOutcome craftOutcome;
 
     public MultiblockInteraction(
             MatchedMultiblock matched, UUID playerId, String playerName, boolean mainHand) {
-        this(matched, playerId, playerName, mainHand, null);
+        this(matched, playerId, playerName, mainHand, null, 0);
     }
 
     public MultiblockInteraction(
@@ -27,11 +32,27 @@ public final class MultiblockInteraction {
             String playerName,
             boolean mainHand,
             SlimefunItemId heldItemId) {
+        this(matched, playerId, playerName, mainHand, heldItemId, heldItemId == null ? 0 : 1);
+    }
+
+    public MultiblockInteraction(
+            MatchedMultiblock matched,
+            UUID playerId,
+            String playerName,
+            boolean mainHand,
+            SlimefunItemId heldItemId,
+            int heldCount) {
         this.matched = Objects.requireNonNull(matched, "matched");
         this.playerId = Objects.requireNonNull(playerId, "playerId");
         this.playerName = Objects.requireNonNull(playerName, "playerName");
         this.mainHand = mainHand;
-        this.heldItemId = heldItemId;
+        if (heldItemId == null || heldCount <= 0) {
+            this.heldItemId = null;
+            this.heldCount = 0;
+        } else {
+            this.heldItemId = heldItemId;
+            this.heldCount = heldCount;
+        }
     }
 
     public MatchedMultiblock matched() {
@@ -55,7 +76,38 @@ public final class MultiblockInteraction {
         return Optional.ofNullable(heldItemId);
     }
 
+    /** Count of the held Slimefun stack (0 when empty / not Slimefun). */
+    public int heldCount() {
+        return heldCount;
+    }
+
     public MultiblockDefinition definition() {
         return matched.definition();
+    }
+
+    /** Records a successful craft for the bridge to apply to the player inventory. */
+    public void acceptCraft(CraftOutcome outcome) {
+        this.craftOutcome = Objects.requireNonNull(outcome, "outcome");
+    }
+
+    public Optional<CraftOutcome> craftOutcome() {
+        return Optional.ofNullable(craftOutcome);
+    }
+
+    /**
+     * @param result item id produced
+     * @param consumeHeld how many items to remove from the interacting hand
+     * @param resultCount how many result items to give
+     */
+    public record CraftOutcome(SlimefunItemId result, int consumeHeld, int resultCount) {
+        public CraftOutcome {
+            Objects.requireNonNull(result, "result");
+            if (consumeHeld <= 0) {
+                throw new IllegalArgumentException("consumeHeld must be > 0");
+            }
+            if (resultCount <= 0) {
+                throw new IllegalArgumentException("resultCount must be > 0");
+            }
+        }
     }
 }
