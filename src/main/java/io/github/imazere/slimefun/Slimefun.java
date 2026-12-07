@@ -124,6 +124,7 @@ public class Slimefun {
 
         SlimefunItem marker = new SlimefunItem(
                 SlimefunItemId.parse("slimefun:bridge_marker"), "Bridge Marker");
+        marker.setWikiUrl("https://github.com/Slimefun/Slimefun4/wiki");
         itemBridge.registerBoundBlock(api.items(), marker);
 
         SlimefunItem dust = new SlimefunItem(
@@ -220,6 +221,16 @@ public class Slimefun {
                         .displayName("Bridge Samples")
                         .tier(0)
                         .items(markerId, dustId, generatorId)
+                        .build());
+        // Locked follow-up group (opens after Bridge Samples is fully researched).
+        SlimefunItemId lockedGroupId = SlimefunItemId.parse("slimefun:guide_bridge_advanced");
+        api.guide()
+                .itemGroups()
+                .register(ItemGroup.builder(lockedGroupId)
+                        .displayName("Bridge Advanced")
+                        .tier(1)
+                        .lockedParent(bridgeGroupId)
+                        .items(PortableFluidGameEvents.PORTABLE_TANK_ID)
                         .build());
 
         SlimefunItemId researchId = SlimefunItemId.parse("slimefun:research_bridge");

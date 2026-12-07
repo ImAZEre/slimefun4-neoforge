@@ -25,9 +25,11 @@ import org.jspecify.annotations.Nullable;
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.guide.GuideBookSession;
 import io.github.imazere.slimefun.api.guide.GuideMode;
+import io.github.imazere.slimefun.api.guide.GuideWorldSettings;
 import io.github.imazere.slimefun.api.guide.ItemGroup;
 import io.github.imazere.slimefun.api.guide.Research;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
 import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
@@ -69,8 +71,18 @@ public final class GuideChestMenu {
     public static void open(ServerPlayer player, GuideBookSession session) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(session, "session");
+        if (!isGuideAllowedInWorld(player)) {
+            player.sendSystemMessage(Component.literal("§cSlimefun Guide is disabled in this world."));
+            return;
+        }
         GuideSessionTracker.put(player, session);
         player.openMenu(new Provider(session));
+    }
+
+    public static boolean isGuideAllowedInWorld(ServerPlayer player) {
+        var id = player.level().dimension().identifier();
+        GuideWorldSettings worlds = Slimefun.api().guide().worlds();
+        return worlds.isWorldEnabled(id.getPath()) || worlds.isWorldEnabled(id.toString());
     }
 
     /** Re-opens after a navigation action (used by {@link GuideBookMenu}). */
@@ -148,15 +160,37 @@ public final class GuideChestMenu {
             if (slot >= CONTENT_END) {
                 break;
             }
+            placeGroupTile(session, container, actions, slot, group);
+            slot++;
+        }
+        addPagination(session, container, actions, groups.size());
+    }
+
+    private static void placeGroupTile(
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions,
+            int slot,
+            ItemGroup group) {
+        if (session.mode().isSurvival() && !session.canOpenGroup(group)) {
+            String parents = group.lockedParents().stream()
+                    .map(Object::toString)
+                    .reduce((a, b) -> a + ", " + b)
+                    .orElse("?");
             setSlot(
                     container,
                     actions,
                     slot,
-                    named(Items.CHEST, group.displayName()),
-                    openGroup(group.id()));
-            slot++;
+                    named(Items.BARRIER, "§cLocked — " + group.displayName() + " §7(needs " + parents + ")"),
+                    none());
+            return;
         }
-        addPagination(session, container, actions, groups.size());
+        setSlot(
+                container,
+                actions,
+                slot,
+                named(Items.CHEST, group.displayName()),
+                openGroup(group.id()));
     }
 
     private static void populateGroup(
@@ -179,12 +213,7 @@ public final class GuideChestMenu {
                             break;
                         }
                         if (entry instanceof ItemGroup child) {
-                            setSlot(
-                                    container,
-                                    actions,
-                                    slot,
-                                    named(Items.BOOKSHELF, child.displayName()),
-                                    openGroup(child.id()));
+                            placeGroupTile(session, container, actions, slot, child);
                         } else if (entry instanceof SlimefunItemId itemId) {
                             placeItemTile(session, container, actions, slot, itemId);
                         }
@@ -282,14 +311,33 @@ public final class GuideChestMenu {
             List<BiPredicate<GuideBookSession, ServerPlayer>> actions) {
         createHeader(session, container, actions, true);
         session.focusId().ifPresent(itemId -> {
+            Optional<String> wiki = Slimefun.api()
+                    .items()
+                    .get(itemId)
+                    .flatMap(SlimefunItem::wikiUrl);
+            if (wiki.isPresent()) {
+                setSlot(
+                        container,
+                        actions,
+                        8,
+                        named(Items.KNOWLEDGE_BOOK, "Wiki — click for URL"),
+                        showWiki(wiki.get()));
+            }
             List<SlimefunRecipe> recipes = Slimefun.api().recipes().byResult(itemId);
             if (recipes.isEmpty()) {
                 setSlot(container, actions, 22, iconFor(itemId, false), none());
+                // Vanilla fallback: show crafting-table hint when no SF recipe is registered.
+                setSlot(
+                        container,
+                        actions,
+                        10,
+                        named(Items.CRAFTING_TABLE, "Vanilla / unbound recipe"),
+                        none());
                 setSlot(
                         container,
                         actions,
                         31,
-                        named(Items.BARRIER, "No recipe registered"),
+                        named(Items.BARRIER, "No Slimefun recipe — check JEI/vanilla book"),
                         none());
                 return;
             }
@@ -566,7 +614,7 @@ public final class GuideChestMenu {
             int spent = session.unlockFocused(player.experienceLevel);
             if (spent > 0) {
                 player.giveExperienceLevels(-spent);
-                player.sendSystemMessage(Component.literal("§aResearch unlocked (−" + spent + " levels)."));
+                playUnlockFeedback(session, player, spent);
             } else {
                 player.sendSystemMessage(Component.literal("§cNot enough XP or already unlocked."));
             }
@@ -579,11 +627,35 @@ public final class GuideChestMenu {
             int spent = session.unlockItem(itemId, player.experienceLevel);
             if (spent > 0) {
                 player.giveExperienceLevels(-spent);
-                player.sendSystemMessage(Component.literal("§aResearch unlocked (−" + spent + " levels)."));
+                playUnlockFeedback(session, player, spent);
             } else {
                 player.sendSystemMessage(Component.literal("§cNot enough XP or already unlocked."));
             }
             return true;
+        };
+    }
+
+    private static void playUnlockFeedback(GuideBookSession session, ServerPlayer player, int spent) {
+        if (session.learningAnimation()) {
+            player.sendSystemMessage(Component.literal("§eLearning... 0%"));
+            player.sendSystemMessage(Component.literal("§eLearning... 44%"));
+            player.sendSystemMessage(Component.literal("§eLearning... 92%"));
+        }
+        player.sendSystemMessage(Component.literal("§aResearch unlocked (−" + spent + " levels)."));
+        if (session.fireworks()) {
+            ItemStack firework = new ItemStack(Items.FIREWORK_ROCKET);
+            net.minecraft.world.entity.projectile.FireworkRocketEntity rocket =
+                    new net.minecraft.world.entity.projectile.FireworkRocketEntity(
+                            player.level(), player.getX(), player.getY() + 1.0, player.getZ(), firework);
+            player.level().addFreshEntity(rocket);
+        }
+    }
+
+    private static BiPredicate<GuideBookSession, ServerPlayer> showWiki(String url) {
+        return (session, player) -> {
+            player.closeContainer();
+            player.sendSystemMessage(Component.literal("§aWiki: §f" + url));
+            return false;
         };
     }
 

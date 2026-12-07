@@ -50,6 +50,10 @@ public final class GuideGameEvents {
             player.sendSystemMessage(Component.literal("§cNo permission for cheat guide."));
             return;
         }
+        if (!GuideChestMenu.isGuideAllowedInWorld(player)) {
+            player.sendSystemMessage(Component.literal("§cSlimefun Guide is disabled in this world."));
+            return;
+        }
         GuideChestMenu.open(player, mode);
     }
 

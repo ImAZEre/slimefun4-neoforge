@@ -1,5 +1,6 @@
 package io.github.imazere.slimefun.api.guide;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -244,15 +245,20 @@ public final class GuideBookSession {
         return true;
     }
 
-    /** Root groups only, tier-ordered (upstream main menu). */
+    /** Root groups only, tier-ordered; seasonal groups filtered by calendar month. */
     public List<ItemGroup> visibleGroups() {
+        int month = LocalDate.now().getMonthValue();
         return guide.itemGroups().roots().stream()
+                .filter(g -> isSeasonVisible(g, month))
                 .sorted(Comparator.comparingInt(ItemGroup::tier).thenComparing(g -> g.id().toString()))
                 .toList();
     }
 
     public List<ItemGroup> childGroups(SlimefunItemId parentId) {
-        return guide.itemGroups().childrenOf(parentId);
+        int month = LocalDate.now().getMonthValue();
+        return guide.itemGroups().childrenOf(parentId).stream()
+                .filter(g -> isSeasonVisible(g, month))
+                .toList();
     }
 
     public List<Research> visibleResearches() {
@@ -272,6 +278,48 @@ public final class GuideBookSession {
 
     public Optional<Research> researchForItem(SlimefunItemId itemId) {
         return guide.researches().byUnlockedItem(itemId);
+    }
+
+    /**
+     * Survival locked-group gate: every item in each locked-parent group must be accessible.
+     * Cheat mode always opens.
+     */
+    public boolean canOpenGroup(ItemGroup group) {
+        Objects.requireNonNull(group, "group");
+        if (mode.isCheat() || !group.isLockedGroup()) {
+            return true;
+        }
+        for (SlimefunItemId parentGroupId : group.lockedParents()) {
+            Optional<ItemGroup> parent = guide.itemGroups().get(parentGroupId);
+            if (parent.isEmpty() || !isGroupFullyUnlocked(parent.get())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** True when every item in the group is research-accessible (or has no research). */
+    public boolean isGroupFullyUnlocked(ItemGroup group) {
+        Objects.requireNonNull(group, "group");
+        for (SlimefunItemId itemId : group.items()) {
+            if (!canAccessItem(itemId)) {
+                return false;
+            }
+        }
+        for (ItemGroup child : guide.itemGroups().childrenOf(group.id())) {
+            if (!isGroupFullyUnlocked(child)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean isWorldEnabled(String worldName) {
+        return guide.worlds().isWorldEnabled(worldName);
+    }
+
+    private static boolean isSeasonVisible(ItemGroup group, int month) {
+        return group.seasonMonth().isEmpty() || group.seasonMonth().getAsInt() == month;
     }
 
     /** Case-insensitive display-name / id substring search over registered items. */

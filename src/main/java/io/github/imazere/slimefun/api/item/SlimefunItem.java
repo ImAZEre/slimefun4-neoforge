@@ -1,6 +1,7 @@
 package io.github.imazere.slimefun.api.item;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Base type for Slimefun-registered items (addon-facing).
@@ -13,6 +14,7 @@ public class SlimefunItem {
     private final SlimefunItemId id;
     private final String displayName;
     private boolean enabled = true;
+    private String wikiUrl;
 
     public SlimefunItem(SlimefunItemId id, String displayName) {
         this.id = Objects.requireNonNull(id, "id");
@@ -40,6 +42,18 @@ public class SlimefunItem {
      */
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    /** Optional official wiki page URL shown in the guide recipe page. */
+    public Optional<String> wikiUrl() {
+        return Optional.ofNullable(wikiUrl);
+    }
+
+    public void setWikiUrl(String wikiUrl) {
+        if (wikiUrl != null && wikiUrl.isBlank()) {
+            throw new IllegalArgumentException("wikiUrl must not be blank");
+        }
+        this.wikiUrl = wikiUrl;
     }
 
     /**
