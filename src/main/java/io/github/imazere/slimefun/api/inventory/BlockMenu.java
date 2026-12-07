@@ -53,14 +53,48 @@ public final class BlockMenu {
      * @return leftover count that did not fit
      */
     public int insert(LogicalItemStack stack) {
+        return mergeInto(stack, true, false);
+    }
+
+    /**
+     * Pushes into the first OUTPUT/BOTH slot that can merge or is empty (upstream
+     * {@code BlockMenu#pushItem} for android fish loot / liquid fuel buckets).
+     *
+     * @return leftover count that did not fit
+     */
+    public int pushOutput(LogicalItemStack stack) {
+        return mergeInto(stack, false, true);
+    }
+
+    private int mergeInto(LogicalItemStack stack, boolean allowInput, boolean allowOutput) {
         Objects.requireNonNull(stack, "stack");
         if (stack.isEmpty()) {
             return 0;
         }
         int remaining = stack.count();
+        // Prefer explicit OUTPUT slots when pushing outputs so loot doesn't land in default BOTH filler.
+        if (allowOutput && !allowInput) {
+            remaining = mergePass(stack, remaining, MenuSlotRole.OUTPUT);
+            if (remaining > 0) {
+                remaining = mergePass(stack, remaining, MenuSlotRole.BOTH);
+            }
+            return remaining;
+        }
+        return mergePass(stack, remaining, null);
+    }
+
+    /**
+     * @param onlyRole when non-null, only touch slots of that role; when null, use INPUT/BOTH insert
+     *     rules
+     */
+    private int mergePass(LogicalItemStack stack, int remaining, MenuSlotRole onlyRole) {
         for (int i = 0; i < contents.length && remaining > 0; i++) {
             MenuSlotSpec spec = preset.slot(i).orElseThrow();
-            if (!spec.allowsInsert()) {
+            if (onlyRole != null) {
+                if (spec.role() != onlyRole) {
+                    continue;
+                }
+            } else if (!spec.allowsInsert()) {
                 continue;
             }
             LogicalItemStack current = contents[i];
