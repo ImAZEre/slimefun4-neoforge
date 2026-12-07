@@ -201,11 +201,31 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             if (logic instanceof AndroidScriptLogic android) {
                 android.setWorldActor(AndroidGameEvents.levelActor(serverLevel));
             }
+            if (logic instanceof io.github.imazere.slimefun.api.catalog.gameplay.IndustrialMinerLogic miner) {
+                miner.setWorldActor(AndroidGameEvents.levelActor(serverLevel));
+            }
             if (logic instanceof io.github.imazere.slimefun.api.catalog.gameplay.HologramProjectorLogic hologram) {
                 io.github.imazere.slimefun.bridge.gadget.HologramGameEvents.syncWorldDisplay(
                         serverLevel, getBlockPos(), hologram);
             }
         });
+        placed.wireless().ifPresent(endpoint -> {
+            String key = locationKey(placed.location());
+            Slimefun.api()
+                    .namedStorage()
+                    .loadCargoFrequency(key)
+                    .ifPresent(endpoint::setFrequency);
+        });
+    }
+
+    private static String locationKey(io.github.imazere.slimefun.api.machine.MachineLocation loc) {
+        return loc.dimension().orElse("minecraft:overworld")
+                + "@"
+                + loc.x().orElse(0)
+                + ","
+                + loc.y().orElse(0)
+                + ","
+                + loc.z().orElse(0);
     }
 
     private void clearWorldBehaviors(Level level) {

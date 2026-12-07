@@ -88,6 +88,7 @@ public class Slimefun {
 
         registerBridgeSamples();
         CoreGameplayBindings coreGameplay = CoreGameplayBindings.apply(api, itemBridge);
+        io.github.imazere.slimefun.bridge.machine.WorldMachineActionHooks.install();
 
         LOGGER.info(
                 "Slimefun NeoForge loaded (items={}, bindings={}, machines={}, menus={}, multiblocks={}, listeners={}, groups={}, researches={}, recipes={}, fluids={}, combat={}, foods={}, wireless={}, storage={}, worldgen={}, catalog={}, coreGameplay={}, mod id: {})",

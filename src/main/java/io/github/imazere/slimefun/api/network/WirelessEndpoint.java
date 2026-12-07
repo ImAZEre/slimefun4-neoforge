@@ -21,6 +21,7 @@ public final class WirelessEndpoint {
     private final NetworkChannelType payloadType;
     private final Role role;
     private UUID channelId;
+    private int frequency;
 
     public WirelessEndpoint(
             UUID id,
@@ -28,11 +29,22 @@ public final class WirelessEndpoint {
             NetworkChannelType payloadType,
             Role role,
             UUID channelId) {
+        this(id, location, payloadType, role, channelId, 0);
+    }
+
+    public WirelessEndpoint(
+            UUID id,
+            MachineLocation location,
+            NetworkChannelType payloadType,
+            Role role,
+            UUID channelId,
+            int frequency) {
         this.id = Objects.requireNonNull(id, "id");
         this.location = Objects.requireNonNull(location, "location");
         this.payloadType = Objects.requireNonNull(payloadType, "payloadType");
         this.role = Objects.requireNonNull(role, "role");
         this.channelId = channelId;
+        this.frequency = Math.floorMod(frequency, 16);
     }
 
     public static WirelessEndpoint create(
@@ -66,5 +78,14 @@ public final class WirelessEndpoint {
 
     public void unbindChannel() {
         this.channelId = null;
+    }
+
+    /** Cargo channel frequency 0–15 (upstream Cargo Net channels). */
+    public int frequency() {
+        return frequency;
+    }
+
+    public void setFrequency(int frequency) {
+        this.frequency = Math.floorMod(frequency, 16);
     }
 }

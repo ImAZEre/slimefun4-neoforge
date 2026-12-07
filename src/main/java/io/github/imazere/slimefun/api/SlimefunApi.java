@@ -12,6 +12,7 @@ import io.github.imazere.slimefun.api.fluid.FluidNetwork;
 import io.github.imazere.slimefun.api.food.FoodRegistry;
 import io.github.imazere.slimefun.api.geo.ChunkGeoSupplies;
 import io.github.imazere.slimefun.api.geo.GeoResourceRegistry;
+import io.github.imazere.slimefun.api.gps.GpsWaypointStore;
 import io.github.imazere.slimefun.api.guide.GuideIndex;
 import io.github.imazere.slimefun.api.i18n.LanguagePackRegistry;
 import io.github.imazere.slimefun.api.inventory.BlockMenuRegistry;
@@ -57,6 +58,7 @@ public final class SlimefunApi {
     private final ChunkGeoSupplies geoSupplies;
     private final BackpackInventoryStore backpacks;
     private final LanguagePackRegistry languages;
+    private final GpsWaypointStore gpsWaypoints = new GpsWaypointStore();
 
     public SlimefunApi(
             ItemRegistry items,
@@ -227,6 +229,10 @@ public final class SlimefunApi {
     /** Barrel / warp convenience over {@link #persistence()}. */
     public NamedWorldStorage namedStorage() {
         return namedStorage;
+    }
+
+    public GpsWaypointStore gpsWaypoints() {
+        return gpsWaypoints;
     }
 
     public MachineDefinitionRegistry machineDefinitions() {

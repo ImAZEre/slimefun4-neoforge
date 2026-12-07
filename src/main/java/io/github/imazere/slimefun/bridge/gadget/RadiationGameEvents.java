@@ -1,0 +1,84 @@
+package io.github.imazere.slimefun.bridge.gadget;
+
+import java.util.Optional;
+import java.util.Set;
+
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+
+/**
+ * Radioactive materials hurt players lacking a full hazmat set.
+ */
+@EventBusSubscriber(modid = Slimefun.MOD_ID)
+public final class RadiationGameEvents {
+    private static final Set<String> RADIOACTIVE = Set.of(
+            "uranium",
+            "neptunium",
+            "plutonium",
+            "boosted_uranium",
+            "enriched_nether_ice",
+            "nether_ice",
+            "blistering_ingot",
+            "blistering_ingot_2",
+            "blistering_ingot_3");
+    private static final Set<String> HAZMAT = Set.of(
+            "scuba_helmet",
+            "hazmat_chestplate",
+            "hazmat_leggings",
+            "rubber_boots");
+
+    private RadiationGameEvents() {}
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (player.level().isClientSide() || player.tickCount % 40 != 0) {
+            return;
+        }
+        if (wearingFullHazmat(player)) {
+            return;
+        }
+        if (!carryingRadioactive(player)) {
+            return;
+        }
+        player.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 1, true, true));
+        player.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, true, true));
+    }
+
+    private static boolean carryingRadioactive(Player player) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (isRadioactive(stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isRadioactive(ItemStack stack) {
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        return id.filter(sf -> RADIOACTIVE.contains(sf.path())).isPresent();
+    }
+
+    private static boolean wearingFullHazmat(Player player) {
+        return isHazmat(player.getItemBySlot(EquipmentSlot.HEAD))
+                && isHazmat(player.getItemBySlot(EquipmentSlot.CHEST))
+                && isHazmat(player.getItemBySlot(EquipmentSlot.LEGS))
+                && isHazmat(player.getItemBySlot(EquipmentSlot.FEET));
+    }
+
+    private static boolean isHazmat(ItemStack stack) {
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        return id.filter(sf -> HAZMAT.contains(sf.path())).isPresent();
+    }
+}
