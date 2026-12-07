@@ -1,14 +1,18 @@
 package io.github.imazere.slimefun.bridge.multiblock;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -22,6 +26,9 @@ import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 
 /**
  * Right-click → multiblock structure detection, craft dispatch, and inventory apply.
+ *
+ * <p>Supports held-item crafts and dispenser-inventory multi-ingredient crafts (support block under
+ * the pedestal is typically a dispenser / chest {@link Container}).
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class MultiblockGameEvents {
@@ -62,21 +69,32 @@ public final class MultiblockGameEvents {
                 true,
                 heldItemId,
                 heldCount);
+        BlockPos support = new BlockPos(
+                matched.get().originX(), matched.get().originY() - 1, matched.get().originZ());
+        interaction.setInventoryOffer(readContainerOffer(level, support));
         boolean handled = matched.get().definition().handler().onInteract(interaction);
         if (!handled) {
             return;
         }
-        interaction.craftOutcome().ifPresent(outcome -> applyCraft(player, held, outcome));
+        interaction.craftOutcome().ifPresent(outcome -> applyCraft(player, held, level, support, outcome));
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
     }
 
     private static void applyCraft(
-            Player player, ItemStack held, MultiblockInteraction.CraftOutcome outcome) {
-        if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
-            return;
+            Player player,
+            ItemStack held,
+            Level level,
+            BlockPos support,
+            MultiblockInteraction.CraftOutcome outcome) {
+        if (outcome.fromInventory()) {
+            consumeFromContainer(level, support, outcome.inventoryConsumptions());
+        } else {
+            if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
+                return;
+            }
+            held.shrink(outcome.consumeHeld());
         }
-        held.shrink(outcome.consumeHeld());
         ItemStack result = LogicalItemStackBridge.toItemStack(
                 LogicalItemStack.ofSlimefun(outcome.result(), outcome.resultCount()));
         if (result.isEmpty()) {
@@ -84,6 +102,52 @@ public final class MultiblockGameEvents {
         }
         if (!player.getInventory().add(result)) {
             player.drop(result, false, Prediction.PREDICTED);
+        }
+    }
+
+    private static List<LogicalItemStack> readContainerOffer(Level level, BlockPos pos) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (!(be instanceof Container container)) {
+            return List.of();
+        }
+        List<LogicalItemStack> offered = new ArrayList<>();
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack stack = container.getItem(i);
+            if (stack == null || stack.isEmpty()) {
+                continue;
+            }
+            LogicalItemStack logical = LogicalItemStackBridge.fromItemStack(stack);
+            if (!logical.isEmpty()) {
+                offered.add(logical);
+            }
+        }
+        return offered;
+    }
+
+    private static void consumeFromContainer(
+            Level level, BlockPos pos, List<LogicalItemStack> consumptions) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (!(be instanceof Container container)) {
+            return;
+        }
+        for (LogicalItemStack need : consumptions) {
+            int remaining = need.count();
+            for (int i = 0; i < container.getContainerSize() && remaining > 0; i++) {
+                ItemStack stack = container.getItem(i);
+                if (stack == null || stack.isEmpty()) {
+                    continue;
+                }
+                LogicalItemStack logical = LogicalItemStackBridge.fromItemStack(stack);
+                if (!logical.sameItem(need)) {
+                    continue;
+                }
+                int take = Math.min(remaining, stack.getCount());
+                stack.shrink(take);
+                remaining -= take;
+            }
+        }
+        if (be instanceof net.minecraft.world.level.block.entity.BaseContainerBlockEntity base) {
+            base.setChanged();
         }
     }
 

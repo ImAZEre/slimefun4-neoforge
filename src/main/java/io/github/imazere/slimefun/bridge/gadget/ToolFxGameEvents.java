@@ -1,0 +1,134 @@
+package io.github.imazere.slimefun.bridge.gadget;
+
+import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+
+import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+
+/**
+ * Gold pan loot tables and explosive pick/shovel radii.
+ */
+@EventBusSubscriber(modid = Slimefun.MOD_ID)
+public final class ToolFxGameEvents {
+    private static final SlimefunItemId GOLD_PAN = SlimefunItemId.parse("slimefun:gold_pan");
+    private static final SlimefunItemId NETHER_GOLD_PAN = SlimefunItemId.parse("slimefun:nether_gold_pan");
+    private static final SlimefunItemId EXPLOSIVE_PICK = SlimefunItemId.parse("slimefun:explosive_pickaxe");
+    private static final SlimefunItemId EXPLOSIVE_SHOVEL = SlimefunItemId.parse("slimefun:explosive_shovel");
+
+    private ToolFxGameEvents() {}
+
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        Level level = event.getLevel();
+        if (level.isClientSide()) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        if (id.isEmpty()) {
+            return;
+        }
+        boolean nether = NETHER_GOLD_PAN.equals(id.get());
+        if (!GOLD_PAN.equals(id.get()) && !nether) {
+            return;
+        }
+        BlockState state = level.getBlockState(event.getPos());
+        boolean gravel = state.is(Blocks.GRAVEL);
+        boolean soul = state.is(Blocks.SOUL_SAND) || state.is(Blocks.SOUL_SOIL);
+        if (nether ? !soul : !gravel) {
+            return;
+        }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        serverLevel.destroyBlock(event.getPos(), false);
+        ItemStack loot = panLoot(nether);
+        Player player = event.getEntity();
+        if (!player.getInventory().add(loot)) {
+            player.drop(loot, false, Prediction.PREDICTED);
+        }
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onBreak(BreakBlockEvent event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        ItemStack stack = player.getMainHandItem();
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        if (id.isEmpty()) {
+            return;
+        }
+        boolean pick = EXPLOSIVE_PICK.equals(id.get());
+        boolean shovel = EXPLOSIVE_SHOVEL.equals(id.get());
+        if (!pick && !shovel) {
+            return;
+        }
+        if (!(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        BlockPos origin = event.getPos();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = shovel ? 0 : -1; dy <= (shovel ? 0 : 1); dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) {
+                        continue;
+                    }
+                    BlockPos at = origin.offset(dx, dy, dz);
+                    BlockState state = serverLevel.getBlockState(at);
+                    if (state.isAir() || state.getDestroySpeed(serverLevel, at) < 0) {
+                        continue;
+                    }
+                    if (shovel && state.getDestroySpeed(serverLevel, at) > 2.0F) {
+                        continue;
+                    }
+                    serverLevel.destroyBlock(at, true, player);
+                }
+            }
+        }
+    }
+
+    private static ItemStack panLoot(boolean nether) {
+        double roll = ThreadLocalRandom.current().nextDouble();
+        if (nether) {
+            if (roll < 0.05) {
+                return LogicalItemStackBridge.toItemStack(
+                        LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:gold_dust"), 1));
+            }
+            if (roll < 0.2) {
+                return new ItemStack(Items.QUARTZ);
+            }
+            return new ItemStack(Items.SOUL_SAND);
+        }
+        if (roll < 0.08) {
+            return LogicalItemStackBridge.toItemStack(
+                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:sifted_ore"), 1));
+        }
+        if (roll < 0.2) {
+            return new ItemStack(Items.FLINT);
+        }
+        if (roll < 0.35) {
+            return new ItemStack(Items.CLAY_BALL);
+        }
+        return new ItemStack(Items.IRON_NUGGET);
+    }
+}

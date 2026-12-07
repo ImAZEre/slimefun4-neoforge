@@ -13,7 +13,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
  *
  * <p>Backpacks claim right-click (GUI opened by NeoForge backpack bridge). Jetpacks / combat
  * talismans keep use listeners for binding; flight and damage procs live in dedicated bridges.
- * Remaining tool FX (gold-pan loot, explosive radii) stay later fidelity work.
+ * Gold-pan loot and explosive pick/shovel radii are handled by {@code ToolFxGameEvents}.
  */
 public final class CoreToolListeners {
     private final List<SlimefunItemId> toolIds = new ArrayList<>();

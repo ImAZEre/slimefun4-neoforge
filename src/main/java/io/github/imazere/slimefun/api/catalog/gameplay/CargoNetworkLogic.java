@@ -156,6 +156,10 @@ public final class CargoNetworkLogic implements TickingMachine {
                     continue;
                 }
             }
+            // Frequency channels: only bind endpoints on the same 0–15 channel.
+            if (ep.frequency() != endpoint.frequency()) {
+                continue;
+            }
             wireless.bind(ep.id(), channelId);
         }
     }

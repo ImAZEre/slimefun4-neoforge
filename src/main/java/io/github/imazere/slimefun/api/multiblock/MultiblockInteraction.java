@@ -1,9 +1,11 @@
 package io.github.imazere.slimefun.api.multiblock;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
@@ -19,6 +21,7 @@ public final class MultiblockInteraction {
     private final boolean mainHand;
     private final SlimefunItemId heldItemId;
     private final int heldCount;
+    private List<LogicalItemStack> inventoryOffer = List.of();
     private CraftOutcome craftOutcome;
 
     public MultiblockInteraction(
@@ -81,6 +84,15 @@ public final class MultiblockInteraction {
         return heldCount;
     }
 
+    /** Optional dispenser / adjacent inventory stacks for multi-ingredient crafts. */
+    public List<LogicalItemStack> inventoryOffer() {
+        return inventoryOffer;
+    }
+
+    public void setInventoryOffer(List<LogicalItemStack> offer) {
+        this.inventoryOffer = offer == null ? List.of() : List.copyOf(offer);
+    }
+
     public MultiblockDefinition definition() {
         return matched.definition();
     }
@@ -96,18 +108,36 @@ public final class MultiblockInteraction {
 
     /**
      * @param result item id produced
-     * @param consumeHeld how many items to remove from the interacting hand
+     * @param consumeHeld how many items to remove from the interacting hand (0 for inventory crafts)
      * @param resultCount how many result items to give
+     * @param inventoryConsumptions stacks to remove from a dispenser / adjacent inventory
      */
-    public record CraftOutcome(SlimefunItemId result, int consumeHeld, int resultCount) {
+    public record CraftOutcome(
+            SlimefunItemId result,
+            int consumeHeld,
+            int resultCount,
+            List<LogicalItemStack> inventoryConsumptions) {
+        public CraftOutcome(SlimefunItemId result, int consumeHeld, int resultCount) {
+            this(result, consumeHeld, resultCount, List.of());
+        }
+
         public CraftOutcome {
             Objects.requireNonNull(result, "result");
-            if (consumeHeld <= 0) {
-                throw new IllegalArgumentException("consumeHeld must be > 0");
+            Objects.requireNonNull(inventoryConsumptions, "inventoryConsumptions");
+            inventoryConsumptions = List.copyOf(inventoryConsumptions);
+            if (consumeHeld < 0) {
+                throw new IllegalArgumentException("consumeHeld must be >= 0");
+            }
+            if (consumeHeld == 0 && inventoryConsumptions.isEmpty()) {
+                throw new IllegalArgumentException("craft must consume held or inventory items");
             }
             if (resultCount <= 0) {
                 throw new IllegalArgumentException("resultCount must be > 0");
             }
+        }
+
+        public boolean fromInventory() {
+            return !inventoryConsumptions.isEmpty();
         }
     }
 }

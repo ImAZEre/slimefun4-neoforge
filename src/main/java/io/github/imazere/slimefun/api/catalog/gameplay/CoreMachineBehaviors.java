@@ -13,6 +13,7 @@ import io.github.imazere.slimefun.api.android.AndroidWorldActor;
 import io.github.imazere.slimefun.api.energy.EnergyNode;
 import io.github.imazere.slimefun.api.energy.EnergyNodeType;
 import io.github.imazere.slimefun.api.geo.GeoResource;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.api.machine.MachineLocation;
@@ -79,13 +80,65 @@ public final class CoreMachineBehaviors {
     public static CoreMachineBehaviors register(SlimefunApi api) {
         CoreMachineBehaviors pack = new CoreMachineBehaviors();
 
-        pack.addGenerator(api, id("coal_generator"), 64L, 8L);
-        pack.addGenerator(api, id("coal_generator_2"), 256L, 15L);
-        pack.addGenerator(api, id("lava_generator"), 512L, 10L);
-        pack.addGenerator(api, id("lava_generator_2"), 1024L, 20L);
-        pack.addGenerator(api, id("bio_reactor"), 128L, 4L);
-        pack.addGenerator(api, id("combustion_reactor"), 256L, 12L);
-        pack.addGenerator(api, id("magnesium_generator"), 128L, 18L);
+        pack.addFuelGenerator(
+                api,
+                id("coal_generator"),
+                64L,
+                8L,
+                16,
+                java.util.Set.of("minecraft:coal", "minecraft:charcoal", "minecraft:coal_block"));
+        pack.addFuelGenerator(
+                api,
+                id("coal_generator_2"),
+                256L,
+                15L,
+                12,
+                java.util.Set.of("minecraft:coal", "minecraft:charcoal", "minecraft:coal_block"));
+        pack.addFuelGenerator(
+                api,
+                id("lava_generator"),
+                512L,
+                10L,
+                20,
+                java.util.Set.of("minecraft:lava_bucket", "minecraft:magma_block"));
+        pack.addFuelGenerator(
+                api,
+                id("lava_generator_2"),
+                1024L,
+                20L,
+                16,
+                java.util.Set.of("minecraft:lava_bucket", "minecraft:magma_block"));
+        pack.addFuelGenerator(
+                api,
+                id("bio_reactor"),
+                128L,
+                4L,
+                12,
+                java.util.Set.of(
+                        "minecraft:wheat",
+                        "minecraft:carrot",
+                        "minecraft:potato",
+                        "minecraft:beetroot",
+                        "minecraft:sugar_cane",
+                        "minecraft:kelp"));
+        pack.addFuelGenerator(
+                api,
+                id("combustion_reactor"),
+                256L,
+                12L,
+                10,
+                java.util.Set.of(
+                        "minecraft:coal",
+                        "minecraft:charcoal",
+                        "minecraft:blaze_powder",
+                        "slimefun:bucket_of_oil"));
+        pack.addFuelGenerator(
+                api,
+                id("magnesium_generator"),
+                128L,
+                18L,
+                8,
+                java.util.Set.of("slimefun:magnesium_dust", "slimefun:magnesium_ingot"));
 
         pack.addSolar(api, id("solar_generator"), 2L, 0L);
         pack.addSolar(api, id("solar_generator_2"), 8L, 0L);
@@ -115,29 +168,31 @@ public final class CoreMachineBehaviors {
         pack.addProcessingConsumer(
                 api, id("electric_ingot_factory_3"), 512L, 20L, 2, RecipeType.SMELTERY);
 
-        pack.addConsumer(api, id("electric_ore_grinder"), 128L, 6L, 10);
-        pack.addConsumer(api, id("electric_ore_grinder_2"), 512L, 15L, 3);
-        pack.addConsumer(api, id("electric_ore_grinder_3"), 1024L, 45L, 1);
-        pack.addConsumer(api, id("electric_gold_pan"), 128L, 1L, 10);
-        pack.addConsumer(api, id("electric_gold_pan_2"), 128L, 2L, 4);
-        pack.addConsumer(api, id("electric_gold_pan_3"), 512L, 7L, 1);
-        pack.addConsumer(api, id("electric_dust_washer"), 128L, 3L, 10);
-        pack.addConsumer(api, id("electric_dust_washer_2"), 128L, 5L, 5);
-        pack.addConsumer(api, id("electric_dust_washer_3"), 512L, 15L, 1);
-        pack.addConsumer(api, id("electric_ingot_pulverizer"), 512L, 7L, 10);
+        pack.addProcessingConsumer(api, id("electric_ore_grinder"), 128L, 6L, 10, RecipeType.ORE_CRUSHER);
+        pack.addProcessingConsumer(api, id("electric_ore_grinder_2"), 512L, 15L, 3, RecipeType.ORE_CRUSHER);
+        pack.addProcessingConsumer(api, id("electric_ore_grinder_3"), 1024L, 45L, 1, RecipeType.ORE_CRUSHER);
+        pack.addProcessingConsumer(api, id("electric_gold_pan"), 128L, 1L, 10, requireType(api, "slimefun:gold_pan"));
+        pack.addProcessingConsumer(api, id("electric_gold_pan_2"), 128L, 2L, 4, requireType(api, "slimefun:gold_pan"));
+        pack.addProcessingConsumer(api, id("electric_gold_pan_3"), 512L, 7L, 1, requireType(api, "slimefun:gold_pan"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer"), 128L, 3L, 10, requireType(api, "slimefun:ore_washer"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer_2"), 128L, 5L, 5, requireType(api, "slimefun:ore_washer"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer_3"), 512L, 15L, 1, requireType(api, "slimefun:ore_washer"));
+        pack.addProcessingConsumer(api, id("electric_ingot_pulverizer"), 512L, 7L, 10, RecipeType.GRIND_STONE);
         pack.addConsumer(api, id("auto_enchanter"), 128L, 9L, 10);
         pack.addConsumer(api, id("auto_enchanter_2"), 1024L, 24L, 5);
         pack.addConsumer(api, id("auto_drier"), 128L, 5L, 10);
         pack.addConsumer(api, id("auto_brewer"), 128L, 6L, 10);
 
         pack.addChargingBench(api, id("charging_bench"), 128L, 10L);
-        pack.addConsumer(api, id("electrified_crucible"), 1024L, 24L, 10);
-        pack.addConsumer(api, id("electrified_crucible_2"), 1024L, 40L, 5);
-        pack.addConsumer(api, id("electrified_crucible_3"), 1024L, 60L, 3);
-        pack.addConsumer(api, id("heated_pressure_chamber"), 128L, 5L, 10);
-        pack.addConsumer(api, id("heated_pressure_chamber_2"), 256L, 22L, 2);
-        pack.addConsumer(api, id("electric_press"), 256L, 8L, 10);
-        pack.addConsumer(api, id("electric_press_2"), 1024L, 20L, 4);
+        pack.addProcessingConsumer(api, id("electrified_crucible"), 1024L, 24L, 10, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(api, id("electrified_crucible_2"), 1024L, 40L, 5, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(api, id("electrified_crucible_3"), 1024L, 60L, 3, RecipeType.SMELTERY);
+        pack.addProcessingConsumer(
+                api, id("heated_pressure_chamber"), 128L, 5L, 10, requireType(api, "slimefun:heated_pressure_chamber"));
+        pack.addProcessingConsumer(
+                api, id("heated_pressure_chamber_2"), 256L, 22L, 2, requireType(api, "slimefun:heated_pressure_chamber"));
+        pack.addProcessingConsumer(api, id("electric_press"), 256L, 8L, 10, requireType(api, "slimefun:compressor"));
+        pack.addProcessingConsumer(api, id("electric_press_2"), 1024L, 20L, 4, requireType(api, "slimefun:compressor"));
         pack.addConsumer(api, id("auto_disenchanter"), 128L, 9L, 10);
         pack.addConsumer(api, id("auto_disenchanter_2"), 1024L, 24L, 4);
         pack.addConsumer(api, id("auto_anvil"), 128L, 12L, 10);
@@ -145,17 +200,21 @@ public final class CoreMachineBehaviors {
         pack.addConsumer(api, id("book_binder"), 256L, 16L, 10);
         pack.addOilPump(api, id("oil_pump"), 256L, 14L);
         pack.addGeoMiner(api, id("geo_miner"), 512L, 24L, 1);
-        pack.addConsumer(api, id("refinery"), 256L, 16L, 10);
-        pack.addConsumer(api, id("food_fabricator"), 256L, 7L, 10);
-        pack.addConsumer(api, id("food_fabricator_2"), 512L, 24L, 2);
-        pack.addConsumer(api, id("food_composter"), 256L, 8L, 10);
-        pack.addConsumer(api, id("food_composter_2"), 512L, 26L, 1);
-        pack.addConsumer(api, id("freezer"), 256L, 9L, 10);
-        pack.addConsumer(api, id("freezer_2"), 256L, 15L, 5);
-        pack.addConsumer(api, id("freezer_3"), 256L, 21L, 4);
-        pack.addConsumer(api, id("carbon_press"), 256L, 10L, 10);
-        pack.addConsumer(api, id("carbon_press_2"), 512L, 25L, 4);
-        pack.addConsumer(api, id("carbon_press_3"), 512L, 90L, 1);
+        pack.addProcessingConsumer(api, id("refinery"), 256L, 16L, 10, requireType(api, "slimefun:refinery"));
+        pack.addProcessingConsumer(
+                api, id("food_fabricator"), 256L, 7L, 10, requireType(api, "slimefun:food_fabricator"));
+        pack.addProcessingConsumer(
+                api, id("food_fabricator_2"), 512L, 24L, 2, requireType(api, "slimefun:food_fabricator"));
+        pack.addProcessingConsumer(
+                api, id("food_composter"), 256L, 8L, 10, requireType(api, "slimefun:food_composter"));
+        pack.addProcessingConsumer(
+                api, id("food_composter_2"), 512L, 26L, 1, requireType(api, "slimefun:food_composter"));
+        pack.addProcessingConsumer(api, id("freezer"), 256L, 9L, 10, requireType(api, "slimefun:freezer"));
+        pack.addProcessingConsumer(api, id("freezer_2"), 256L, 15L, 5, requireType(api, "slimefun:freezer"));
+        pack.addProcessingConsumer(api, id("freezer_3"), 256L, 21L, 4, requireType(api, "slimefun:freezer"));
+        pack.addProcessingConsumer(api, id("carbon_press"), 256L, 10L, 10, requireType(api, "slimefun:compressor"));
+        pack.addProcessingConsumer(api, id("carbon_press_2"), 512L, 25L, 4, requireType(api, "slimefun:compressor"));
+        pack.addProcessingConsumer(api, id("carbon_press_3"), 512L, 90L, 1, requireType(api, "slimefun:compressor"));
         pack.addConsumer(api, id("produce_collector"), 256L, 16L, 10);
         pack.addConsumer(api, id("fluid_pump"), 512L, 32L, 10);
         pack.addConsumer(api, id("auto_breeder"), 1024L, 60L, 10);
@@ -201,13 +260,13 @@ public final class CoreMachineBehaviors {
                 "gps_activation_device_shared",
                 "gps_emergency_transmitter",
                 "ignition_chamber",
-                "industrial_miner",
-                "advanced_industrial_miner",
-                "block_placer",
                 "solar_panel",
                 "xp_collector")) {
             pack.addIdle(api, id(path));
         }
+        pack.addIndustrialMiner(api, id("industrial_miner"), 256L, 16L, 10, 2);
+        pack.addIndustrialMiner(api, id("advanced_industrial_miner"), 512L, 32L, 4, 4);
+        pack.addBlockPlacer(api, id("block_placer"), 128L, 8L, 10);
         pack.addHologram(api, id("hologram_projector"));
 
         // Programmable androids: script runtime (default START-TURN_LEFT-REPEAT).
@@ -294,6 +353,138 @@ public final class CoreMachineBehaviors {
                 0L);
 
         return pack;
+    }
+
+
+    private void addFuelGenerator(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int burnTicksPerFuel,
+            java.util.Set<String> fuels) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.GENERATOR, capacity);
+        api.energy().addNode(node);
+        GeneratorLogic prototype = new GeneratorLogic(key, node, perTick);
+        api.ticker().register(prototype);
+        generators.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+
+        final long ept = perTick;
+        final int burn = burnTicksPerFuel;
+        final java.util.Set<String> accepted = java.util.Set.copyOf(fuels);
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.GENERATOR, capacity)
+                        .logic(ctx -> new FuelGeneratorLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                burn,
+                                accepted,
+                                () -> api.menus().get(ctx.location())))
+                        .build());
+    }
+
+    private void addIndustrialMiner(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int ticksPerCycle,
+            int radius) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        MachineLocation prototypeLoc = MachineLocation.of("minecraft:overworld", 0, 64, 0);
+        IndustrialMinerLogic prototype = new IndustrialMinerLogic(
+                key,
+                node,
+                perTick,
+                ticksPerCycle,
+                radius,
+                Optional::empty,
+                () -> prototypeLoc,
+                AndroidWorldActor.noop(),
+                () -> LogicalItemStack.ofVanilla("minecraft:cobblestone", 1));
+        api.ticker().register(prototype);
+        consumers.put(key, new ElectricConsumerLogic(key, node, perTick, ticksPerCycle));
+        behaviors.add(prototype);
+        machineIds.add(id);
+
+        final long ept = perTick;
+        final int tpc = ticksPerCycle;
+        final int rad = radius;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new IndustrialMinerLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                tpc,
+                                rad,
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location,
+                                resolveMinerActor(ctx),
+                                () -> LogicalItemStack.ofVanilla("minecraft:cobblestone", 1)))
+                        .build());
+    }
+
+    private static AndroidWorldActor resolveMinerActor(PlacedMachineContext ctx) {
+        return WorldActionHooks.industrialMiner(ctx);
+    }
+
+    private void addBlockPlacer(
+            SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int ticksPerCycle) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        MachineLocation prototypeLoc = MachineLocation.of("minecraft:overworld", 0, 64, 0);
+        BlockPlacerLogic prototype = new BlockPlacerLogic(
+                key,
+                node,
+                perTick,
+                ticksPerCycle,
+                Optional::empty,
+                () -> prototypeLoc,
+                (origin, stack) -> false);
+        api.ticker().register(prototype);
+        consumers.put(key, new ElectricConsumerLogic(key, node, perTick, ticksPerCycle));
+        behaviors.add(prototype);
+        machineIds.add(id);
+
+        final long ept = perTick;
+        final int tpc = ticksPerCycle;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new BlockPlacerLogic(
+                                key,
+                                requireEnergy(ctx),
+                                ept,
+                                tpc,
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location,
+                                WorldActionHooks.blockPlacer()))
+                        .build());
+    }
+
+    private static RecipeType requireType(SlimefunApi api, String typeId) {
+        return api.recipes()
+                .getType(typeId)
+                .orElseGet(() -> {
+                    String[] parts = typeId.split(":", 2);
+                    RecipeType type = new RecipeType(parts[0], parts[1]);
+                    try {
+                        api.recipes().registerType(type);
+                    } catch (IllegalStateException ignored) {
+                        // already registered
+                    }
+                    return api.recipes().getType(typeId).orElse(type);
+                });
     }
 
     private void addGenerator(SlimefunApi api, SlimefunItemId id, long capacity, long perTick) {

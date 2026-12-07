@@ -12,6 +12,8 @@ public final class NamedWorldStorage {
     public static final String BACKPACK_PREFIX = "backpack:";
     public static final String HOLOGRAM_PREFIX = "hologram:";
     public static final String ANDROID_SCRIPT_PREFIX = "android-script:";
+    public static final String CARGO_FREQUENCY_PREFIX = "cargo-freq:";
+    public static final String GPS_WAYPOINTS_PREFIX = "gps-waypoints:";
 
     private final WorldPersistenceHooks hooks;
 
@@ -71,6 +73,32 @@ public final class NamedWorldStorage {
 
     public Optional<String> loadAndroidScript(String locationKey) {
         return hooks.load(ANDROID_SCRIPT_PREFIX + requireKey(locationKey)).map(PersistedPayload::data);
+    }
+
+    public void saveCargoFrequency(String locationKey, int frequency) {
+        hooks.save(
+                CARGO_FREQUENCY_PREFIX + requireKey(locationKey),
+                PersistedPayload.ofCurrent(Integer.toString(Math.floorMod(frequency, 16))));
+    }
+
+    public Optional<Integer> loadCargoFrequency(String locationKey) {
+        return hooks.load(CARGO_FREQUENCY_PREFIX + requireKey(locationKey))
+                .map(PersistedPayload::data)
+                .flatMap(raw -> {
+                    try {
+                        return Optional.of(Math.floorMod(Integer.parseInt(raw.trim()), 16));
+                    } catch (NumberFormatException ex) {
+                        return Optional.empty();
+                    }
+                });
+    }
+
+    public void saveGpsWaypoints(String ownerKey, String blob) {
+        hooks.save(GPS_WAYPOINTS_PREFIX + requireKey(ownerKey), PersistedPayload.ofCurrent(blob));
+    }
+
+    public Optional<String> loadGpsWaypoints(String ownerKey) {
+        return hooks.load(GPS_WAYPOINTS_PREFIX + requireKey(ownerKey)).map(PersistedPayload::data);
     }
 
     private static String requireKey(String key) {
