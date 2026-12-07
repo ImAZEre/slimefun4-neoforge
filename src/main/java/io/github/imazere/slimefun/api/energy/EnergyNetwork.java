@@ -1,19 +1,21 @@
 package io.github.imazere.slimefun.api.energy;
 
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Undirected energy network graph stub: nodes plus adjacency, plus a simple transfer API.
+ * Undirected energy network graph: nodes, adjacency, BFS reachability, and transfer.
  *
- * <p>Pathfinding / loss / FE bridging are deferred. {@link #transfer(UUID, UUID, long)} only
- * succeeds when both nodes are present and directly connected (or are the same node).
+ * <p>{@link #transfer(UUID, UUID, long)} succeeds when both nodes exist and a path of cable links
+ * connects them (multi-hop), matching upstream energy network pathfinding.
  */
 public final class EnergyNetwork {
     private final Map<UUID, EnergyNode> nodes = new HashMap<>();
@@ -63,6 +65,7 @@ public final class EnergyNetwork {
         adjacency.get(b).add(a);
     }
 
+    /** True when {@code a} and {@code b} share a direct cable edge (or are the same node). */
     public synchronized boolean areConnected(UUID a, UUID b) {
         Objects.requireNonNull(a, "a");
         Objects.requireNonNull(b, "b");
@@ -71,6 +74,19 @@ public final class EnergyNetwork {
         }
         Set<UUID> neighbours = adjacency.get(a);
         return neighbours != null && neighbours.contains(b);
+    }
+
+    /** True when a multi-hop path exists between {@code a} and {@code b}. */
+    public synchronized boolean hasPath(UUID a, UUID b) {
+        Objects.requireNonNull(a, "a");
+        Objects.requireNonNull(b, "b");
+        if (!nodes.containsKey(a) || !nodes.containsKey(b)) {
+            return false;
+        }
+        if (a.equals(b)) {
+            return true;
+        }
+        return findPath(a, b) != null;
     }
 
     public synchronized Set<UUID> neighbours(UUID id) {
@@ -86,7 +102,7 @@ public final class EnergyNetwork {
     }
 
     /**
-     * Transfers energy from {@code from} to {@code to} if they are the same node or directly linked.
+     * Transfers energy from {@code from} to {@code to} when a cable path exists (BFS).
      *
      * @return amount actually transferred
      */
@@ -101,7 +117,7 @@ public final class EnergyNetwork {
         }
         EnergyNode source = requireNode(from);
         EnergyNode sink = requireNode(to);
-        if (!from.equals(to) && !areConnected(from, to)) {
+        if (!from.equals(to) && findPath(from, to) == null) {
             return 0;
         }
         long extracted = source.extract(amount);
@@ -111,6 +127,33 @@ public final class EnergyNetwork {
             source.insert(leftover);
         }
         return inserted;
+    }
+
+    /**
+     * BFS from {@code start} to {@code goal}; returns the visited set size along the path for
+     * tests, or {@code null} when unreachable.
+     */
+    private Set<UUID> findPath(UUID start, UUID goal) {
+        Queue<UUID> queue = new ArrayDeque<>();
+        Set<UUID> visited = new HashSet<>();
+        queue.add(start);
+        visited.add(start);
+        while (!queue.isEmpty()) {
+            UUID current = queue.poll();
+            if (current.equals(goal)) {
+                return visited;
+            }
+            Set<UUID> next = adjacency.get(current);
+            if (next == null) {
+                continue;
+            }
+            for (UUID neighbour : next) {
+                if (visited.add(neighbour)) {
+                    queue.add(neighbour);
+                }
+            }
+        }
+        return null;
     }
 
     private EnergyNode requireNode(UUID id) {

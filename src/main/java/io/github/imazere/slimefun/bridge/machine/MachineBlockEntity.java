@@ -2,7 +2,9 @@ package io.github.imazere.slimefun.bridge.machine;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -60,6 +62,8 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     private static final String TAG_ENERGY_ID = "energy_id";
     private static final String TAG_STORED = "energy_stored";
     private static final String TAG_INVENTORY = "inventory";
+    /** Live server BEs — used to push logical menu charge/items after machine ticks. */
+    private static final Set<MachineBlockEntity> LIVE = ConcurrentHashMap.newKeySet();
     private static final String TAG_FLUID_ID = "fluid_tank_id";
     private static final String TAG_FLUID_TYPE = "fluid_type";
     private static final String TAG_FLUID_AMOUNT = "fluid_amount";
@@ -181,7 +185,21 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             }
         }
         attached = true;
+        LIVE.add(this);
         ensureInventory();
+    }
+
+    /**
+     * Pushes logical {@link BlockMenu} state (including item charge) into open Minecraft containers
+     * so charging-bench / machine ticks are visible without reopening the GUI.
+     */
+    public static void syncAllInventoriesFromMenus() {
+        for (MachineBlockEntity be : LIVE) {
+            if (be.inventory != null && be.hasLevel() && !be.getLevel().isClientSide()) {
+                be.inventory.pushToContainer();
+                be.setChanged();
+            }
+        }
     }
 
     private void ensureInventory() {
@@ -202,6 +220,7 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void detach() {
+        LIVE.remove(this);
         if (!attached && inventory == null) {
             return;
         }

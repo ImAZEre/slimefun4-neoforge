@@ -37,4 +37,26 @@ class EnergyNetworkTest {
         assertEquals(50, a.stored());
         assertEquals(0, b.stored());
     }
+
+    @Test
+    void transferFollowsMultiHopPath() {
+        EnergyNetwork network = new EnergyNetwork();
+        EnergyNode generator = EnergyNode.create(EnergyNodeType.GENERATOR, 1000);
+        EnergyNode capacitor = EnergyNode.create(EnergyNodeType.CAPACITOR, 500);
+        EnergyNode consumer = EnergyNode.create(EnergyNodeType.CONSUMER, 500);
+        network.addNode(generator);
+        network.addNode(capacitor);
+        network.addNode(consumer);
+        network.connect(generator.id(), capacitor.id());
+        network.connect(capacitor.id(), consumer.id());
+
+        assertTrue(network.hasPath(generator.id(), consumer.id()));
+        assertTrue(!network.areConnected(generator.id(), consumer.id()));
+
+        assertEquals(80, generator.insert(80));
+        long moved = network.transfer(generator.id(), consumer.id(), 50);
+        assertEquals(50, moved);
+        assertEquals(30, generator.stored());
+        assertEquals(50, consumer.stored());
+    }
 }

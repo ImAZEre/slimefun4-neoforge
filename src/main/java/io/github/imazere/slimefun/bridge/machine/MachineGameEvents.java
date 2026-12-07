@@ -20,6 +20,8 @@ public final class MachineGameEvents {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         Slimefun.api().ticker().runTick();
+        // Charging bench / machine logic mutate BlockMenu; push charge into ItemStacks for open GUIs.
+        MachineBlockEntity.syncAllInventoriesFromMenus();
     }
 
     @SubscribeEvent
