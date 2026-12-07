@@ -1,5 +1,6 @@
 package io.github.imazere.slimefun.api.recipe;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -7,20 +8,23 @@ import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
- * One recipe input that can match a Slimefun id, a vanilla item id, or either.
+ * One recipe input that can match a Slimefun id, a vanilla item id, either, or a tag/choice set
+ * (upstream MaterialChoice cycling).
  */
 public final class RecipeIngredient {
     private final LogicalItemStack required;
+    private final List<String> alternatives;
 
-    private RecipeIngredient(LogicalItemStack required) {
+    private RecipeIngredient(LogicalItemStack required, List<String> alternatives) {
         this.required = Objects.requireNonNull(required, "required");
         if (required.isEmpty()) {
             throw new IllegalArgumentException("ingredient must not be empty");
         }
+        this.alternatives = List.copyOf(Objects.requireNonNull(alternatives, "alternatives"));
     }
 
     public static RecipeIngredient of(LogicalItemStack stack) {
-        return new RecipeIngredient(Objects.requireNonNull(stack, "stack"));
+        return new RecipeIngredient(Objects.requireNonNull(stack, "stack"), List.of());
     }
 
     public static RecipeIngredient ofSlimefun(SlimefunItemId id) {
@@ -28,7 +32,7 @@ public final class RecipeIngredient {
     }
 
     public static RecipeIngredient ofSlimefun(SlimefunItemId id, int count) {
-        return new RecipeIngredient(LogicalItemStack.ofSlimefun(id, count));
+        return new RecipeIngredient(LogicalItemStack.ofSlimefun(id, count), List.of());
     }
 
     public static RecipeIngredient ofVanilla(String itemId) {
@@ -36,7 +40,7 @@ public final class RecipeIngredient {
     }
 
     public static RecipeIngredient ofVanilla(String itemId, int count) {
-        return new RecipeIngredient(LogicalItemStack.ofVanilla(itemId, count));
+        return new RecipeIngredient(LogicalItemStack.ofVanilla(itemId, count), List.of());
     }
 
     public static RecipeIngredient either(SlimefunItemId slimefunId, String vanillaItemId) {
@@ -44,7 +48,17 @@ public final class RecipeIngredient {
     }
 
     public static RecipeIngredient either(SlimefunItemId slimefunId, String vanillaItemId, int count) {
-        return new RecipeIngredient(LogicalItemStack.of(slimefunId, vanillaItemId, count));
+        return new RecipeIngredient(LogicalItemStack.of(slimefunId, vanillaItemId, count), List.of());
+    }
+
+    /** Tag / MaterialChoice-style ingredient with multiple vanilla ids to cycle in the guide. */
+    public static RecipeIngredient ofChoices(List<String> vanillaItemIds, int count) {
+        Objects.requireNonNull(vanillaItemIds, "vanillaItemIds");
+        if (vanillaItemIds.isEmpty()) {
+            throw new IllegalArgumentException("vanillaItemIds must not be empty");
+        }
+        String first = Objects.requireNonNull(vanillaItemIds.getFirst(), "vanillaItemIds[0]");
+        return new RecipeIngredient(LogicalItemStack.ofVanilla(first, count), vanillaItemIds);
     }
 
     public LogicalItemStack required() {
@@ -63,6 +77,24 @@ public final class RecipeIngredient {
         return required.vanillaItemId();
     }
 
+    /** Vanilla item ids for MaterialChoice / tag cycling (may be empty). */
+    public List<String> alternatives() {
+        return alternatives;
+    }
+
+    public boolean hasAlternatives() {
+        return alternatives.size() > 1;
+    }
+
+    /** Picks the alternative at {@code cycleTick} for guide display. */
+    public LogicalItemStack displayForCycle(int cycleTick) {
+        if (alternatives.isEmpty()) {
+            return required;
+        }
+        int index = Math.floorMod(cycleTick, alternatives.size());
+        return LogicalItemStack.ofVanilla(alternatives.get(index), required.count());
+    }
+
     /**
      * True when {@code offered} is the same logical item and has at least {@link #count()} items.
      */
@@ -74,38 +106,34 @@ public final class RecipeIngredient {
         if (offered.count() < required.count()) {
             return false;
         }
+        if (!alternatives.isEmpty()) {
+            Optional<String> offeredVanilla = offered.vanillaItemId();
+            if (offeredVanilla.isPresent() && alternatives.contains(offeredVanilla.get())) {
+                return true;
+            }
+        }
         return matchesIdentity(offered);
     }
 
     private boolean matchesIdentity(LogicalItemStack offered) {
-        // Prefer Slimefun id when both sides have one.
         if (required.slimefunId().isPresent() && offered.slimefunId().isPresent()) {
             return required.slimefunId().get().equals(offered.slimefunId().get());
         }
-        // Ingredient that accepts either SF or vanilla: match SF id OR vanilla id.
         if (required.slimefunId().isPresent() && required.vanillaItemId().isPresent()) {
             if (offered.slimefunId().filter(required.slimefunId().get()::equals).isPresent()) {
                 return true;
             }
-            return offered.vanillaItemId().filter(required.vanillaItemId().get()::equals).isPresent()
-                    || (offered.slimefunId().isEmpty()
-                            && offered.vanillaItemId()
-                                    .filter(required.vanillaItemId().get()::equals)
-                                    .isPresent());
+            return offered.vanillaItemId().filter(required.vanillaItemId().get()::equals).isPresent();
         }
         if (required.slimefunId().isPresent()) {
             return offered.slimefunId().filter(required.slimefunId().get()::equals).isPresent();
         }
-        // Vanilla-only ingredient: match vanilla id, or a bound SF stack that carries the same vanilla id.
         String vanilla = required.vanillaItemId().orElseThrow();
-        if (offered.vanillaItemId().filter(vanilla::equals).isPresent()) {
-            return true;
-        }
-        return false;
+        return offered.vanillaItemId().filter(vanilla::equals).isPresent();
     }
 
     @Override
     public String toString() {
-        return "RecipeIngredient[" + required + "]";
+        return "RecipeIngredient[" + required + (alternatives.isEmpty() ? "" : " alts=" + alternatives) + "]";
     }
 }

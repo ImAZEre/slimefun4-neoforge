@@ -54,9 +54,26 @@ class EnergyNetworkTest {
         assertTrue(!network.areConnected(generator.id(), consumer.id()));
 
         assertEquals(80, generator.insert(80));
+        // 2 hops → one intermediate hop burns LOSS_PER_HOP; request 50 → deliver 49.
         long moved = network.transfer(generator.id(), consumer.id(), 50);
-        assertEquals(50, moved);
-        assertEquals(30, generator.stored());
-        assertEquals(50, consumer.stored());
+        assertEquals(50 - EnergyNetwork.LOSS_PER_HOP, moved);
+        assertEquals(80 - 50, generator.stored());
+        assertEquals(50 - EnergyNetwork.LOSS_PER_HOP, consumer.stored());
+    }
+
+    @Test
+    void transferAppliesPerHopLoss() {
+        EnergyNetwork network = new EnergyNetwork();
+        EnergyNode a = EnergyNode.create(EnergyNodeType.GENERATOR, 1000);
+        EnergyNode mid = EnergyNode.create(EnergyNodeType.CAPACITOR, 500);
+        EnergyNode b = EnergyNode.create(EnergyNodeType.CONSUMER, 500);
+        network.addNode(a);
+        network.addNode(mid);
+        network.addNode(b);
+        network.connect(a.id(), mid.id());
+        network.connect(mid.id(), b.id());
+        a.insert(100);
+        long moved = network.transfer(a.id(), b.id(), 20);
+        assertEquals(20 - EnergyNetwork.LOSS_PER_HOP, moved);
     }
 }

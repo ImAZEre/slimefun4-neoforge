@@ -111,6 +111,14 @@ public final class GuideChestMenu {
                 actions.add((s, p) -> false);
             }
             populate(session, container, actions);
+            if (session.pageType() == io.github.imazere.slimefun.api.guide.GuidePageType.ITEM
+                    && player instanceof ServerPlayer serverPlayer) {
+                session.focusId().ifPresent(itemId -> {
+                    if (Slimefun.api().recipes().byResult(itemId).isEmpty()) {
+                        fillVanillaFromPlayer(session, container, actions, itemId, serverPlayer);
+                    }
+                });
+            }
             return new GuideBookMenu(containerId, playerInventory, container, session, actions);
         }
     }
@@ -125,6 +133,8 @@ public final class GuideChestMenu {
             case ITEM -> "Recipe: " + session.focusId().map(Object::toString).orElse("?");
             case SEARCH -> "Search: " + session.searchTerm().orElse("?");
             case SETTINGS -> "Guide Settings";
+            case CONTRIBUTORS -> "Contributors";
+            case LANGUAGES -> "Languages";
         };
     }
 
@@ -145,6 +155,8 @@ public final class GuideChestMenu {
             case ITEM -> populateItem(session, container, actions);
             case SEARCH -> populateSearch(session, container, actions);
             case SETTINGS -> populateSettings(session, container, actions);
+            case CONTRIBUTORS -> populateContributors(session, container, actions);
+            case LANGUAGES -> populateLanguages(session, container, actions);
         }
     }
 
@@ -185,11 +197,12 @@ public final class GuideChestMenu {
                     none());
             return;
         }
+        boolean flex = Slimefun.api().guide().flexGroups().isFlex(group.id());
         setSlot(
                 container,
                 actions,
                 slot,
-                named(Items.CHEST, group.displayName()),
+                named(flex ? Items.ENDER_CHEST : Items.CHEST, group.displayName()),
                 openGroup(group.id()));
     }
 
@@ -325,39 +338,13 @@ public final class GuideChestMenu {
             }
             List<SlimefunRecipe> recipes = Slimefun.api().recipes().byResult(itemId);
             if (recipes.isEmpty()) {
-                setSlot(container, actions, 22, iconFor(itemId, false), none());
-                // Vanilla fallback: show crafting-table hint when no SF recipe is registered.
-                setSlot(
-                        container,
-                        actions,
-                        10,
-                        named(Items.CRAFTING_TABLE, "Vanilla / unbound recipe"),
-                        none());
-                setSlot(
-                        container,
-                        actions,
-                        31,
-                        named(Items.BARRIER, "No Slimefun recipe — check JEI/vanilla book"),
-                        none());
+                populateVanillaFallback(session, container, actions, itemId);
                 return;
             }
             int index = Math.min(session.recipeIndex(), recipes.size() - 1);
             SlimefunRecipe recipe = recipes.get(index);
             List<RecipeIngredient> ingredients = recipe.ingredients();
-            for (int i = 0; i < RECIPE_SLOTS.length; i++) {
-                int recipeSlot = RECIPE_SLOTS[i];
-                if (i < ingredients.size()) {
-                    RecipeIngredient ingredient = ingredients.get(i);
-                    ItemStack stack = ingredientIcon(ingredient);
-                    BiPredicate<GuideBookSession, ServerPlayer> action = ingredient.slimefunId()
-                                    .<BiPredicate<GuideBookSession, ServerPlayer>>map(
-                                            GuideChestMenu::openItem)
-                                    .orElseGet(GuideChestMenu::none);
-                    setSlot(container, actions, recipeSlot, stack, action);
-                } else {
-                    setSlot(container, actions, recipeSlot, ItemStack.EMPTY, none());
-                }
-            }
+            placeIngredientGrid(session, container, actions, ingredients);
             setSlot(
                     container,
                     actions,
@@ -365,33 +352,177 @@ public final class GuideChestMenu {
                     named(Items.CRAFTING_TABLE, "Recipe type: " + recipe.type().id()),
                     none());
             setSlot(container, actions, 16, iconFor(itemId, false), none());
-            if (recipes.size() > 1) {
-                setSlot(
-                        container,
-                        actions,
-                        28,
-                        named(Items.ARROW, "Prev recipe (" + (index + 1) + "/" + recipes.size() + ")"),
-                        (s, p) -> {
-                            if (index > 0) {
-                                s.setRecipeIndex(index - 1);
-                                return true;
-                            }
-                            return false;
-                        });
-                setSlot(
-                        container,
-                        actions,
-                        34,
-                        named(Items.ARROW, "Next recipe (" + (index + 1) + "/" + recipes.size() + ")"),
-                        (s, p) -> {
-                            if (index < recipes.size() - 1) {
-                                s.setRecipeIndex(index + 1);
-                                return true;
-                            }
-                            return false;
-                        });
-            }
+            addRecipePager(session, container, actions, recipes.size(), index);
+            maybeAddChoiceCycle(session, container, actions, ingredients);
         });
+    }
+
+    private static void populateVanillaFallback(
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions,
+            SlimefunItemId itemId) {
+        setSlot(container, actions, 16, iconFor(itemId, false), none());
+        setSlot(
+                container,
+                actions,
+                10,
+                named(Items.CRAFTING_TABLE, "Vanilla crafting recipe"),
+                none());
+        // Vanilla lookup needs a live server player; Provider only builds menus server-side.
+        // Icons resolve via LogicalItemStackBridge; empty grid until player context fills on open.
+        ItemStack hint = iconFor(itemId, false);
+        // Deferred: GuideBookMenu reopen with player fills via populateItemWithPlayer when available.
+        // For now scan if any server level is available through the focused player's open menu path.
+        setSlot(
+                container,
+                actions,
+                31,
+                named(Items.BOOK, "Click cycle / reopen to refresh vanilla choices"),
+                (s, p) -> {
+                    s.bumpIngredientCycle();
+                    fillVanillaFromPlayer(s, container, actions, itemId, p);
+                    return true;
+                });
+        // Attempt immediate fill when actions already carry no player — leave placeholders.
+        for (int recipeSlot : RECIPE_SLOTS) {
+            setSlot(container, actions, recipeSlot, ItemStack.EMPTY, none());
+        }
+        // Store a reopen action that fills from player the first time they click the craft table.
+        setSlot(
+                container,
+                actions,
+                10,
+                named(Items.CRAFTING_TABLE, "Vanilla crafting — click to load"),
+                (s, p) -> {
+                    fillVanillaFromPlayer(s, container, actions, itemId, p);
+                    return true;
+                });
+    }
+
+    private static void fillVanillaFromPlayer(
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions,
+            SlimefunItemId itemId,
+            ServerPlayer player) {
+        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
+            return;
+        }
+        ItemStack resultHint = iconFor(itemId, false);
+        List<VanillaGuideRecipes.VanillaRecipeView> vanilla =
+                VanillaGuideRecipes.findCrafting(serverLevel, resultHint);
+        if (vanilla.isEmpty()) {
+            setSlot(
+                    container,
+                    actions,
+                    31,
+                    named(Items.BARRIER, "No Slimefun or vanilla crafting recipe"),
+                    none());
+            return;
+        }
+        int index = Math.min(session.recipeIndex(), vanilla.size() - 1);
+        VanillaGuideRecipes.VanillaRecipeView view = vanilla.get(index);
+        for (int i = 0; i < RECIPE_SLOTS.length; i++) {
+            RecipeIngredient ingredient = i < view.grid().size() ? view.grid().get(i) : null;
+            if (ingredient == null) {
+                setSlot(container, actions, RECIPE_SLOTS[i], ItemStack.EMPTY, none());
+            } else {
+                ItemStack stack = ingredientIcon(ingredient.displayForCycle(session.ingredientCycleTick()));
+                BiPredicate<GuideBookSession, ServerPlayer> action = ingredient.hasAlternatives()
+                        ? (s, p) -> {
+                            s.bumpIngredientCycle();
+                            return true;
+                        }
+                        : none();
+                setSlot(container, actions, RECIPE_SLOTS[i], stack, action);
+            }
+        }
+        setSlot(container, actions, 16, view.result(), none());
+        addRecipePager(session, container, actions, vanilla.size(), index);
+    }
+
+    private static void placeIngredientGrid(
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions,
+            List<RecipeIngredient> ingredients) {
+        for (int i = 0; i < RECIPE_SLOTS.length; i++) {
+            int recipeSlot = RECIPE_SLOTS[i];
+            if (i < ingredients.size()) {
+                RecipeIngredient ingredient = ingredients.get(i);
+                ItemStack stack = ingredientIcon(ingredient.displayForCycle(session.ingredientCycleTick()));
+                BiPredicate<GuideBookSession, ServerPlayer> action;
+                if (ingredient.hasAlternatives()) {
+                    action = (s, p) -> {
+                        s.bumpIngredientCycle();
+                        return true;
+                    };
+                } else {
+                    action = ingredient.slimefunId()
+                            .<BiPredicate<GuideBookSession, ServerPlayer>>map(GuideChestMenu::openItem)
+                            .orElseGet(GuideChestMenu::none);
+                }
+                setSlot(container, actions, recipeSlot, stack, action);
+            } else {
+                setSlot(container, actions, recipeSlot, ItemStack.EMPTY, none());
+            }
+        }
+    }
+
+    private static void addRecipePager(
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions,
+            int total,
+            int index) {
+        if (total <= 1) {
+            return;
+        }
+        setSlot(
+                container,
+                actions,
+                28,
+                named(Items.ARROW, "Prev recipe (" + (index + 1) + "/" + total + ")"),
+                (s, p) -> {
+                    if (index > 0) {
+                        s.setRecipeIndex(index - 1);
+                        return true;
+                    }
+                    return false;
+                });
+        setSlot(
+                container,
+                actions,
+                34,
+                named(Items.ARROW, "Next recipe (" + (index + 1) + "/" + total + ")"),
+                (s, p) -> {
+                    if (index < total - 1) {
+                        s.setRecipeIndex(index + 1);
+                        return true;
+                    }
+                    return false;
+                });
+    }
+
+    private static void maybeAddChoiceCycle(
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions,
+            List<RecipeIngredient> ingredients) {
+        boolean any = ingredients.stream().anyMatch(RecipeIngredient::hasAlternatives);
+        if (!any) {
+            return;
+        }
+        setSlot(
+                container,
+                actions,
+                31,
+                named(Items.CLOCK, "Cycle MaterialChoice / tags"),
+                (s, p) -> {
+                    s.bumpIngredientCycle();
+                    return true;
+                });
     }
 
     private static void populateSearch(
@@ -467,6 +598,64 @@ public final class GuideChestMenu {
                     s.openResearchList();
                     return true;
                 });
+        setSlot(
+                container,
+                actions,
+                28,
+                named(Items.PLAYER_HEAD, "Contributors"),
+                (s, p) -> {
+                    s.openContributors();
+                    return true;
+                });
+        setSlot(
+                container,
+                actions,
+                30,
+                named(Items.PAPER, "Languages"),
+                (s, p) -> {
+                    s.openLanguages();
+                    return true;
+                });
+    }
+
+    private static void populateContributors(
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions) {
+        createHeader(session, container, actions, true);
+        String[] credits = {
+            "TheBusyBiscuit — Slimefun4",
+            "Slimefun4 contributors",
+            "ImAZEre — NeoForge port",
+            "Cursor agents — fidelity work"
+        };
+        int slot = CONTENT_START;
+        for (String credit : credits) {
+            if (slot >= CONTENT_END) {
+                break;
+            }
+            setSlot(container, actions, slot, named(Items.NAME_TAG, credit), none());
+            slot++;
+        }
+    }
+
+    private static void populateLanguages(
+            GuideBookSession session,
+            SimpleContainer container,
+            List<BiPredicate<GuideBookSession, ServerPlayer>> actions) {
+        createHeader(session, container, actions, true);
+        setSlot(
+                container,
+                actions,
+                CONTENT_START,
+                named(Items.BOOK, "English (default) — active"),
+                none());
+        setSlot(
+                container,
+                actions,
+                CONTENT_START + 1,
+                named(Items.WRITABLE_BOOK, "More languages require localization packs (deferred)"),
+                none());
     }
 
     private static void createHeader(
@@ -557,15 +746,19 @@ public final class GuideChestMenu {
     }
 
     private static ItemStack ingredientIcon(RecipeIngredient ingredient) {
-        ItemStack stack = LogicalItemStackBridge.toItemStack(ingredient.required());
+        return ingredientIcon(ingredient.required());
+    }
+
+    private static ItemStack ingredientIcon(LogicalItemStack logical) {
+        ItemStack stack = LogicalItemStackBridge.toItemStack(logical);
         if (!stack.isEmpty()) {
             return stack;
         }
-        String label = ingredient.slimefunId()
+        String label = logical.slimefunId()
                 .map(SlimefunItemId::toString)
-                .or(() -> ingredient.vanillaItemId())
+                .or(() -> logical.vanillaItemId())
                 .orElse("?");
-        return named(Items.PAPER, label + " ×" + ingredient.count());
+        return named(Items.PAPER, label + " ×" + logical.count());
     }
 
     private static boolean canCheat(ServerPlayer player) {

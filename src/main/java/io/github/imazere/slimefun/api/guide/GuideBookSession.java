@@ -29,6 +29,8 @@ public final class GuideBookSession {
     private String searchTerm;
     private int page = 1;
     private int recipeIndex;
+    /** Cycles MaterialChoice / tag alternatives shown on the item recipe page. */
+    private int ingredientCycleTick;
     private final List<GuideHistoryEntry> history = new ArrayList<>();
     private boolean learningAnimation = true;
     private boolean fireworks = true;
@@ -69,6 +71,14 @@ public final class GuideBookSession {
 
     public int recipeIndex() {
         return recipeIndex;
+    }
+
+    public int ingredientCycleTick() {
+        return ingredientCycleTick;
+    }
+
+    public void bumpIngredientCycle() {
+        ingredientCycleTick++;
     }
 
     public boolean learningAnimation() {
@@ -121,6 +131,26 @@ public final class GuideBookSession {
 
     public void openGroup(SlimefunItemId groupId, int page) {
         Objects.requireNonNull(groupId, "groupId");
+        Optional<FlexItemGroup> flex = guide.flexGroups().get(groupId);
+        if (flex.isPresent()) {
+            pushHistory();
+            focusId = groupId;
+            searchTerm = null;
+            this.page = 1;
+            recipeIndex = 0;
+            // Built-in flex shells map to dedicated pages; custom flex handlers still fire.
+            if ("flex_contributors".equals(groupId.path())) {
+                pageType = GuidePageType.CONTRIBUTORS;
+                return;
+            }
+            if ("flex_languages".equals(groupId.path())) {
+                pageType = GuidePageType.LANGUAGES;
+                return;
+            }
+            pageType = GuidePageType.GROUP;
+            flex.get().open(playerId, mode);
+            return;
+        }
         if (guide.itemGroups().get(groupId).isEmpty()) {
             throw new IllegalArgumentException("Unknown group: " + groupId);
         }
@@ -129,6 +159,24 @@ public final class GuideBookSession {
         focusId = groupId;
         searchTerm = null;
         this.page = Math.max(1, page);
+        recipeIndex = 0;
+    }
+
+    public void openContributors() {
+        pushHistory();
+        pageType = GuidePageType.CONTRIBUTORS;
+        focusId = null;
+        searchTerm = null;
+        page = 1;
+        recipeIndex = 0;
+    }
+
+    public void openLanguages() {
+        pushHistory();
+        pageType = GuidePageType.LANGUAGES;
+        focusId = null;
+        searchTerm = null;
+        page = 1;
         recipeIndex = 0;
     }
 

@@ -60,13 +60,65 @@ public final class MultiToolGameEvents {
         if (!matchesMode(mode, state)) {
             return;
         }
-        ItemCharge charge = readCharge(stack, spec.get().capacity());
-        if (!charge.remove(MultiToolSpec.USE_COST)) {
-            player.sendSystemMessage(Component.literal("§cMulti-Tool out of charge."));
+        if (!drain(player, stack, spec.get())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        Player player = event.getEntity();
+        if (player.isShiftKeyDown()) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        Optional<MultiToolSpec> spec = resolve(stack);
+        if (spec.isEmpty()) {
+            return;
+        }
+        MultiToolSpec.Mode mode = readMode(stack);
+        BlockState state = event.getLevel().getBlockState(event.getPos());
+        boolean acted = false;
+        if (mode == MultiToolSpec.Mode.HOE) {
+            // Till dirt / grass / dirt path into farmland (upstream multi-tool hoe mode).
+            if (state.is(net.minecraft.world.level.block.Blocks.DIRT)
+                    || state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)
+                    || state.is(net.minecraft.world.level.block.Blocks.DIRT_PATH)) {
+                event.getLevel()
+                        .setBlock(
+                                event.getPos(),
+                                net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(),
+                                3);
+                acted = true;
+            }
+        } else if (mode == MultiToolSpec.Mode.SHEARS) {
+            if (state.is(BlockTags.LEAVES)
+                    || state.is(BlockTags.WOOL)
+                    || state.is(BlockTags.WOOL_CARPETS)) {
+                acted = event.getLevel().destroyBlock(event.getPos(), true, player);
+            }
+        }
+        if (!acted) {
+            return;
+        }
+        if (!drain(player, stack, spec.get())) {
             event.setCanceled(true);
             return;
         }
+        event.setCanceled(true);
+    }
+
+    private static boolean drain(Player player, ItemStack stack, MultiToolSpec spec) {
+        ItemCharge charge = readCharge(stack, spec.capacity());
+        if (!charge.remove(MultiToolSpec.USE_COST)) {
+            player.sendSystemMessage(Component.literal("§cMulti-Tool out of charge."));
+            return false;
+        }
         writeCharge(stack, charge);
+        return true;
     }
 
     private static Optional<MultiToolSpec> resolve(ItemStack stack) {
