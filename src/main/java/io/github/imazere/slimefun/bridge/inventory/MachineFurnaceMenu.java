@@ -17,6 +17,12 @@ import io.github.imazere.slimefun.api.catalog.gameplay.FurnaceCookState;
 /**
  * Vanilla {@link MenuType#FURNACE}-shaped menu over enhanced-furnace machine inventory slots
  * (10 = ingredient, 11 = fuel, 14 = result) with AbstractFurnace-style cook/burn data slots.
+ *
+ * <p><b>Why not subclass {@code AbstractFurnaceBlockEntity}?</b> Enhanced furnaces already cook via
+ * Slimefun {@code SMELTERY} recipes on {@code MachineBlockEntity}. A full AbstractFurnace BE would
+ * duplicate inventory / tick ownership, fight the shared machine menu preset, and still would not
+ * unlock a useful vanilla recipe book (vanilla cooking recipes ≠ SMELTERY). Keep this MenuType +
+ * {@link FurnaceCookState} bridge instead; recipe-book UI remains intentionally skipped.
  */
 public final class MachineFurnaceMenu extends AbstractContainerMenu {
     public static final int SLOT_INGREDIENT = 0;

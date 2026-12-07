@@ -20,6 +20,10 @@ import io.github.imazere.slimefun.api.tick.TickingMachine;
  * {@link RecipeType#SMELTERY} recipes as the NeoForge-side bridge (same speed / fuel / fortune
  * constructor args from {@code SlimefunItemSetup}). Slot 10 = smelting input, 11 = fuel, 14 =
  * result. Exposes AbstractFurnace-shaped cook/burn progress for BE data-slot bridging.
+ *
+ * <p>Full {@code AbstractFurnaceBlockEntity} subclass + vanilla recipe book remains skipped: UX
+ * gain is low versus duplicating MachineBlockEntity inventory/tick ownership for SMELTERY-only
+ * crafts. See {@code MachineFurnaceMenu}.
  */
 public final class EnhancedFurnaceLogic implements TickingMachine, FurnaceCookState {
     private static final int BASE_COOK_TICKS = 20;

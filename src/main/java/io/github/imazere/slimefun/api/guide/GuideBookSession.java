@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import io.github.imazere.slimefun.api.i18n.LanguagePack;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
@@ -34,6 +35,8 @@ public final class GuideBookSession {
     private final List<GuideHistoryEntry> history = new ArrayList<>();
     private boolean learningAnimation = true;
     private boolean fireworks = true;
+    /** Active Guide language pack code ({@code en_us}, {@code de_de}, …). */
+    private String languageCode = LanguagePack.DEFAULT_CODE;
 
     public GuideBookSession(UUID playerId, GuideIndex guide, ResearchProgressStore progress) {
         this.playerId = Objects.requireNonNull(playerId, "playerId");
@@ -95,6 +98,15 @@ public final class GuideBookSession {
 
     public void setFireworks(boolean fireworks) {
         this.fireworks = fireworks;
+    }
+
+    public String languageCode() {
+        return languageCode;
+    }
+
+    public void setLanguageCode(String languageCode) {
+        this.languageCode = LanguagePack.normalizeCode(
+                Objects.requireNonNull(languageCode, "languageCode"));
     }
 
     public PlayerResearchProgress researchProgress() {

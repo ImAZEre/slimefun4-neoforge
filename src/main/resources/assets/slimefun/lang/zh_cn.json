@@ -1,0 +1,18 @@
+{
+  "guide.language.name": "简体中文",
+  "guide.languages": "语言",
+  "guide.languages.active": " — 当前",
+  "guide.languages.hint": "将更多语言包放入 assets/slimefun/lang（Crowdin 导入可扩展）",
+  "guide.back": "返回",
+  "guide.home": "主页",
+  "guide.search": "搜索",
+  "guide.settings": "设置",
+  "guide.contributors": "贡献者",
+  "guide.settings.learning_on": "学习动画：开",
+  "guide.settings.learning_off": "学习动画：关",
+  "guide.settings.fireworks_on": "烟花：开",
+  "guide.settings.fireworks_off": "烟花：关",
+  "guide.settings.browse_researches": "浏览研究",
+  "guide.world_disabled": "§c此世界已禁用粘液科技指南。",
+  "guide.furnace.smeltery_hint": "使用粘液科技冶炼配方（未接入原版熔炉配方书）"
+}

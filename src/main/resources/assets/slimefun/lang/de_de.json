@@ -1,0 +1,18 @@
+{
+  "guide.language.name": "Deutsch",
+  "guide.languages": "Sprachen",
+  "guide.languages.active": " — aktiv",
+  "guide.languages.hint": "Weitere Pakete unter assets/slimefun/lang ablegen (Crowdin-Import)",
+  "guide.back": "Zurück",
+  "guide.home": "Start",
+  "guide.search": "Suche",
+  "guide.settings": "Einstellungen",
+  "guide.contributors": "Mitwirkende",
+  "guide.settings.learning_on": "Lernanimation: AN",
+  "guide.settings.learning_off": "Lernanimation: AUS",
+  "guide.settings.fireworks_on": "Feuerwerk: AN",
+  "guide.settings.fireworks_off": "Feuerwerk: AUS",
+  "guide.settings.browse_researches": "Forschungen durchsuchen",
+  "guide.world_disabled": "§cDer Slimefun-Guide ist in dieser Welt deaktiviert.",
+  "guide.furnace.smeltery_hint": "Nutzt Slimefun-SMELTERY-Rezepte (kein Vanilla-Ofen-Rezeptbuch)"
+}

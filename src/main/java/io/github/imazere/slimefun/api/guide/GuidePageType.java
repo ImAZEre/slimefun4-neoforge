@@ -19,6 +19,6 @@ public enum GuidePageType {
     SETTINGS,
     /** Static contributors credits page (upstream GitHub contributors surface). */
     CONTRIBUTORS,
-    /** Language picker (English-only until full localization packs land). */
+    /** Language picker (resource-loadable packs under {@code assets/slimefun/lang}). */
     LANGUAGES
 }

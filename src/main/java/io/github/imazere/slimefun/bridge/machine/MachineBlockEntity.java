@@ -335,7 +335,12 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     public Component getDisplayName() {
         if (inventory != null) {
-            return Component.literal(inventory.preset().title());
+            String title = inventory.preset().title();
+            // Minimal furnace polish: surface that cook progress is SMELTERY-backed, not vanilla book.
+            if (furnaceCookState().isPresent()) {
+                return Component.literal(title + " §8(SMELTERY)");
+            }
+            return Component.literal(title);
         }
         return Component.literal(slimefunId.path());
     }
