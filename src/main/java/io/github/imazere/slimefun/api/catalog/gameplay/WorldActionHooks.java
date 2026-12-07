@@ -21,6 +21,9 @@ public final class WorldActionHooks {
     private static volatile FluidPumpLogic.PumpActor fluidPump = (origin, tank) -> 0L;
     private static volatile FeNeighborPush feNeighborPush = (origin, joules) -> 0L;
     private static volatile CargoChestSync cargoChestSync = (location, menu) -> 0;
+    private static volatile ProduceCollectorLogic.AnimalProbe produceAnimals =
+            (origin, radius, kind) -> false;
+    private static volatile ExpCollectorLogic.ExpVacuum expVacuum = (origin, radius) -> 0;
 
     @FunctionalInterface
     public interface FeNeighborPush {
@@ -68,6 +71,14 @@ public final class WorldActionHooks {
         cargoChestSync = sync == null ? (location, menu) -> 0 : sync;
     }
 
+    public static void installProduceAnimals(ProduceCollectorLogic.AnimalProbe probe) {
+        produceAnimals = probe == null ? (origin, radius, kind) -> false : probe;
+    }
+
+    public static void installExpVacuum(ExpCollectorLogic.ExpVacuum vacuum) {
+        expVacuum = vacuum == null ? (origin, radius) -> 0 : vacuum;
+    }
+
     public static BlockPlacerLogic.PlaceActor blockPlacer() {
         return blockPlacer;
     }
@@ -98,5 +109,13 @@ public final class WorldActionHooks {
 
     public static CargoChestSync cargoChestSync() {
         return cargoChestSync;
+    }
+
+    public static ProduceCollectorLogic.AnimalProbe produceAnimals() {
+        return produceAnimals;
+    }
+
+    public static ExpCollectorLogic.ExpVacuum expVacuum() {
+        return expVacuum;
     }
 }

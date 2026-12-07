@@ -8,6 +8,10 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.cow.MushroomCow;
+import net.minecraft.world.entity.animal.goat.Goat;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +26,9 @@ import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.catalog.gameplay.ExpCollectorLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.GrowthAcceleratorLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.ProduceCollectorLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.WorldActionHooks;
 import io.github.imazere.slimefun.api.fluid.FluidStack;
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
@@ -45,8 +51,44 @@ public final class WorldMachineActionHooks {
         WorldActionHooks.installFluidPump(WorldMachineActionHooks::pumpWorldFluid);
         WorldActionHooks.installFeNeighborPush(WorldMachineActionHooks::pushFe);
         WorldActionHooks.installCargoChestSync(WorldMachineActionHooks::syncCargoChests);
+        WorldActionHooks.installProduceAnimals(WorldMachineActionHooks::hasProduceAnimal);
+        WorldActionHooks.installExpVacuum(WorldMachineActionHooks::vacuumExperience);
         WorldActionHooks.installEnchantTransfer(
                 io.github.imazere.slimefun.api.catalog.gameplay.AutoEnchanterLogic::logicalTransfer);
+    }
+
+    public static boolean hasProduceAnimal(
+            MachineLocation origin, int radius, ProduceCollectorLogic.ProduceKind kind) {
+        ServerLevel level = resolveLevel(origin);
+        if (level == null) {
+            return false;
+        }
+        AABB box = new AABB(blockPos(origin)).inflate(radius);
+        return switch (kind) {
+            case MILK -> !level.getEntitiesOfClass(Cow.class, box, cow -> cow.isAlive() && !cow.isBaby())
+                            .isEmpty()
+                    || !level.getEntitiesOfClass(Goat.class, box, goat -> goat.isAlive() && !goat.isBaby())
+                            .isEmpty();
+            case MUSHROOM_STEW -> !level.getEntitiesOfClass(
+                            MushroomCow.class, box, cow -> cow.isAlive() && !cow.isBaby())
+                    .isEmpty();
+        };
+    }
+
+    public static int vacuumExperience(MachineLocation origin, int radius) {
+        ServerLevel level = resolveLevel(origin);
+        if (level == null) {
+            return 0;
+        }
+        AABB box = new AABB(blockPos(origin)).inflate(radius);
+        int total = 0;
+        for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, box, ExperienceOrb::isAlive)) {
+            total += Math.max(0, orb.getValue());
+            orb.discard();
+            // Upstream vacuums one orb per energy tick.
+            break;
+        }
+        return total;
     }
 
     public static boolean placeBlock(MachineLocation origin, LogicalItemStack stack) {
