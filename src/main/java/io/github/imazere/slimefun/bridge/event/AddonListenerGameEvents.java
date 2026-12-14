@@ -25,6 +25,7 @@ import io.github.imazere.slimefun.api.event.ItemUseContext;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.bridge.machine.MachineBlock;
+import io.github.imazere.slimefun.bridge.world.SlimefunBlockBreakHooks;
 
 /**
  * NeoForge → addon listener bridge for item use, Slimefun block interact, and block break.
@@ -127,6 +128,12 @@ public final class AddonListenerGameEvents {
             return;
         }
 
+        // Area extra-breaks skip tool listeners so onSlimefunBlockBreak still runs.
+        SlimefunItemId dispatchTool = SlimefunBlockBreakHooks.isAreaBreak() ? null : toolId.orElse(null);
+        if (dispatchTool == null && brokenSf.isEmpty()) {
+            return;
+        }
+
         BlockBreakContext context = new BlockBreakContext(
                 player.getUUID(),
                 player.getScoreboardName(),
@@ -135,7 +142,7 @@ public final class AddonListenerGameEvents {
                 pos.getZ(),
                 blockRegistryId(state),
                 brokenSf.orElse(null),
-                toolId.orElse(null));
+                dispatchTool);
         if (Slimefun.api().listeners().dispatchBlockBreak(context)) {
             event.setCanceled(true);
             event.setNotifyClient(true);

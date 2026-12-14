@@ -44,4 +44,27 @@ public interface WorldEnvironmentView {
      * no clock (e.g. static test stubs without an explicit time).
      */
     Optional<Long> dayTime();
+
+    /**
+     * Registry id of the block at the position when the view tracks block identities (e.g.
+     * {@code minecraft:stone}). Empty when unknown or air.
+     */
+    default Optional<String> blockIdAt(int x, int y, int z) {
+        return Optional.empty();
+    }
+
+    /**
+     * Writes a block registry id at the position. Returns {@code true} when the view accepted the
+     * mutation.
+     */
+    default boolean setBlockIdAt(int x, int y, int z, String blockId) {
+        return false;
+    }
+
+    /**
+     * Sets raining / thundering. Returns {@code true} when the view is writable.
+     */
+    default boolean setWeather(boolean raining, boolean thundering) {
+        return false;
+    }
 }

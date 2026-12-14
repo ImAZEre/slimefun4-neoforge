@@ -37,6 +37,22 @@ class BlockMenuTest {
     }
 
     @Test
+    void statusSlotAcceptsDisplayStacksButNotExtractable() {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:command_hub");
+        BlockMenuPreset preset = BlockMenuPreset.builder(id)
+                .title("Active Devices")
+                .rows(1)
+                .slot(0, MenuSlotRole.STATUS)
+                .build();
+        BlockMenu menu = new BlockMenu(preset);
+        LogicalItemStack icon = LogicalItemStack.ofVanilla("minecraft:redstone_block", 1);
+        menu.set(0, icon);
+        assertEquals(1, menu.get(0).count());
+        assertTrue(menu.extract(icon, 1).isEmpty());
+        assertTrue(preset.slot(0).orElseThrow().isClickLocked());
+    }
+
+    @Test
     void registryTracksPresetsAndLiveMenus() {
         BlockMenuRegistry registry = new BlockMenuRegistry();
         SlimefunItemId id = SlimefunItemId.parse("slimefun:demo");

@@ -11,5 +11,10 @@ public enum MenuSlotRole {
     /** Both insert and extract. */
     BOTH,
     /** UI-only / locked decorative slot. */
-    DECORATION
+    DECORATION,
+    /**
+     * Click-locked status display. {@code BlockMenu#set} is allowed so machines can write icons;
+     * players and pipes cannot insert or extract.
+     */
+    STATUS
 }

@@ -4,14 +4,21 @@ import java.util.Objects;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.saveddata.WeatherData;
 
 import io.github.imazere.slimefun.api.world.FluidKind;
 import io.github.imazere.slimefun.api.world.WorldEnvironmentView;
+import io.github.imazere.slimefun.bridge.machine.MachineBlock;
 
 /**
  * {@link WorldEnvironmentView} backed by a live Minecraft {@link Level}.
@@ -136,5 +143,62 @@ public final class LevelWorldEnvironmentView implements WorldEnvironmentView {
     @Override
     public Optional<Long> dayTime() {
         return Optional.of(Math.floorMod(level.getOverworldClockTime(), 24_000L));
+    }
+
+    @Override
+    public Optional<String> blockIdAt(int x, int y, int z) {
+        BlockPos pos = new BlockPos(x, y, z);
+        if (!level.isLoaded(pos)) {
+            return Optional.empty();
+        }
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) {
+            return Optional.empty();
+        }
+        if (state.getBlock() instanceof MachineBlock machineBlock) {
+            return Optional.of(machineBlock.slimefunId().toString());
+        }
+        return Optional.of(state.getBlock().builtInRegistryHolder().key().identifier().toString());
+    }
+
+    @Override
+    public boolean setBlockIdAt(int x, int y, int z, String blockId) {
+        if (blockId == null || blockId.isBlank()) {
+            return false;
+        }
+        BlockPos pos = new BlockPos(x, y, z);
+        if (!level.isLoaded(pos)) {
+            return false;
+        }
+        try {
+            Identifier key = Identifier.parse(blockId);
+            Block block = BuiltInRegistries.BLOCK.getValue(key);
+            if (block == null || (block == Blocks.AIR && !"minecraft:air".equals(blockId))) {
+                return false;
+            }
+            return level.setBlock(pos, block.defaultBlockState(), 3);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean setWeather(boolean raining, boolean thundering) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+        WeatherData weather = serverLevel.getWeatherData();
+        if (raining || thundering) {
+            weather.setClearWeatherTime(0);
+            weather.setRainTime(6000);
+            weather.setThunderTime(thundering ? 6000 : 0);
+        } else {
+            weather.setClearWeatherTime(6000);
+            weather.setRainTime(0);
+            weather.setThunderTime(0);
+        }
+        weather.setRaining(raining);
+        weather.setThundering(thundering);
+        return true;
     }
 }
