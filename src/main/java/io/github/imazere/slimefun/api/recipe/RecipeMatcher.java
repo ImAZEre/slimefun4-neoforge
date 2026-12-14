@@ -95,4 +95,21 @@ public final class RecipeMatcher {
         }
         return Optional.empty();
     }
+
+    /** First shaped recipe of {@code type} whose 9 slots match {@code grid} (registration order). */
+    public static Optional<SlimefunRecipe> findCrafting(
+            Iterable<SlimefunRecipe> recipes, RecipeType type, List<LogicalItemStack> grid) {
+        Objects.requireNonNull(recipes, "recipes");
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(grid, "grid");
+        for (SlimefunRecipe recipe : recipes) {
+            if (!recipe.type().equals(type) || recipe.ingredients().size() != 9) {
+                continue;
+            }
+            if (matchesShaped(recipe, grid)) {
+                return Optional.of(recipe);
+            }
+        }
+        return Optional.empty();
+    }
 }

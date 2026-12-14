@@ -117,7 +117,6 @@ public final class RecipeRegistry {
         return findShapeless(type, offered);
     }
 
-
     public synchronized void freeze() {
         frozen = true;
     }
