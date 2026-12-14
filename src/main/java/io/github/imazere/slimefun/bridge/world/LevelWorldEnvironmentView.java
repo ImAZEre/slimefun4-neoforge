@@ -135,6 +135,6 @@ public final class LevelWorldEnvironmentView implements WorldEnvironmentView {
 
     @Override
     public Optional<Long> dayTime() {
-        return Optional.of(level.getDayTime() % 24_000L);
+        return Optional.of(Math.floorMod(level.getOverworldClockTime(), 24_000L));
     }
 }
