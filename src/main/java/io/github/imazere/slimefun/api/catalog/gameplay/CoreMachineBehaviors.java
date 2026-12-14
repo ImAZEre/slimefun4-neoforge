@@ -294,13 +294,12 @@ public final class CoreMachineBehaviors {
                 "gps_teleportation_matrix",
                 "gps_activation_device_personal",
                 "gps_activation_device_shared",
-                "gps_emergency_transmitter",
                 "ignition_chamber",
                 "solar_panel")) {
             pack.addIdle(api, id(path));
         }
         // Upstream ExpCollector: 1024 buffer / 20 J/s; vacuum radius 4.
-        pack.addExpCollector(api, id("xp_collector"), 1024L, 10L, 4);
+        pack.addExpCollector(api, id("xp_collector"), 1024L, 20L, 4);
         pack.addIndustrialMiner(api, id("industrial_miner"), 256L, 16L, 10, 2);
         pack.addIndustrialMiner(api, id("advanced_industrial_miner"), 512L, 32L, 4, 4);
         pack.addBlockPlacer(api, id("block_placer"), 128L, 8L, 10);

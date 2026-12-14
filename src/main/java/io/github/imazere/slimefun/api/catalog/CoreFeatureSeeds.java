@@ -1048,6 +1048,25 @@ public final class CoreFeatureSeeds {
         food(api, "sweet_berry_juice", 3, 0.3f);
         food(api, "glow_berry_juice", 3, 0.3f);
         food(api, "golden_apple_juice", 6, 0.8f);
+        for (String holiday : List.of(
+                "christmas_milk",
+                "christmas_hot_chocolate",
+                "christmas_chocolate_milk",
+                "christmas_egg_nog",
+                "christmas_apple_cider",
+                "christmas_cookie",
+                "christmas_cake",
+                "christmas_fruit_cake",
+                "christmas_apple_pie",
+                "christmas_caramel",
+                "christmas_caramel_apple",
+                "christmas_chocolate_apple")) {
+            food(api, holiday, 4, 0.35f);
+        }
+        food(api, "carrot_pie", 5, 0.45f);
+        food(api, "fortune_cookie", 2, 0.2f);
+        food(api, "beef_jerky", 6, 0.6f);
+        food(api, "fish_jerky", 5, 0.5f);
     }
 
     private static void food(SlimefunApi api, String path, int nutrition, float saturation) {

@@ -140,6 +140,7 @@ public final class CoreMaterialBindings {
             "filled_flask_of_knowledge",
             "fish_jerky",
             "flask_of_knowledge",
+            "gps_emergency_transmitter",
             "fortune_cookie",
             "gilded_iron",
             "gilded_iron_boots",
