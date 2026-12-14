@@ -98,6 +98,27 @@ public final class RecipeRegistry {
         return RecipeMatcher.findShapeless(recipes, type, offered);
     }
 
+    /** Shapeless first; if no match and {@code offered} is a 3×3 grid, tries shaped recipes. */
+    public synchronized Optional<SlimefunRecipe> findCrafting(
+            RecipeType type, List<LogicalItemStack> offered) {
+        Optional<SlimefunRecipe> shapeless = findShapeless(type, offered);
+        if (shapeless.isPresent()) {
+            return shapeless;
+        }
+        if (offered.size() != 9) {
+            return Optional.empty();
+        }
+        for (SlimefunRecipe recipe : recipes) {
+            if (!recipe.type().equals(type) || recipe.ingredients().size() != 9) {
+                continue;
+            }
+            if (RecipeMatcher.matchesShaped(recipe, offered)) {
+                return Optional.of(recipe);
+            }
+        }
+        return Optional.empty();
+    }
+
 
     public synchronized void freeze() {
         frozen = true;

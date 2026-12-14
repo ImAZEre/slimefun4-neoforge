@@ -12,15 +12,28 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
  * (upstream MaterialChoice cycling).
  */
 public final class RecipeIngredient {
+    /** Matches an empty crafting grid slot in shaped 3×3 recipes. */
+    public static final RecipeIngredient EMPTY_SLOT = new RecipeIngredient(LogicalItemStack.EMPTY, List.of(), true);
+
     private final LogicalItemStack required;
     private final List<String> alternatives;
+    private final boolean emptySlot;
 
     private RecipeIngredient(LogicalItemStack required, List<String> alternatives) {
+        this(required, alternatives, false);
+    }
+
+    private RecipeIngredient(LogicalItemStack required, List<String> alternatives, boolean emptySlot) {
         this.required = Objects.requireNonNull(required, "required");
-        if (required.isEmpty()) {
+        if (!emptySlot && required.isEmpty()) {
             throw new IllegalArgumentException("ingredient must not be empty");
         }
         this.alternatives = List.copyOf(Objects.requireNonNull(alternatives, "alternatives"));
+        this.emptySlot = emptySlot;
+    }
+
+    public boolean isEmptySlot() {
+        return emptySlot;
     }
 
     public static RecipeIngredient of(LogicalItemStack stack) {
@@ -100,6 +113,9 @@ public final class RecipeIngredient {
      */
     public boolean matches(LogicalItemStack offered) {
         Objects.requireNonNull(offered, "offered");
+        if (emptySlot) {
+            return offered.isEmpty();
+        }
         if (offered.isEmpty()) {
             return false;
         }
