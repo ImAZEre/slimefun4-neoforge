@@ -98,25 +98,23 @@ public final class RecipeRegistry {
         return RecipeMatcher.findShapeless(recipes, type, offered);
     }
 
-    /** Shapeless first; if no match and {@code offered} is a 3×3 grid, tries shaped recipes. */
+    /**
+     * For a full 3×3 {@code offered} grid, shaped recipes win over shapeless multiset collisions
+     * (e.g. RGB-ordered Ancient Altar wool slots). Otherwise falls back to shapeless matching.
+     */
     public synchronized Optional<SlimefunRecipe> findCrafting(
             RecipeType type, List<LogicalItemStack> offered) {
-        Optional<SlimefunRecipe> shapeless = findShapeless(type, offered);
-        if (shapeless.isPresent()) {
-            return shapeless;
-        }
-        if (offered.size() != 9) {
-            return Optional.empty();
-        }
-        for (SlimefunRecipe recipe : recipes) {
-            if (!recipe.type().equals(type) || recipe.ingredients().size() != 9) {
-                continue;
-            }
-            if (RecipeMatcher.matchesShaped(recipe, offered)) {
-                return Optional.of(recipe);
+        if (offered.size() == 9) {
+            for (SlimefunRecipe recipe : recipes) {
+                if (!recipe.type().equals(type) || recipe.ingredients().size() != 9) {
+                    continue;
+                }
+                if (RecipeMatcher.matchesShaped(recipe, offered)) {
+                    return Optional.of(recipe);
+                }
             }
         }
-        return Optional.empty();
+        return findShapeless(type, offered);
     }
 
 

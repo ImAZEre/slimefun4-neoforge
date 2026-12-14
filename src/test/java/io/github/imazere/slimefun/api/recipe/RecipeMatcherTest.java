@@ -102,7 +102,7 @@ class RecipeMatcherTest {
     }
 
     @Test
-    void registryFindCraftingPrefersShapelessThenShaped() {
+    void registryFindCraftingPrefersShapedGridThenShapeless() {
         RecipeRegistry registry = new RecipeRegistry();
         SlimefunItemId shapedOut = SlimefunItemId.parse("slimefun:grid_out");
         SlimefunItemId shapelessOut = SlimefunItemId.parse("slimefun:bag_out");
@@ -154,6 +154,52 @@ class RecipeMatcherTest {
                         .findCrafting(RecipeType.ENHANCED_CRAFTING_TABLE, onlyShaped)
                         .orElseThrow()
                         .result());
+    }
+
+    @Test
+    void registryFindCraftingOrderedAltarRgbBeatsShapelessCollision() {
+        RecipeRegistry registry = new RecipeRegistry();
+        SlimefunItemId red = SlimefunItemId.parse("slimefun:chest_red");
+        SlimefunItemId green = SlimefunItemId.parse("slimefun:chest_green");
+        SlimefunItemId blue = SlimefunItemId.parse("slimefun:chest_blue");
+        SlimefunItemId sameMultiset = SlimefunItemId.parse("slimefun:chest_perm");
+        SlimefunRecipe ordered = SlimefunRecipe.ofIngredients(
+                red,
+                RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:red_wool"),
+                RecipeIngredient.ofVanilla("minecraft:green_wool"),
+                RecipeIngredient.ofVanilla("minecraft:blue_wool"),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofVanilla("minecraft:chest"),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofVanilla("minecraft:ender_pearl"),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofVanilla("minecraft:ender_pearl"));
+        registry.register(ordered);
+        registry.register(SlimefunRecipe.ofIngredients(
+                sameMultiset,
+                RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:red_wool"),
+                RecipeIngredient.ofVanilla("minecraft:blue_wool"),
+                RecipeIngredient.ofVanilla("minecraft:green_wool"),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofVanilla("minecraft:chest"),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofVanilla("minecraft:ender_pearl"),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofVanilla("minecraft:ender_pearl")));
+
+        List<LogicalItemStack> grid = List.of(
+                LogicalItemStack.ofVanilla("minecraft:red_wool", 1),
+                LogicalItemStack.ofVanilla("minecraft:green_wool", 1),
+                LogicalItemStack.ofVanilla("minecraft:blue_wool", 1),
+                LogicalItemStack.ofVanilla("minecraft:obsidian", 1),
+                LogicalItemStack.ofVanilla("minecraft:chest", 1),
+                LogicalItemStack.ofVanilla("minecraft:obsidian", 1),
+                LogicalItemStack.ofVanilla("minecraft:ender_pearl", 1),
+                LogicalItemStack.ofVanilla("minecraft:obsidian", 1),
+                LogicalItemStack.ofVanilla("minecraft:ender_pearl", 1));
+        assertEquals(red, registry.findCrafting(RecipeType.ANCIENT_ALTAR, grid).orElseThrow().result());
     }
 
     @Test
