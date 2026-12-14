@@ -36,4 +36,9 @@ public final class MenuSlotSpec {
     public boolean isDecoration() {
         return role == MenuSlotRole.DECORATION;
     }
+
+    /** True when player clicks and shift-moves must not touch this slot. */
+    public boolean isClickLocked() {
+        return role == MenuSlotRole.DECORATION || role == MenuSlotRole.STATUS;
+    }
 }

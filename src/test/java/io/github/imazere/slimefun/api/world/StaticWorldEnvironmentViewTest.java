@@ -19,4 +19,17 @@ class StaticWorldEnvironmentViewTest {
         assertEquals(3, env.countAdjacentFluid(0, 64, 0, FluidKind.ANY));
         assertTrue(env.isRaining());
     }
+
+    @Test
+    void mutatesBlockIdsAndWeather() {
+        StaticWorldEnvironmentView env =
+                new StaticWorldEnvironmentView("minecraft:overworld").setBlockId(5, 64, 0, "minecraft:stone");
+        assertEquals("minecraft:stone", env.blockIdAt(5, 64, 0).orElseThrow());
+        assertTrue(env.setBlockIdAt(5, 64, 0, "minecraft:iron_ore"));
+        assertEquals("minecraft:iron_ore", env.blockIdAt(5, 64, 0).orElseThrow());
+        env.raining(true);
+        assertTrue(env.setWeather(false, false));
+        assertTrue(!env.isRaining());
+        assertTrue(!env.isThundering());
+    }
 }

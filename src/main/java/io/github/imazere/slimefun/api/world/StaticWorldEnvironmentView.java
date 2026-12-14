@@ -15,6 +15,7 @@ public final class StaticWorldEnvironmentView implements WorldEnvironmentView {
     private Long dayTime;
     private final Map<Long, Cell> cells = new HashMap<>();
     private final Map<Long, Integer> heights = new HashMap<>();
+    private final Map<Long, String> blockIds = new HashMap<>();
 
     public StaticWorldEnvironmentView(String dimension) {
         this.dimension = requireDimension(dimension);
@@ -50,6 +51,11 @@ public final class StaticWorldEnvironmentView implements WorldEnvironmentView {
 
     public StaticWorldEnvironmentView setHeight(int x, int z, int height) {
         heights.put(packColumn(x, z), height);
+        return this;
+    }
+
+    public StaticWorldEnvironmentView setBlockId(int x, int y, int z, String blockId) {
+        setBlockIdAt(x, y, z, blockId);
         return this;
     }
 
@@ -135,6 +141,28 @@ public final class StaticWorldEnvironmentView implements WorldEnvironmentView {
     @Override
     public Optional<Long> dayTime() {
         return Optional.ofNullable(dayTime);
+    }
+
+    @Override
+    public Optional<String> blockIdAt(int x, int y, int z) {
+        return Optional.ofNullable(blockIds.get(pack(x, y, z)));
+    }
+
+    @Override
+    public boolean setBlockIdAt(int x, int y, int z, String blockId) {
+        if (blockId == null || blockId.isBlank()) {
+            blockIds.remove(pack(x, y, z));
+            return true;
+        }
+        blockIds.put(pack(x, y, z), blockId);
+        return true;
+    }
+
+    @Override
+    public boolean setWeather(boolean raining, boolean thundering) {
+        this.raining = raining;
+        this.thundering = thundering;
+        return true;
     }
 
     private Cell cell(int x, int y, int z) {

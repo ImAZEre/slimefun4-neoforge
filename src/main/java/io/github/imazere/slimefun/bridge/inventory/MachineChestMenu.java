@@ -60,7 +60,7 @@ public final class MachineChestMenu extends ChestMenu {
     public void clicked(int slotId, int button, ContainerInput containerInput, Player player) {
         if (slotId >= 0 && slotId < machineSlots) {
             MenuSlotSpec spec = machineInventory.menu().preset().slot(slotId).orElse(null);
-            if (spec == null || spec.isDecoration()) {
+            if (spec == null || spec.isClickLocked()) {
                 return;
             }
             ItemStack carried = getCarried();
@@ -86,7 +86,7 @@ public final class MachineChestMenu extends ChestMenu {
         }
         if (index < machineSlots) {
             MenuSlotSpec spec = machineInventory.menu().preset().slot(index).orElse(null);
-            if (spec == null || spec.isDecoration()) {
+            if (spec == null || spec.isClickLocked()) {
                 return ItemStack.EMPTY;
             }
             // Players may shift-extract from OUTPUT/BOTH; INPUT stays for manual take via click.
