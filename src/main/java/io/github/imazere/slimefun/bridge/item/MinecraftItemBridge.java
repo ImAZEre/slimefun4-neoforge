@@ -8,8 +8,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -88,12 +91,38 @@ public final class MinecraftItemBridge {
     }
 
     /**
+     * Registers armor with vanilla {@link DataComponents#EQUIPPABLE} so it can occupy an armor slot.
+     */
+    public MinecraftItemBinding registerBoundArmor(
+            ItemRegistry registry, SlimefunItem item, EquipmentSlot slot) {
+        Objects.requireNonNull(registry, "registry").register(item);
+        return bindArmor(item, slot);
+    }
+
+    /**
      * Binds an already-registered Slimefun item to a NeoForge {@link Item} only.
      */
     public synchronized MinecraftItemBinding bindItem(SlimefunItem item) {
         SlimefunItemId id = requireBindable(item);
         ensureUnbound(id);
         DeferredItem<Item> deferred = items.registerSimpleItem(id.path());
+        MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
+        bindings.put(id, binding);
+        return binding;
+    }
+
+    /**
+     * Binds an already-registered Slimefun item to an equippable {@link Item}.
+     */
+    public synchronized MinecraftItemBinding bindArmor(SlimefunItem item, EquipmentSlot slot) {
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        Equippable equippable =
+                Equippable.builder(Objects.requireNonNull(slot, "slot")).build();
+        DeferredItem<Item> deferred = items.registerItem(
+                id.path(),
+                Item::new,
+                props -> props.stacksTo(1).component(DataComponents.EQUIPPABLE, equippable));
         MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
         bindings.put(id, binding);
         return binding;
