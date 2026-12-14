@@ -132,4 +132,9 @@ public final class LevelWorldEnvironmentView implements WorldEnvironmentView {
                 .map(key -> key.identifier().toString())
                 .orElse("unknown"));
     }
+
+    @Override
+    public Optional<Long> dayTime() {
+        return Optional.of(Math.floorMod(level.getOverworldClockTime(), 24_000L));
+    }
 }

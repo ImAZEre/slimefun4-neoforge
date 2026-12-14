@@ -38,4 +38,10 @@ public interface WorldEnvironmentView {
 
     /** Biome registry id when available (e.g. {@code minecraft:plains}). */
     Optional<String> biomeId(int x, int y, int z);
+
+    /**
+     * World time of day in ticks mod 24_000 ({@code 0} = sunrise), when known. Empty when the view has
+     * no clock (e.g. static test stubs without an explicit time).
+     */
+    Optional<Long> dayTime();
 }
