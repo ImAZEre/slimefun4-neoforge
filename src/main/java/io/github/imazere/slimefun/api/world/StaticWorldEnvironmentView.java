@@ -12,6 +12,7 @@ public final class StaticWorldEnvironmentView implements WorldEnvironmentView {
     private final String dimension;
     private boolean raining;
     private boolean thundering;
+    private Long dayTime;
     private final Map<Long, Cell> cells = new HashMap<>();
     private final Map<Long, Integer> heights = new HashMap<>();
 
@@ -34,6 +35,11 @@ public final class StaticWorldEnvironmentView implements WorldEnvironmentView {
 
     public StaticWorldEnvironmentView thundering(boolean thundering) {
         this.thundering = thundering;
+        return this;
+    }
+
+    public StaticWorldEnvironmentView dayTime(long ticks) {
+        this.dayTime = Math.floorMod(ticks, 24_000L);
         return this;
     }
 
@@ -124,6 +130,11 @@ public final class StaticWorldEnvironmentView implements WorldEnvironmentView {
     @Override
     public Optional<String> biomeId(int x, int y, int z) {
         return Optional.ofNullable(cell(x, y, z).biomeId());
+    }
+
+    @Override
+    public Optional<Long> dayTime() {
+        return Optional.ofNullable(dayTime);
     }
 
     private Cell cell(int x, int y, int z) {
