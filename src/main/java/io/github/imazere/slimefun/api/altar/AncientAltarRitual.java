@@ -36,7 +36,7 @@ public final class AncientAltarRitual {
                 offered.add(pedestal);
             }
         }
-        return recipes.findShapeless(RecipeType.ANCIENT_ALTAR, offered);
+        return recipes.findCrafting(RecipeType.ANCIENT_ALTAR, offered);
     }
 
     /**
