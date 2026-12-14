@@ -71,6 +71,92 @@ class RecipeMatcherTest {
     }
 
     @Test
+    void emptySlotMatchesShapedGrid() {
+        SlimefunItemId out = SlimefunItemId.parse("slimefun:shaped_out");
+        SlimefunItemId ing = SlimefunItemId.parse("slimefun:shaped_in");
+        SlimefunRecipe recipe = SlimefunRecipe.ofIngredients(
+                out,
+                RecipeType.ENHANCED_CRAFTING_TABLE,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofSlimefun(ing),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofSlimefun(ing),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofSlimefun(ing),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT);
+
+        List<LogicalItemStack> grid = List.of(
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.ofSlimefun(ing, 1),
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.ofSlimefun(ing, 1),
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.ofSlimefun(ing, 1),
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY);
+        assertTrue(RecipeMatcher.matchesShaped(recipe, grid));
+        assertFalse(RecipeMatcher.matchesShapeless(recipe, grid));
+    }
+
+    @Test
+    void registryFindCraftingPrefersShapelessThenShaped() {
+        RecipeRegistry registry = new RecipeRegistry();
+        SlimefunItemId shapedOut = SlimefunItemId.parse("slimefun:grid_out");
+        SlimefunItemId shapelessOut = SlimefunItemId.parse("slimefun:bag_out");
+        SlimefunItemId ing = SlimefunItemId.parse("slimefun:grid_in");
+        SlimefunRecipe shaped = SlimefunRecipe.ofIngredients(
+                shapedOut,
+                RecipeType.ENHANCED_CRAFTING_TABLE,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofSlimefun(ing),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT);
+        registry.register(shaped);
+        registry.register(SlimefunRecipe.ofIngredients(
+                shapelessOut, RecipeType.ENHANCED_CRAFTING_TABLE, RecipeIngredient.ofSlimefun(ing)));
+
+        List<LogicalItemStack> grid = List.of(
+                LogicalItemStack.ofSlimefun(ing, 1),
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY);
+
+        assertEquals(shapelessOut, registry.findCrafting(RecipeType.ENHANCED_CRAFTING_TABLE, grid).orElseThrow().result());
+
+        RecipeRegistry shapedOnly = new RecipeRegistry();
+        shapedOnly.register(shaped);
+        List<LogicalItemStack> onlyShaped = List.of(
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.ofSlimefun(ing, 1),
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY,
+                LogicalItemStack.EMPTY);
+        assertEquals(
+                shapedOut,
+                shapedOnly
+                        .findCrafting(RecipeType.ENHANCED_CRAFTING_TABLE, onlyShaped)
+                        .orElseThrow()
+                        .result());
+    }
+
+    @Test
     void legacySlimefunIdConstructorStillWorks() {
         SlimefunRecipe recipe = new SlimefunRecipe(
                 SlimefunItemId.parse("slimefun:out"),
