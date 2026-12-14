@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.gps.GpsComplexityPool;
+import io.github.imazere.slimefun.api.gps.GpsInventoryChecks;
 import io.github.imazere.slimefun.api.gps.GpsWaypointStore;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
@@ -84,6 +85,9 @@ public final class GpsGameEvents {
             return;
         }
         Player original = event.getOriginal();
+        if (!GpsInventoryChecks.carriesEmergencyTransmitter(original)) {
+            return;
+        }
         BlockPos pos = original.blockPosition();
         GpsWaypointStore.Waypoint wp = new GpsWaypointStore.Waypoint(
                 "death",

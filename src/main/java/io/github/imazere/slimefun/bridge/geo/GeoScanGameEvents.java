@@ -22,6 +22,7 @@ import io.github.imazere.slimefun.api.geo.ChunkGeoSupplies;
 import io.github.imazere.slimefun.api.geo.GeoResource;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.bridge.machine.MachineBlock;
 
 /**
  * Portable / GPS geo scanners with biome-aware chunk supply seeding + chat feedback.
@@ -36,16 +37,17 @@ public final class GeoScanGameEvents {
         if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) {
             return;
         }
-        ItemStack stack = event.getItemStack();
-        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
-        if (id.isEmpty()) {
-            return;
-        }
-        String path = id.get().path();
-        if (!"portable_geo_scanner".equals(path) && !"gps_geo_scanner".equals(path)) {
-            return;
-        }
         BlockPos pos = event.getPos();
+        Optional<String> scannerPath = scannerPathFromItem(event.getItemStack());
+        if (scannerPath.isEmpty()) {
+            scannerPath = scannerPathFromBlock(serverLevel.getBlockState(pos));
+        }
+        if (scannerPath.isEmpty()) {
+            return;
+        }
+        if (!"portable_geo_scanner".equals(scannerPath.get()) && !"gps_geo_scanner".equals(scannerPath.get())) {
+            return;
+        }
         Holder<Biome> biome = serverLevel.getBiome(pos);
         Optional<String> biomeId =
                 biome.unwrapKey().map(ResourceKey::identifier).map(Object::toString);
@@ -80,6 +82,17 @@ public final class GeoScanGameEvents {
         if (!any) {
             player.sendSystemMessage(Component.literal("§7  No resources registered."));
         }
+    }
+
+    private static Optional<String> scannerPathFromItem(ItemStack stack) {
+        return LogicalItemStackBridge.fromItemStack(stack).slimefunId().map(SlimefunItemId::path);
+    }
+
+    private static Optional<String> scannerPathFromBlock(net.minecraft.world.level.block.state.BlockState state) {
+        if (state.getBlock() instanceof MachineBlock machineBlock) {
+            return Optional.of(machineBlock.slimefunId().path());
+        }
+        return Optional.empty();
     }
 
     private static GeoResource.Dimension dimensionOf(ServerLevel level) {
