@@ -1,6 +1,7 @@
 package io.github.imazere.slimefun.bridge.inventory;
 
 import java.util.Objects;
+import java.util.Optional;
 
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -10,6 +11,8 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
+import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.inventory.MachineMenuHook;
 import io.github.imazere.slimefun.api.inventory.MenuSlotRole;
 import io.github.imazere.slimefun.api.inventory.MenuSlotSpec;
 
@@ -63,6 +66,10 @@ public final class MachineChestMenu extends ChestMenu {
             if (spec == null || spec.isClickLocked()) {
                 return;
             }
+            if (spec.role() == MenuSlotRole.OUTPUT
+                    && tryHookOutput(slotId, player.isShiftKeyDown())) {
+                return;
+            }
             ItemStack carried = getCarried();
             Slot slot = getSlot(slotId);
             if (!carried.isEmpty() && !spec.allowsInsert()) {
@@ -70,12 +77,14 @@ public final class MachineChestMenu extends ChestMenu {
                 if (spec.allowsExtract() && !slot.getItem().isEmpty() && carried.isEmpty()) {
                     super.clicked(slotId, button, containerInput, player);
                     syncLogical();
+                    notifySlotsChanged();
                 }
                 return;
             }
         }
         super.clicked(slotId, button, containerInput, player);
         syncLogical();
+        notifySlotsChanged();
     }
 
     @Override
@@ -96,8 +105,12 @@ public final class MachineChestMenu extends ChestMenu {
             if (!spec.allowsExtract()) {
                 return ItemStack.EMPTY;
             }
+            if (spec.role() == MenuSlotRole.OUTPUT && tryHookOutput(index, true)) {
+                return ItemStack.EMPTY;
+            }
             ItemStack result = super.quickMoveStack(player, index);
             syncLogical();
+            notifySlotsChanged();
             return result;
         }
         // From player inventory into machine: only INPUT/BOTH slots.
@@ -113,6 +126,7 @@ public final class MachineChestMenu extends ChestMenu {
             }
             ItemStack result = super.quickMoveStack(player, index);
             syncLogical();
+            notifySlotsChanged();
             return result;
         }
         return ItemStack.EMPTY;
@@ -120,5 +134,34 @@ public final class MachineChestMenu extends ChestMenu {
 
     private void syncLogical() {
         machineInventory.pullFromContainer();
+    }
+
+    private boolean tryHookOutput(int slotId, boolean shiftClick) {
+        Optional<MachineMenuHook> hook = lookupHook();
+        if (hook.isEmpty()) {
+            return false;
+        }
+        machineInventory.pullFromContainer();
+        boolean handled = hook.get().onOutputActivated(machineInventory.menu(), slotId, shiftClick);
+        if (handled) {
+            machineInventory.pushToContainer();
+            notifySlotsChanged();
+        }
+        return handled;
+    }
+
+    private void notifySlotsChanged() {
+        lookupHook().ifPresent(hook -> {
+            machineInventory.pullFromContainer();
+            hook.onSlotsChanged(machineInventory.menu());
+            machineInventory.pushToContainer();
+        });
+    }
+
+    private Optional<MachineMenuHook> lookupHook() {
+        if (!Slimefun.isLoaded()) {
+            return Optional.empty();
+        }
+        return Slimefun.api().menus().hook(machineInventory.menu().preset().itemId());
     }
 }

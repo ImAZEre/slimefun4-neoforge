@@ -15,6 +15,7 @@ import io.github.imazere.slimefun.api.machine.MachineLocation;
  */
 public final class BlockMenuRegistry {
     private final Map<SlimefunItemId, BlockMenuPreset> presets = new LinkedHashMap<>();
+    private final Map<SlimefunItemId, MachineMenuHook> hooks = new LinkedHashMap<>();
     private final Map<MachineLocation, BlockMenu> openMenus = new LinkedHashMap<>();
 
     public synchronized BlockMenuPreset registerPreset(BlockMenuPreset preset) {
@@ -33,6 +34,19 @@ public final class BlockMenuRegistry {
 
     public synchronized boolean hasPreset(SlimefunItemId id) {
         return presets.containsKey(Objects.requireNonNull(id, "id"));
+    }
+
+    public synchronized void registerHook(SlimefunItemId id, MachineMenuHook hook) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(hook, "hook");
+        if (hooks.containsKey(id)) {
+            throw new IllegalStateException("Menu hook already registered: " + id);
+        }
+        hooks.put(id, hook);
+    }
+
+    public synchronized Optional<MachineMenuHook> hook(SlimefunItemId id) {
+        return Optional.ofNullable(hooks.get(Objects.requireNonNull(id, "id")));
     }
 
     /**
