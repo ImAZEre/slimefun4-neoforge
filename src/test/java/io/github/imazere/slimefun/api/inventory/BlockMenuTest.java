@@ -66,4 +66,17 @@ class BlockMenuTest {
         assertTrue(registry.remove(location));
         assertEquals(0, registry.liveMenuCount());
     }
+
+    @Test
+    void registryStoresMachineMenuHooks() {
+        BlockMenuRegistry registry = new BlockMenuRegistry();
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:workbench");
+        registry.registerPreset(
+                BlockMenuPreset.builder(id).rows(5).inputSlots(10).outputSlots(24).build());
+        MachineMenuHook hook = new MachineMenuHook() {};
+        registry.registerHook(id, hook);
+        assertTrue(registry.hook(id).isPresent());
+        assertEquals(hook, registry.hook(id).orElseThrow());
+        assertThrows(IllegalStateException.class, () -> registry.registerHook(id, hook));
+    }
 }
