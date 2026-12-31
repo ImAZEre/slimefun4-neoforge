@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.BackpackSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.JetBootsSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.JetpackSpec;
@@ -36,9 +37,21 @@ public final class CoreEffectProofRegistry {
         for (String path : SOULBOUND_AND_BOUND_GEAR) {
             ids.add(SlimefunItemId.parse("slimefun:" + path));
         }
-        ids.addAll(MachineEffectProofVerifier.verified(api));
+        ids.addAll(ArmorSetSpec.effectProofIds(api));
+        Set<SlimefunItemId> verifiedMachines = MachineEffectProofVerifier.verified(api);
+        ids.addAll(verifiedMachines);
+        ids.addAll(CapacitorEffectProofVerifier.verified(api));
+        ids.addAll(ComponentEffectProofVerifier.verified(api, verifiedMachines));
+        ids.addAll(RuneEffectProofVerifier.verified(api));
+        ids.addAll(PlaceableBlockEffectProofVerifier.verified());
         ids.add(SlimefunItemId.parse("slimefun:bucket_of_oil"));
         ids.add(SlimefunItemId.parse("slimefun:bucket_of_fuel"));
+        SlimefunItemId nuclear = SlimefunItemId.parse("slimefun:nuclear_reactor");
+        SlimefunItemId netherstar = SlimefunItemId.parse("slimefun:netherstar_reactor");
+        if (verifiedMachines.contains(nuclear) || verifiedMachines.contains(netherstar)) {
+            ids.add(SlimefunItemId.parse("slimefun:reactor_collant_cell"));
+            ids.add(SlimefunItemId.parse("slimefun:nether_ice_coolant_cell"));
+        }
         return ids;
     }
 
@@ -134,5 +147,22 @@ public final class CoreEffectProofRegistry {
             "elytra_cap",
             "infused_elytra",
             "magic_eye_of_ender",
-            "magnet");
+            "magnet",
+            "cobalt_pickaxe",
+            "grandmas_walking_stick",
+            "grandpas_walking_stick",
+            "hook",
+            "portable_crafter",
+            "portable_teleporter",
+            "gps_marker_tool",
+            "gps_emergency_transmitter",
+            "staff_elemental",
+            "staff_elemental_fire",
+            "staff_elemental_storm",
+            "staff_elemental_water",
+            "staff_elemental_wind",
+            "soulbound_trident",
+            "tome_of_knowledge_sharing",
+            "electro_magnet",
+            "diet_cookie");
 }

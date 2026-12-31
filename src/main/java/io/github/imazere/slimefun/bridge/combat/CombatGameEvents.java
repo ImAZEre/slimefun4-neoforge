@@ -21,6 +21,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetBindings;
+import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanCombat;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanEffect;
 import io.github.imazere.slimefun.api.combat.DamageContext;
@@ -73,6 +75,7 @@ public final class CombatGameEvents {
                 event.getAmount());
 
         if (target instanceof Player player) {
+            collectWornArmor(player).forEach(context::addWornArmor);
             Optional<TalismanCombat.Activation> activation = TalismanCombat.tryActivate(
                     context, collectTalismanIds(player), true, causing instanceof Player);
             activation.ifPresent(act -> {
@@ -113,6 +116,23 @@ public final class CombatGameEvents {
                 return;
             }
         }
+    }
+
+    public static List<SlimefunItemId> collectWornArmor(Player player) {
+        ArmorSetBindings.register(Slimefun.api());
+        List<SlimefunItemId> ids = new ArrayList<>();
+        for (net.minecraft.world.entity.EquipmentSlot slot :
+                new net.minecraft.world.entity.EquipmentSlot[] {
+                    net.minecraft.world.entity.EquipmentSlot.HEAD,
+                    net.minecraft.world.entity.EquipmentSlot.CHEST,
+                    net.minecraft.world.entity.EquipmentSlot.LEGS,
+                    net.minecraft.world.entity.EquipmentSlot.FEET
+                }) {
+            slimefunIdFromStack(player.getItemBySlot(slot))
+                    .filter(sf -> ArmorSetSpec.get(sf).isPresent())
+                    .ifPresent(ids::add);
+        }
+        return ids;
     }
 
     public static List<SlimefunItemId> collectTalismanIds(Player player) {

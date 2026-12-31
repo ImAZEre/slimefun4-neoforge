@@ -119,6 +119,12 @@ public final class CoreMultiblockBindings {
                 RecipeType.ANCIENT_ALTAR);
         pack.registerPedestal(
                 api,
+                id("ancient_pedestal"),
+                "Ancient Pedestal",
+                "minecraft:chiseled_stone_bricks",
+                RecipeType.ANCIENT_ALTAR);
+        pack.registerPedestal(
+                api,
                 id("automated_panning_machine"),
                 "Automated Panning Machine",
                 "minecraft:oak_trapdoor",

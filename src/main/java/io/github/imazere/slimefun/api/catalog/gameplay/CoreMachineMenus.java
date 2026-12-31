@@ -39,7 +39,22 @@ public final class CoreMachineMenus {
             registerIo(api, path, title(path));
             count++;
         }
+        for (String path : AUTO_CRAFTERS) {
+            registerAutoCrafter(api, path, title(path));
+            count++;
+        }
         return count;
+    }
+
+    private static void registerAutoCrafter(SlimefunApi api, String path, String title) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        api.menus()
+                .registerPreset(BlockMenuPreset.builder(id)
+                        .title(title)
+                        .rows(6)
+                        .inputSlots(10, 11, 12, 19, 20, 21, 28, 29, 30)
+                        .outputSlots(14)
+                        .build());
     }
 
     private static void registerIo(SlimefunApi api, String path, String title) {
@@ -145,9 +160,6 @@ public final class CoreMachineMenus {
             "crop_growth_accelerator_2",
             "iron_golem_assembler",
             "wither_assembler",
-            "vanilla_auto_crafter",
-            "enhanced_auto_crafter",
-            "armor_auto_crafter",
             "gps_transmitter",
             "gps_transmitter_2",
             "gps_transmitter_3",
@@ -213,4 +225,7 @@ public final class CoreMachineMenus {
             "programmable_android_3_fisherman");
 
     private static final List<String> GPS_MACHINES = List.of("gps_control_panel");
+
+    private static final List<String> AUTO_CRAFTERS =
+            List.of("vanilla_auto_crafter", "enhanced_auto_crafter", "armor_auto_crafter");
 }

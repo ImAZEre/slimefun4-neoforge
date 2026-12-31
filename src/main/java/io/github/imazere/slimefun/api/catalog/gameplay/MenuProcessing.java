@@ -39,6 +39,17 @@ public final class MenuProcessing {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(menu, "menu");
+        List<Integer> inputs = inputSlots(menu);
+        if (inputs.size() >= 9) {
+            List<LogicalItemStack> grid = new ArrayList<>();
+            for (int i = 0; i < 9; i++) {
+                grid.add(menu.get(inputs.get(i)));
+            }
+            Optional<SlimefunRecipe> shaped = recipes.findCrafting(type, grid);
+            if (shaped.isPresent()) {
+                return shaped;
+            }
+        }
         List<LogicalItemStack> offered = nonEmptyInputs(menu);
         if (offered.isEmpty()) {
             return Optional.empty();
@@ -71,11 +82,17 @@ public final class MenuProcessing {
         Objects.requireNonNull(menu, "menu");
         Objects.requireNonNull(ingredients, "ingredients");
         for (RecipeIngredient ingredient : ingredients) {
+            if (ingredient.isEmptySlot()) {
+                continue;
+            }
             if (countMatching(menu, ingredient) < ingredient.count()) {
                 return false;
             }
         }
         for (RecipeIngredient ingredient : ingredients) {
+            if (ingredient.isEmptySlot()) {
+                continue;
+            }
             int remaining = ingredient.count();
             for (int slot : inputSlots(menu)) {
                 if (remaining <= 0) {
@@ -292,6 +309,10 @@ public final class MenuProcessing {
             return false;
         }
         return ingredient.matches(stack.withCount(Math.max(stack.count(), ingredient.count())));
+    }
+
+    public static List<Integer> inputSlotIndices(BlockMenu menu) {
+        return inputSlots(menu);
     }
 
     private static List<Integer> inputSlots(BlockMenu menu) {

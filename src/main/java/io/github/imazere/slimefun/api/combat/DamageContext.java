@@ -1,5 +1,8 @@
 package io.github.imazere.slimefun.api.combat;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,6 +20,7 @@ public final class DamageContext {
     private final DamageType type;
     private float amount;
     private boolean canceled;
+    private final List<SlimefunItemId> wornArmorIds = new ArrayList<>();
 
     public DamageContext(
             UUID attackerId,
@@ -73,5 +77,15 @@ public final class DamageContext {
 
     public void cancel() {
         this.canceled = true;
+    }
+
+    public List<SlimefunItemId> wornArmorIds() {
+        return Collections.unmodifiableList(wornArmorIds);
+    }
+
+    public void addWornArmor(SlimefunItemId pieceId) {
+        if (pieceId != null) {
+            wornArmorIds.add(pieceId);
+        }
     }
 }

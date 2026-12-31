@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Objects;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetBindings;
+import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMachineBehaviors;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMachineMenus;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMaterialBindings;
@@ -15,6 +17,8 @@ import io.github.imazere.slimefun.api.catalog.gameplay.GeoScanBindings;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
+
+import net.minecraft.world.entity.EquipmentSlot;
 
 /**
  * Promotes high-traffic IngredientCatalog seeds into Minecraft BoundItem / BoundBlock /
@@ -49,6 +53,7 @@ public final class CoreGameplayBindings {
         Objects.requireNonNull(api, "api");
         Objects.requireNonNull(bridge, "bridge");
 
+        ArmorSetBindings.register(api);
         CoreMachineBehaviors behaviors = CoreMachineBehaviors.register(api);
         CoreMachineMenus.register(api);
         CoreMultiblockBindings multiblocks = CoreMultiblockBindings.register(api);
@@ -72,6 +77,9 @@ public final class CoreGameplayBindings {
         }
         for (SlimefunItemId id : materials.materialIds()) {
             pack.bindItem(api, bridge, id);
+        }
+        for (SlimefunItemId id : ArmorSetSpec.effectProofIds(api)) {
+            pack.bindArmor(api, bridge, id);
         }
 
         return pack;
@@ -144,6 +152,25 @@ public final class CoreGameplayBindings {
                 .get(id)
                 .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindItem: " + id));
         bridge.bindItem(item);
+        boundItems.add(id);
+    }
+
+    private void bindArmor(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+        if (bridge.isBound(id)) {
+            return;
+        }
+        ArmorSetSpec spec = ArmorSetSpec.get(id).orElseThrow();
+        SlimefunItem item = api.items()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindArmor: " + id));
+        EquipmentSlot slot =
+                switch (spec.slot()) {
+                    case HEAD -> EquipmentSlot.HEAD;
+                    case CHEST -> EquipmentSlot.CHEST;
+                    case LEGS -> EquipmentSlot.LEGS;
+                    case FEET -> EquipmentSlot.FEET;
+                };
+        bridge.registerBoundArmor(api.items(), item, slot);
         boundItems.add(id);
     }
 }

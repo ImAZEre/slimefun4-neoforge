@@ -31,7 +31,7 @@ class CoreItemFidelityTest {
         assertEquals(0, snap.counts().get(Status.MISSING));
         assertTrue(snap.counts().get(Status.FULL) >= 100, "independent FULL after upstream recipe port");
         assertTrue(snap.obtainable() >= 150, "honest survival BFS without harness inflation");
-        assertTrue(snap.counts().get(Status.PARTIAL) > 0, "independent bar expects fillable PARTIAL until world proofs land");
+        assertEquals(0, snap.counts().get(Status.PARTIAL), "independent noGameplay gaps");
     }
 
     @Disabled("Manual audit export")
@@ -47,7 +47,7 @@ class CoreItemFidelityTest {
                 report.noGameplay().size(),
                 report.recipeMismatch().size());
         report.noRecipe().forEach(p -> System.out.println("NO_RECIPE\t" + p));
-        report.notObtainable().stream().sorted().limit(40).forEach(p -> System.out.println("NOT_OBT\t" + p));
+        report.noGameplay().stream().sorted().forEach(p -> System.out.println("NO_GAMEPLAY\t" + p));
     }
 
     @Disabled("Manual audit export — removes 534-line CI stdout spam")

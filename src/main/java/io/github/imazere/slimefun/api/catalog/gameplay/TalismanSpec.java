@@ -106,6 +106,20 @@ public final class TalismanSpec {
         register("magician_talisman", false, false, 100, List.of(), Trigger.ENCHANT);
         register("wizard_talisman", false, false, 60, List.of(), Trigger.ENCHANT);
         register("wise_talisman", false, false, 20, List.of(), Trigger.EXP_GAIN);
+        register(
+                "common_talisman",
+                false,
+                false,
+                30,
+                List.of(effect("minecraft:resistance", 600, 0)),
+                Trigger.INCOMING_DAMAGE);
+        register(
+                "ender_talisman",
+                false,
+                false,
+                40,
+                List.of(effect("minecraft:weakness", 200, 1)),
+                Trigger.OUTGOING_MELEE);
     }
 
     private final SlimefunItemId id;

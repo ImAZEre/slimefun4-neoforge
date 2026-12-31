@@ -40,6 +40,7 @@ public final class CoreMachineBehaviors {
     private final Map<String, IdleMachineLogic> idle = new LinkedHashMap<>();
     private final Map<String, EnhancedFurnaceLogic> furnaces = new LinkedHashMap<>();
     private final Map<SlimefunItemId, RecipeType> processingByMachine = new LinkedHashMap<>();
+    private final Map<SlimefunItemId, ProcessingParams> processingParams = new LinkedHashMap<>();
     private final Map<SlimefunItemId, String> furnaceByMachine = new LinkedHashMap<>();
     private final List<SlimefunItemId> machineIds = new ArrayList<>();
 
@@ -70,6 +71,12 @@ public final class CoreMachineBehaviors {
     public Map<SlimefunItemId, RecipeType> processingByMachine() {
         return Collections.unmodifiableMap(processingByMachine);
     }
+
+    public Map<SlimefunItemId, ProcessingParams> processingParams() {
+        return Collections.unmodifiableMap(processingParams);
+    }
+
+    public record ProcessingParams(long capacity, long energyPerTick, int ticksPerCycle) {}
 
     public Map<SlimefunItemId, String> furnaceByMachine() {
         return Collections.unmodifiableMap(furnaceByMachine);
@@ -928,6 +935,7 @@ public final class CoreMachineBehaviors {
         behaviors.add(prototype);
         machineIds.add(id);
         processingByMachine.put(id, recipeType);
+        processingParams.put(id, new ProcessingParams(capacity, perTick, ticksPerCycle));
 
         final long ept = perTick;
         final int tpc = ticksPerCycle;
