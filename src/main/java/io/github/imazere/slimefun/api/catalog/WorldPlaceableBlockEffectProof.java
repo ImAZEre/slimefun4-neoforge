@@ -29,18 +29,16 @@ public final class WorldPlaceableBlockEffectProof {
             PlaceableBlockBindings.register(api);
             Set<SlimefunItemId> ids = new HashSet<>();
             verifyElevator(api, ids);
-            for (String path :
-                    java.util.List.of(
-                            "broken_spawner",
-                            "reinforced_spawner",
-                            "wither_proof_glass",
-                            "wither_proof_obsidian",
-                            "hardened_glass")) {
-                verifyBlockInteract(api, ids, path);
-            }
             cached = Set.copyOf(ids);
             return cached;
         }
+    }
+
+    public static Set<SlimefunItemId> verifiedElevatorOnly(SlimefunApi api) {
+        PlaceableBlockBindings.register(api);
+        Set<SlimefunItemId> ids = new HashSet<>();
+        verifyElevator(api, ids);
+        return ids;
     }
 
     private static void verifyElevator(SlimefunApi api, Set<SlimefunItemId> ids) {
@@ -56,14 +54,6 @@ public final class WorldPlaceableBlockEffectProof {
             }
         } finally {
             PlaceableBlockBindings.columnWorlds().remove(PROOF_PLAYER);
-        }
-    }
-
-    private static void verifyBlockInteract(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
-        SlimefunItemId blockId = SlimefunItemId.parse("slimefun:" + path);
-        BlockInteractContext ctx = new BlockInteractContext(blockId, PROOF_PLAYER, "proof", 2, 64, 2, true, null);
-        if (api.listeners().dispatchBlockInteract(ctx)) {
-            ids.add(blockId);
         }
     }
 

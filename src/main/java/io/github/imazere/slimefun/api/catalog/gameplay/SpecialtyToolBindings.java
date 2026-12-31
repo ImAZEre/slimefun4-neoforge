@@ -52,8 +52,6 @@ public final class SpecialtyToolBindings {
             registerItemUseGadgets(api);
             registerBows(api);
         registerMotorLike(api);
-        SlimefunItemId barter = SlimefunItemId.parse("slimefun:barter_drop");
-        api.listeners().onItemUse(barter, ctx -> true);
     }
     }
 

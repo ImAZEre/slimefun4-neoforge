@@ -51,7 +51,7 @@ public final class CoreItemFidelity {
     public static GapReport gapReport(SlimefunApi api) {
         Set<SlimefunItemId> roster = upstreamRoster(api);
         Set<SlimefunItemId> obtainable = survivalObtainable(api, roster);
-        Set<SlimefunItemId> effectProof = CoreWorldEffectProofRegistry.effectProofIds(api);
+        Set<SlimefunItemId> effectProof = CoreAuditedWorldEffectProofRegistry.effectProofIds(api);
         List<String> notObtainable = new ArrayList<>();
         List<String> noRecipe = new ArrayList<>();
         List<String> noGameplay = new ArrayList<>();
@@ -131,9 +131,12 @@ public final class CoreItemFidelity {
         return analyze(api, CoreEffectProofRegistry.effectProofIds(api), CoreItemFidelity::independentGameplayOk);
     }
 
-    /** Frozen independent strict bar ({@code CoreWorldEffectProofRegistry}, no harness verifiers). */
+    /** Frozen independent strict bar ({@link CoreAuditedWorldEffectProofRegistry}, audited world proofs). */
     public static Snapshot analyzeIndependentStrict(SlimefunApi api) {
-        return analyze(api, CoreWorldEffectProofRegistry.effectProofIds(api), CoreItemFidelity::independentStrictGameplayOk);
+        return analyze(
+                api,
+                CoreAuditedWorldEffectProofRegistry.effectProofIds(api),
+                CoreItemFidelity::independentStrictGameplayOk);
     }
 
     /** @deprecated Prefer {@link #analyzeProbe()} or {@link #analyzeIndependentStrict()}. */
@@ -228,6 +231,9 @@ public final class CoreItemFidelity {
 
     /** Matches independent confirm “passive stackable” FULL (recipe + honest BFS only). */
     private static boolean isStrictPassiveGameplayPath(String path) {
+        if (requiresActiveGameplayProof(path)) {
+            return false;
+        }
         return isCatalogPassiveMaterial(path);
     }
 

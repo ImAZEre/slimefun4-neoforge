@@ -194,7 +194,7 @@ public final class WorldPlacedMachineEffectProof {
                     Optional<ProcessingConsumerLogic> proc = placed.logic()
                             .flatMap(logic -> logic instanceof ProcessingConsumerLogic pcl ? Optional.of(pcl) : Optional.empty());
                     if (proc.isPresent() && proc.get().crafted() >= 1) {
-                        creditRecipeIngredients(recipe, ids);
+                        ids.add(machineId);
                         any = true;
                         break;
                     }
@@ -221,15 +221,6 @@ public final class WorldPlacedMachineEffectProof {
             }
         }
         return false;
-    }
-
-    private static void creditRecipeIngredients(SlimefunRecipe recipe, Set<SlimefunItemId> ids) {
-        ids.add(recipe.result());
-        for (RecipeIngredient ing : recipe.ingredients()) {
-            if (!ing.isEmptySlot()) {
-                ing.slimefunId().ifPresent(ids::add);
-            }
-        }
     }
 
     private static void verifyArmorAutoCrafterPlaced(SlimefunApi api, Set<SlimefunItemId> ids) {

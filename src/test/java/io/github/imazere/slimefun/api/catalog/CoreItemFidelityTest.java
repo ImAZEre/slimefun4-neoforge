@@ -12,10 +12,12 @@ import io.github.imazere.slimefun.api.catalog.CoreItemFidelity.Status;
 class CoreItemFidelityTest {
     @Test
     void upstreamRecipeGraphAndStrictItemBar() {
-        CoreWorldEffectProofRegistry.clearCachesForTests();
-        SlimefunApi api = SlimefunApi.createDefault();
-        CoreItemFidelity.Snapshot probe = CoreItemFidelity.analyzeProbe(api);
-        CoreItemFidelity.Snapshot strict = CoreItemFidelity.analyzeIndependentStrict(api);
+        CoreAuditedWorldEffectProofRegistry.clearCachesForTests();
+        SlimefunApi apiProbe = SlimefunApi.createDefault();
+        CoreItemFidelity.Snapshot probe = CoreItemFidelity.analyzeProbe(apiProbe);
+        CoreAuditedWorldEffectProofRegistry.clearCachesForTests();
+        SlimefunApi apiStrict = SlimefunApi.createDefault();
+        CoreItemFidelity.Snapshot strict = CoreItemFidelity.analyzeIndependentStrict(apiStrict);
 
         System.out.printf(
                 "CORE_ITEM_FIDELITY probe recipes=%d matcherOk=%d matcherFail=%d obtainable=%d FULL=%d PARTIAL=%d MISSING=%d INTENTIONAL=%d%n",
@@ -44,7 +46,8 @@ class CoreItemFidelityTest {
         assertEquals(35, strict.counts().get(Status.INTENTIONAL));
         assertEquals(0, strict.counts().get(Status.MISSING));
         assertTrue(probe.obtainable() >= 150, "honest survival BFS without harness inflation");
-        assertTrue(strict.counts().get(Status.FULL) >= 129, "independent strict FULL baseline @ d9ea985");
+        assertTrue(strict.counts().get(Status.FULL) >= 324, "audited independent strict baseline @ third confirm");
+        assertTrue(strict.counts().get(Status.PARTIAL) <= 175, "audited independent strict should not regress vs third confirm");
         // Probe PARTIAL/FULL are log-only; authoritative progress is independent_strict (not harness closure).
     }
 
