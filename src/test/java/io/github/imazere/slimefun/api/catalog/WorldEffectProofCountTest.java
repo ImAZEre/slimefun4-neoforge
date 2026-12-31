@@ -12,6 +12,10 @@ class WorldEffectProofCountTest {
         WorldPlacedMachineEffectProof.clearCacheForTests();
         WorldGadgetEffectProof.clearCacheForTests();
         WorldMultiblockEffectProof.clearCacheForTests();
+        WorldArmorCombatProof.clearCacheForTests();
+        WorldTalismanEffectProof.clearCacheForTests();
+        WorldRuneItemEffectProof.clearCacheForTests();
+        WorldToolEffectProof.clearCacheForTests();
         int placed = WorldPlacedMachineEffectProof.verified(api).size();
         int gadgets = WorldGadgetEffectProof.verified(api).size();
         int world = CoreWorldEffectProofRegistry.effectProofIds(api).size();
