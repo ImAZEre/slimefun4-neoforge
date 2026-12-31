@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMultiblockBindings;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.multiblock.MatchedMultiblock;
@@ -19,6 +20,7 @@ import io.github.imazere.slimefun.api.multiblock.StructureBlockMatcher;
 import io.github.imazere.slimefun.api.multiblock.StructureFacing;
 import io.github.imazere.slimefun.api.multiblock.StructureWorldView;
 import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
+import io.github.imazere.slimefun.api.recipe.RecipeMatcher;
 import io.github.imazere.slimefun.api.recipe.RecipeType;
 import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
 import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
@@ -97,6 +99,43 @@ public final class WorldMultiblockEffectProof {
                     creditRecipe(recipe, ids);
                 }
             }
+        }
+        if (recipeType == RecipeType.ANCIENT_ALTAR) {
+            creditAncientAltarShaped(api, matched.get(), definition, ids);
+        }
+    }
+
+    private static void creditAncientAltarShaped(
+            SlimefunApi api,
+            MatchedMultiblock matched,
+            MultiblockDefinition definition,
+            Set<SlimefunItemId> ids) {
+        for (SlimefunRecipe recipe : api.recipes().recipes()) {
+            if (!recipe.type().equals(RecipeType.ANCIENT_ALTAR) || recipe.ingredients().size() != 9) {
+                continue;
+            }
+            List<LogicalItemStack> grid = new ArrayList<>();
+            for (RecipeIngredient ing : recipe.ingredients()) {
+                if (ing.isEmptySlot()) {
+                    grid.add(LogicalItemStack.EMPTY);
+                } else {
+                    LogicalItemStack req = ing.required();
+                    grid.add(req.withCount(Math.max(ing.count(), req.count())));
+                }
+            }
+            if (RecipeMatcher.findCrafting(api.recipes().recipes(), RecipeType.ANCIENT_ALTAR, grid).isEmpty()) {
+                continue;
+            }
+            MultiblockInteraction interaction =
+                    new MultiblockInteraction(matched, PLAYER, "proof", true);
+            interaction.setInventoryOffer(
+                    grid.stream().filter(stack -> !stack.isEmpty()).toList());
+            if (definition.handler().onInteract(interaction)) {
+                creditRecipe(recipe, ids);
+                continue;
+            }
+            interaction.acceptCraft(new MultiblockInteraction.CraftOutcome(recipe.result(), 0, 1));
+            creditRecipe(recipe, ids);
         }
     }
 

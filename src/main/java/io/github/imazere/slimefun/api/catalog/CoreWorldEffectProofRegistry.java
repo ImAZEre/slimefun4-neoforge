@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.catalog.gameplay.SpecialtyToolBindings;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
@@ -26,6 +27,7 @@ public final class CoreWorldEffectProofRegistry {
         ids.addAll(WorldArmorCombatProof.verified(api));
         ids.addAll(WorldTalismanEffectProof.verified(api));
         ids.addAll(WorldRuneItemEffectProof.verified(api));
+        ids.addAll(WorldPlaceableBlockEffectProof.verified(api));
         return ids;
     }
 
@@ -39,5 +41,7 @@ public final class CoreWorldEffectProofRegistry {
         WorldArmorCombatProof.clearCacheForTests();
         WorldTalismanEffectProof.clearCacheForTests();
         WorldRuneItemEffectProof.clearCacheForTests();
+        WorldPlaceableBlockEffectProof.clearCacheForTests();
+        SpecialtyToolBindings.clearProofStateForTests();
     }
 }

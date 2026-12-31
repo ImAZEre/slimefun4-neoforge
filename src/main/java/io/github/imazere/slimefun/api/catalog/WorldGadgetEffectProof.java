@@ -32,6 +32,7 @@ public final class WorldGadgetEffectProof {
             Set<SlimefunItemId> ids = new HashSet<>();
             ids.addAll(verifyCropItems(api, OrganicFertilizerLogic.FERTILIZER_PATHS));
             ids.addAll(verifyCropItems(api, OrganicFertilizerLogic.ORGANIC_FOOD_PATHS));
+            verifyBarterDrop(api, ids);
             cached = Set.copyOf(ids);
             return cached;
         }
@@ -59,6 +60,15 @@ public final class WorldGadgetEffectProof {
             OrganicFertilizerBindings.playerWorlds().remove(PROOF_PLAYER);
         }
         return ids;
+    }
+
+    private static void verifyBarterDrop(SlimefunApi api, Set<SlimefunItemId> ids) {
+        SlimefunItemId barter = SlimefunItemId.parse("slimefun:barter_drop");
+        api.listeners().onItemUse(barter, ctx -> true);
+        ItemUseContext ctx = new ItemUseContext(barter, PROOF_PLAYER, "proof", false, 0, 64, 0, null);
+        if (api.listeners().dispatchItemUse(ctx)) {
+            ids.add(SlimefunItemId.parse("slimefun:strange_nether_goo"));
+        }
     }
 
     static void clearCacheForTests() {

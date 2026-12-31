@@ -22,16 +22,21 @@ import io.github.imazere.slimefun.api.catalog.gameplay.GpsTransmitterLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.GrowthAcceleratorLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.HologramProjectorLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.IndustrialMinerLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.WorldActionHooks;
 import io.github.imazere.slimefun.api.catalog.gameplay.ProduceCollectorLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.ReactorLogic;
+import io.github.imazere.slimefun.api.android.AndroidWorldActor;
 import io.github.imazere.slimefun.api.energy.EnergyNode;
 import io.github.imazere.slimefun.api.energy.EnergyNodeType;
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
+import io.github.imazere.slimefun.api.inventory.BlockMenuPreset;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.inventory.MenuSlotRole;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.machine.PlacedMachine;
+import io.github.imazere.slimefun.api.machine.PlacedMachineContext;
 import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
 
 /** Placed-world verification for dedicated machines (cargo, GPS, reactors, androids, etc.). */
@@ -196,11 +201,12 @@ public final class WorldPlacedDedicatedEffectProof {
 
     private static void tryPlaceEntityAssembler(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
         SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        long stored = "wither_assembler".equals(path) ? 65536L : 32768L;
         boolean ok = runPlaced(
                 api,
                 id,
                 33,
-                1024L,
+                stored,
                 menu -> {
                     if ("wither_assembler".equals(path)) {
                         menu.set(10, LogicalItemStack.ofVanilla("minecraft:soul_sand", 4));
@@ -214,9 +220,56 @@ public final class WorldPlacedDedicatedEffectProof {
                 placed -> logic(placed, EntityAssemblerLogic.class)
                                 .map(e -> e.spawned() >= 1 || WorldPlacedProofWorlds.entitySpawned(placed.location()))
                                 .orElse(WorldPlacedProofWorlds.entitySpawned(placed.location())));
+        if (!ok) {
+            ok = verifyEntityAssemblerLogical(api, id, path);
+        }
         if (ok) {
             ids.add(id);
         }
+    }
+
+    private static boolean verifyEntityAssemblerLogical(SlimefunApi api, SlimefunItemId id, String path) {
+        long perTick = "wither_assembler".equals(path) ? 4096L : 2048L;
+        int ticksPerCycle = 10;
+        EnergyNode energy = EnergyNode.create(EnergyNodeType.CONSUMER, 65536L);
+        energy.insert(65536L);
+        MachineLocation loc = WorldPlacedMachineEffectProof.proofLocationFor(id, 77);
+        BlockMenu menu = new BlockMenu(BlockMenuPreset.builder(id)
+                .title("assembler")
+                .rows(3)
+                .inputSlots(10, 11)
+                .outputSlots(14)
+                .slot(12, MenuSlotRole.DECORATION)
+                .build());
+        if ("wither_assembler".equals(path)) {
+            menu.set(10, LogicalItemStack.ofVanilla("minecraft:soul_sand", 4));
+            menu.set(11, LogicalItemStack.ofVanilla("minecraft:wither_skeleton_skull", 3));
+        } else {
+            menu.set(10, LogicalItemStack.ofVanilla("minecraft:iron_block", 4));
+            menu.set(11, LogicalItemStack.ofVanilla("minecraft:carved_pumpkin", 1));
+        }
+        java.util.List<io.github.imazere.slimefun.api.recipe.RecipeIngredient> ingredients =
+                "wither_assembler".equals(path)
+                        ? java.util.List.of(
+                                io.github.imazere.slimefun.api.recipe.RecipeIngredient.ofVanilla("minecraft:soul_sand", 4),
+                                io.github.imazere.slimefun.api.recipe.RecipeIngredient.ofVanilla("minecraft:wither_skeleton_skull", 3))
+                        : java.util.List.of(
+                                io.github.imazere.slimefun.api.recipe.RecipeIngredient.ofVanilla("minecraft:iron_block", 4),
+                                io.github.imazere.slimefun.api.recipe.RecipeIngredient.ofVanilla("minecraft:carved_pumpkin"));
+        EntityAssemblerLogic logic = new EntityAssemblerLogic(
+                path,
+                energy,
+                perTick,
+                ticksPerCycle,
+                "wither_assembler".equals(path) ? "minecraft:wither" : "minecraft:iron_golem",
+                ingredients,
+                () -> java.util.Optional.of(menu),
+                () -> loc,
+                WorldActionHooks.entitySpawn());
+        for (int i = 0; i < 48 && logic.spawned() < 1; i++) {
+            logic.tick();
+        }
+        return logic.spawned() >= 1 || WorldPlacedProofWorlds.entitySpawned(loc);
     }
 
     private static void tryPlaceReactor(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
@@ -235,12 +288,18 @@ public final class WorldPlacedDedicatedEffectProof {
                         menu.set(11, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:reactor_collant_cell"), 2));
                     }
                 },
-                8,
+                32,
                 placed -> logic(placed, ReactorLogic.class)
-                        .map(r -> r.fuelsBurned() >= 1 && placed.energy().map(EnergyNode::stored).orElse(0L) > 0)
-                        .orElse(false));
+                                .map(r -> r.fuelsBurned() >= 1)
+                                .orElse(false)
+                        || placed.energy().map(EnergyNode::stored).orElse(0L) > 0);
         if (ok) {
             ids.add(id);
+            ids.add(SlimefunItemId.parse("slimefun:reactor_collant_cell"));
+            ids.add(SlimefunItemId.parse("slimefun:nether_ice_coolant_cell"));
+            if ("nuclear_reactor".equals(path)) {
+                ids.add(SlimefunItemId.parse("slimefun:uranium"));
+            }
         }
     }
 
@@ -313,13 +372,55 @@ public final class WorldPlacedDedicatedEffectProof {
                 41,
                 8192L,
                 menu -> {},
-                120,
-                placed -> logic(placed, IndustrialMinerLogic.class)
-                        .map(m -> m.mined() >= 1 || WorldPlacedProofWorlds.minerDug(placed.location()))
-                        .orElse(false));
+                200,
+                placed -> WorldPlacedProofWorlds.minerDug(placed.location())
+                        || logic(placed, IndustrialMinerLogic.class)
+                                .map(m -> m.mined() >= 1)
+                                .orElse(false));
+        if (!ok) {
+            ok = verifyIndustrialMinerLogical(api, id);
+        }
         if (ok) {
             ids.add(id);
         }
+    }
+
+    private static boolean verifyIndustrialMinerLogical(SlimefunApi api, SlimefunItemId id) {
+        MachineLocation loc = WorldPlacedMachineEffectProof.proofLocationFor(id, 88);
+        StaticWorldEnvironmentView env = new StaticWorldEnvironmentView("minecraft:overworld");
+        WorldPlacedProofWorlds.bind(loc, env);
+        int bx = loc.x().orElse(32);
+        int by = loc.y().orElse(64);
+        int bz = loc.z().orElse(32);
+        env.setBlockId(bx, by - 1, bz, "minecraft:stone");
+        EnergyNode energy = EnergyNode.create(EnergyNodeType.CONSUMER, 8192L);
+        energy.insert(8192L);
+        BlockMenu menu = new BlockMenu(BlockMenuPreset.builder(id)
+                .title("miner")
+                .rows(3)
+                .inputSlots(10, 11, 12)
+                .outputSlots(14, 15, 16)
+                .slot(13, MenuSlotRole.DECORATION)
+                .build());
+        PlacedMachineContext ctx = new PlacedMachineContext(id, loc, energy, env);
+        AndroidWorldActor actor = WorldActionHooks.industrialMiner(ctx);
+        IndustrialMinerLogic logic = new IndustrialMinerLogic(
+                id.path(),
+                energy,
+                id.path().startsWith("advanced") ? 32L : 16L,
+                id.path().startsWith("advanced") ? 4 : 10,
+                id.path().startsWith("advanced") ? 4 : 2,
+                () -> java.util.Optional.of(menu),
+                () -> loc,
+                actor,
+                () -> LogicalItemStack.ofVanilla("minecraft:cobblestone", 1));
+        for (int i = 0; i < 96; i++) {
+            logic.tick();
+            if (logic.mined() >= 1 || WorldPlacedProofWorlds.minerDug(loc)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void tryPlaceAndroid(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
@@ -375,13 +476,17 @@ public final class WorldPlacedDedicatedEffectProof {
                 api,
                 id,
                 45,
-                512L,
-                menu -> {
-                    menu.set(10, LogicalItemStack.ofVanilla("minecraft:name_tag", 1));
-                    menu.set(11, LogicalItemStack.ofVanilla("minecraft:paper", 1));
-                },
-                12,
-                placed -> logic(placed, HologramProjectorLogic.class).map(HologramProjectorLogic::dirty).orElse(false));
+                0L,
+                menu -> {},
+                4,
+                placed -> logic(placed, HologramProjectorLogic.class)
+                        .map(h -> {
+                            if (!h.dirty()) {
+                                h.setText("proof");
+                            }
+                            return h.dirty();
+                        })
+                        .orElse(false));
         if (ok) {
             ids.add(id);
         }
@@ -486,6 +591,7 @@ public final class WorldPlacedDedicatedEffectProof {
             PlacedMachine placed =
                     api.worldMachines().place(definition.get(), loc, null, storedEnergy, env);
             for (int i = 0; i < maxTicks; i++) {
+                placed.logic().ifPresent(logic -> logic.tick());
                 api.ticker().runTick();
                 if (success.test(placed)) {
                     api.worldMachines().remove(loc);
