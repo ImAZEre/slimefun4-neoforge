@@ -34,7 +34,8 @@ public final class CoreToolListeners {
             if (isGeoScanner(path)) {
                 // GeoScanBindings registers the scan listener; still bind the item.
             } else if (BackpackSpec.isBackpack(id) || "ender_backpack".equals(path)) {
-                api.listeners().onItemUse(id, context -> true);
+                // BackpackGameEvents opens storage; addon listener must not count as effect proof.
+                api.listeners().onItemUse(id, context -> false);
             } else if (JetpackSpec.isJetpack(id) || JetBootsSpec.isJetBoots(id)) {
                 api.listeners().onItemUse(id, context -> false);
             } else if (TalismanSpec.get(id).isPresent()) {

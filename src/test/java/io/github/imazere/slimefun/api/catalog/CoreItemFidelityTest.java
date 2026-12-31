@@ -16,7 +16,7 @@ class CoreItemFidelityTest {
         CoreItemFidelity.Snapshot snap = CoreItemFidelity.analyze(api);
 
         System.out.printf(
-                "CORE_ITEM_FIDELITY recipes=%d matcherOk=%d matcherFail=%d obtainable=%d FULL=%d PARTIAL=%d MISSING=%d INTENTIONAL=%d%n",
+                "CORE_ITEM_FIDELITY independent recipes=%d matcherOk=%d matcherFail=%d obtainable=%d FULL=%d PARTIAL=%d MISSING=%d INTENTIONAL=%d%n",
                 snap.recipeCount(),
                 snap.matcherOk(),
                 snap.matcherFail(),
@@ -29,10 +29,9 @@ class CoreItemFidelityTest {
         assertEquals(0, snap.matcherFail(), "registry recipes must self-match RecipeMatcher");
         assertEquals(35, snap.counts().get(Status.INTENTIONAL));
         assertEquals(0, snap.counts().get(Status.MISSING));
-        assertTrue(snap.counts().get(Status.FULL) >= 100, "FULL should materially exceed zero after recipe port");
-        assertTrue(snap.obtainable() >= 350, "survival BFS baseline with geo + vanilla crafts");
-        assertTrue(snap.counts().get(Status.PARTIAL) == 0, "no PARTIAL after cluster obtainability closure");
-        assertTrue(snap.counts().get(Status.FULL) >= 490, "FULL after obtainability graph closure");
+        assertTrue(snap.counts().get(Status.FULL) >= 100, "independent FULL after upstream recipe port");
+        assertTrue(snap.obtainable() >= 150, "honest survival BFS without harness inflation");
+        assertTrue(snap.counts().get(Status.PARTIAL) > 0, "independent bar expects fillable PARTIAL until world proofs land");
     }
 
     @Disabled("Manual audit export")

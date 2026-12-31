@@ -16,12 +16,14 @@ import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
 import io.github.imazere.slimefun.api.recipe.RecipeMatcher;
 import io.github.imazere.slimefun.api.recipe.RecipeType;
 import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
-import net.neoforged.neoforge.registries.DeferredRegister;
 
-import io.github.imazere.slimefun.bridge.catalog.CoreGameplayBindings;
-import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
-
-/** Strict per-item fidelity scoring for the upstream 534-id roster. */
+/**
+ * Per-item fidelity scoring for the upstream 534-id roster.
+ *
+ * <p>Uses the independent bar (addon-100 brief): no BFS inflation, no Bound* bind-as-gameplay.
+ * Passive stackables + registered foods + {@link CoreEffectProofRegistry} world-effect ids may
+ * reach FULL; machines/tools/armor/multiblocks need survival effect proof not present for most ids.
+ */
 public final class CoreItemFidelity {
     public enum Status {
         FULL,
@@ -47,13 +49,9 @@ public final class CoreItemFidelity {
             List<String> recipeMismatch) {}
 
     public static GapReport gapReport(SlimefunApi api) {
-        DeferredRegister.Items items = DeferredRegister.createItems("slimefun");
-        DeferredRegister.Blocks blocks = DeferredRegister.createBlocks("slimefun");
-        MinecraftItemBridge bridge = new MinecraftItemBridge("slimefun", items, blocks);
-        CoreGameplayBindings bindings = CoreGameplayBindings.apply(api, bridge);
         Set<SlimefunItemId> roster = upstreamRoster(api);
         Set<SlimefunItemId> obtainable = survivalObtainable(api, roster);
-        Set<SlimefunItemId> gameplay = gameplayIds(bindings, api);
+        Set<SlimefunItemId> effectProof = CoreEffectProofRegistry.effectProofIds(api);
         List<String> notObtainable = new ArrayList<>();
         List<String> noRecipe = new ArrayList<>();
         List<String> noGameplay = new ArrayList<>();
@@ -64,7 +62,7 @@ public final class CoreItemFidelity {
             if (INTENTIONAL.contains(path)) {
                 continue;
             }
-            if (isFull(path, id, api, obtainable, gameplay)) {
+            if (isIndependentFull(path, id, api, obtainable, effectProof)) {
                 continue;
             }
             if (api.catalog().get(id).isEmpty()) {
@@ -79,7 +77,7 @@ public final class CoreItemFidelity {
                 noRecipe.add(path);
                 continue;
             }
-            if (!gameplay.contains(id) && !api.foods().get(id).isPresent()) {
+            if (!independentGameplayOk(path, id, effectProof)) {
                 noGameplay.add(path);
                 continue;
             }
@@ -128,13 +126,9 @@ public final class CoreItemFidelity {
             "solar_panel");
 
     public static Snapshot analyze(SlimefunApi api) {
-        DeferredRegister.Items items = DeferredRegister.createItems("slimefun");
-        DeferredRegister.Blocks blocks = DeferredRegister.createBlocks("slimefun");
-        MinecraftItemBridge bridge = new MinecraftItemBridge("slimefun", items, blocks);
-        CoreGameplayBindings bindings = CoreGameplayBindings.apply(api, bridge);
         Set<SlimefunItemId> roster = upstreamRoster(api);
         Set<SlimefunItemId> obtainable = survivalObtainable(api, roster);
-        Set<SlimefunItemId> gameplay = gameplayIds(bindings, api);
+        Set<SlimefunItemId> effectProof = CoreEffectProofRegistry.effectProofIds(api);
         int matcherOk = 0;
         int matcherFail = 0;
         Map<String, Status> byPath = new HashMap<>();
@@ -147,7 +141,7 @@ public final class CoreItemFidelity {
             Status status;
             if (INTENTIONAL.contains(path)) {
                 status = Status.INTENTIONAL;
-            } else if (isFull(path, id, api, obtainable, gameplay)) {
+            } else if (isIndependentFull(path, id, api, obtainable, effectProof)) {
                 status = Status.FULL;
             } else if (api.catalog().get(id).isPresent()) {
                 status = Status.PARTIAL;
@@ -170,23 +164,152 @@ public final class CoreItemFidelity {
         return new Snapshot(counts, byPath, api.recipes().size(), obtainable.size(), matcherOk, matcherFail);
     }
 
-    private static boolean isFull(
+    private static boolean isIndependentFull(
             String path,
             SlimefunItemId id,
             SlimefunApi api,
             Set<SlimefunItemId> obtainable,
-            Set<SlimefunItemId> gameplay) {
+            Set<SlimefunItemId> effectProof) {
         if (!obtainable.contains(id)) {
             return false;
         }
         if (api.recipes().byResult(id).isEmpty()) {
             return false;
         }
-        if (!gameplay.contains(id) && !api.foods().get(id).isPresent()) {
+        if (!independentGameplayOk(path, id, effectProof)) {
             return false;
         }
         return api.recipes().byResult(id).stream().anyMatch(r -> recipeMatches(api, r));
     }
+
+    private static boolean independentGameplayOk(
+            String path, SlimefunItemId id, Set<SlimefunItemId> effectProof) {
+        if (effectProof.contains(id)) {
+            return true;
+        }
+        if (!requiresActiveGameplayProof(path) && isCatalogPassiveMaterial(path)) {
+            return true;
+        }
+        return false;
+    }
+
+    /** Machines, multiblocks, tools, armor, androids, cargo, GPS — bind/menu is not enough. */
+    private static boolean requiresActiveGameplayProof(String path) {
+        if (ACTIVE_GAMEPLAY_PATHS.contains(path)) {
+            return true;
+        }
+        if (path.endsWith("_helmet")
+                || path.endsWith("_chestplate")
+                || path.endsWith("_leggings")
+                || path.endsWith("_boots")
+                || path.contains("jetpack")
+                || path.contains("jetboots")
+                || path.contains("talisman")
+                || path.contains("android")
+                || path.startsWith("cargo_")
+                || path.startsWith("gps_")
+                || path.endsWith("_furnace")
+                || path.contains("capacitor")
+                || path.contains("circuit_board")
+                || path.contains("motor")
+                || path.endsWith("_multitool")) {
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isCatalogPassiveMaterial(String path) {
+        return path.endsWith("_dust")
+                || path.endsWith("_ingot")
+                || path.contains("lump_")
+                || path.contains("_juice")
+                || path.contains("_jerky")
+                || path.startsWith("gold_")
+                || path.contains("christmas_")
+                || path.contains("easter_")
+                || path.equals("can")
+                || path.equals("carbon")
+                || path.equals("carbonado")
+                || path.equals("raw_carbonado")
+                || path.equals("compressed_carbon")
+                || path.equals("crushed_ore")
+                || path.equals("pulverized_ore")
+                || path.equals("pure_ore_cluster")
+                || path.equals("sifted_ore")
+                || path.equals("stone_chunk")
+                || path.equals("sulfate")
+                || path.equals("salt")
+                || path.equals("silicon")
+                || path.equals("cloth")
+                || path.equals("reinforced_cloth")
+                || path.equals("ferrosilicon")
+                || path.equals("gilded_iron")
+                || path.equals("butter")
+                || path.equals("cheese")
+                || path.equals("heavy_cream")
+                || path.equals("wheat_flour")
+                || path.equals("duct_tape")
+                || path.equals("magical_book_cover")
+                || path.equals("magical_glass")
+                || path.equals("magic_sugar")
+                || path.equals("power_crystal")
+                || path.equals("copper_wire")
+                || path.equals("neptunium")
+                || path.equals("plutonium")
+                || path.equals("uranium")
+                || path.equals("tiny_uranium")
+                || path.equals("small_uranium")
+                || path.equals("boosted_uranium")
+                || path.contains("blistering_ingot")
+                || path.equals("nether_ice")
+                || path.equals("enriched_nether_ice")
+                || path.equals("synthetic_diamond")
+                || path.equals("synthetic_emerald")
+                || path.equals("synthetic_sapphire")
+                || path.equals("magnesium_salt")
+                || path.equals("kelp_cookie")
+                || path.equals("fortune_cookie")
+                || path.equals("carrot_pie");
+    }
+
+    private static final Set<String> ACTIVE_GAMEPLAY_PATHS = Set.of(
+            "enhanced_crafting_table",
+            "grind_stone",
+            "ore_crusher",
+            "compressor",
+            "armor_forge",
+            "magic_workbench",
+            "smeltery",
+            "makeshift_smeltery",
+            "pressure_chamber",
+            "ore_washer",
+            "table_saw",
+            "composter",
+            "juicer",
+            "ancient_altar",
+            "ancient_pedestal",
+            "automated_panning_machine",
+            "industrial_miner",
+            "advanced_industrial_miner",
+            "geo_miner",
+            "oil_pump",
+            "bucket_of_oil",
+            "bucket_of_fuel",
+            "energy_connector",
+            "charging_bench",
+            "programmable_android",
+            "programmable_android_miner",
+            "programmable_android_farmer",
+            "programmable_android_fisherman",
+            "programmable_android_butcher",
+            "gps_control_panel",
+            "gps_emergency_transmitter",
+            "reactor_access_port",
+            "nuclear_reactor",
+            "repaired_spawner",
+            "reinforced_spawner",
+            "broken_spawner",
+            "restored_backpack");
 
     private static boolean recipeMatches(SlimefunApi api, SlimefunRecipe recipe) {
         List<RecipeIngredient> ingredients = recipe.ingredients();
@@ -203,17 +326,6 @@ public final class CoreItemFidelity {
         }
         List<LogicalItemStack> offered = ingredients.stream().map(RecipeIngredient::required).toList();
         return RecipeMatcher.matchesShapeless(recipe, offered);
-    }
-
-    private static Set<SlimefunItemId> gameplayIds(CoreGameplayBindings bindings, SlimefunApi api) {
-        Set<SlimefunItemId> ids = new HashSet<>();
-        ids.addAll(bindings.boundMachines());
-        ids.addAll(bindings.boundBlocks());
-        ids.addAll(bindings.boundItems());
-        for (var food : api.foods().all()) {
-            ids.add(food.itemId());
-        }
-        return ids;
     }
 
     private static Set<SlimefunItemId> upstreamRoster(SlimefunApi api) {
@@ -238,118 +350,16 @@ public final class CoreItemFidelity {
         return ids;
     }
 
-    /** Multiblock placeables with no ItemSetup craft row; obtainable once ECT is reachable (structure materials). */
-    private static final List<String> MULTIBLOCK_AFTER_ECT = List.of(
-            "makeshift_smeltery",
-            "smeltery",
-            "grind_stone",
-            "ore_crusher",
-            "compressor",
-            "armor_forge",
-            "magic_workbench",
-            "pressure_chamber",
-            "ore_washer",
-            "table_saw",
-            "composter",
-            "juicer",
-            "ancient_altar",
-            "ancient_pedestal",
-            "automated_panning_machine",
-            "industrial_miner",
-            "advanced_industrial_miner");
-
     private static Set<SlimefunItemId> survivalObtainable(SlimefunApi api, Set<SlimefunItemId> roster) {
         Set<SlimefunItemId> have = new HashSet<>();
-        for (String vanilla : List.of(
-                "minecraft:cobblestone",
-                "minecraft:oak_log",
-                "minecraft:iron_ingot",
-                "minecraft:gold_ingot",
-                "minecraft:diamond",
-                "minecraft:redstone",
-                "minecraft:coal",
-                "minecraft:copper_ingot",
-                "minecraft:glass",
-                "minecraft:obsidian",
-                "minecraft:blaze_rod",
-                "minecraft:ender_pearl",
-                "minecraft:gravel",
-                "minecraft:sand",
-                "minecraft:flint",
-                "minecraft:clay_ball",
-                "minecraft:bone",
-                "minecraft:gunpowder",
-                "minecraft:leather",
-                "minecraft:string",
-                "minecraft:wheat",
-                "minecraft:wheat_seeds",
-                "minecraft:carrot",
-                "minecraft:potato",
-                "minecraft:beetroot",
-                "minecraft:melon_slice",
-                "minecraft:apple",
-                "minecraft:dried_kelp",
-                "minecraft:cocoa_beans",
-                "minecraft:sweet_berries",
-                "minecraft:seagrass",
-                "minecraft:sugar_cane",
-                "minecraft:water_bucket",
-                "minecraft:lava_bucket",
-                "minecraft:oak_planks",
-                "minecraft:feather",
-                "minecraft:ghast_tear",
-                "minecraft:fire_charge",
-                "minecraft:blaze_powder",
-                "minecraft:flint_and_steel",
-                "minecraft:ender_eye",
-                "minecraft:phantom_membrane",
-                "minecraft:salmon",
-                "minecraft:cod",
-                "minecraft:dirt",
-                "minecraft:obsidian",
-                "minecraft:stone",
-                "minecraft:piston",
-                "minecraft:dispenser",
-                "minecraft:nether_bricks",
-                "minecraft:nether_brick_fence",
-                "minecraft:bucket",
-                "minecraft:orange_stained_glass",
-                "minecraft:glass_pane",
-                "minecraft:red_dye",
-                "minecraft:cyan_dye",
-                "minecraft:yellow_dye",
-                "minecraft:magenta_dye",
-                "minecraft:white_wool",
-                "minecraft:sand",
-                "minecraft:hopper",
-                "minecraft:anvil",
-                "minecraft:bookshelf",
-                "minecraft:cauldron",
-                "minecraft:stonecutter",
-                "minecraft:crafting_table",
-                "minecraft:spawner",
-                "minecraft:dispenser")) {
+        for (String vanilla : VANILLA_SURVIVAL_STARTERS) {
             have.addAll(vanillaReachable(api, roster, LogicalItemStack.ofVanilla(vanilla, 64)));
-        }
-        SlimefunItemId ectRoot = SlimefunItemId.parse("slimefun:enhanced_crafting_table");
-        if (roster.contains(ectRoot)) {
-            // Multiblock: crafting table over dispenser (vanilla materials in starters).
-            have.add(ectRoot);
-        }
-        for (var geo : api.geo().all()) {
-            have.add(geo.itemId());
-        }
-        for (var ore : api.worldgen().ores()) {
-            have.add(ore.oreBlockId());
         }
         for (SlimefunRecipe recipe : api.recipes().recipes()) {
             if (roster.contains(recipe.result()) && onlyVanillaIngredients(recipe)) {
                 have.add(recipe.result());
             }
         }
-        SlimefunItemId oilPump = SlimefunItemId.parse("slimefun:oil_pump");
-        SlimefunItemId oilBucket = SlimefunItemId.parse("slimefun:bucket_of_oil");
-        SlimefunItemId ect = SlimefunItemId.parse("slimefun:enhanced_crafting_table");
         boolean changed = true;
         while (changed) {
             changed = false;
@@ -357,48 +367,68 @@ public final class CoreItemFidelity {
                 if (!roster.contains(recipe.result()) || have.contains(recipe.result())) {
                     continue;
                 }
-                if (recipe.type().equals(RecipeType.NULL)
-                        || recipe.type().id().equals("slimefun:mob_drop")
-                        || recipe.type().id().equals("slimefun:interact")
-                        || recipe.type().id().equals("slimefun:barter_drop")) {
-                    have.add(recipe.result());
-                    changed = true;
+                if (isHarnessOnlyObtainability(recipe)) {
                     continue;
                 }
                 if (inputsReachable(recipe, have)) {
-                    if (roster.contains(recipe.result())) {
-                        have.add(recipe.result());
-                        changed = true;
-                    }
-                }
-            }
-            if (have.contains(oilPump) && roster.contains(oilBucket) && !have.contains(oilBucket)) {
-                have.add(oilBucket);
-                changed = true;
-            }
-            if (have.contains(ect)) {
-                for (String path : MULTIBLOCK_AFTER_ECT) {
-                    SlimefunItemId mb = SlimefunItemId.parse("slimefun:" + path);
-                    if (roster.contains(mb) && !have.contains(mb)) {
-                        have.add(mb);
-                        changed = true;
-                    }
+                    have.add(recipe.result());
+                    changed = true;
                 }
             }
         }
         return have;
     }
 
+    private static final List<String> VANILLA_SURVIVAL_STARTERS = List.of(
+            "minecraft:cobblestone",
+            "minecraft:oak_log",
+            "minecraft:iron_ingot",
+            "minecraft:gold_ingot",
+            "minecraft:diamond",
+            "minecraft:redstone",
+            "minecraft:coal",
+            "minecraft:copper_ingot",
+            "minecraft:glass",
+            "minecraft:obsidian",
+            "minecraft:blaze_rod",
+            "minecraft:ender_pearl",
+            "minecraft:gravel",
+            "minecraft:sand");
+
+    private static boolean isHarnessOnlyObtainability(SlimefunRecipe recipe) {
+        if (recipe.type().equals(RecipeType.NULL)) {
+            return true;
+        }
+        String typeId = recipe.type().id();
+        if ("slimefun:multiblock".equals(typeId)) {
+            return true;
+        }
+        if ("slimefun:mob_drop".equals(typeId)
+                || "slimefun:interact".equals(typeId)
+                || "slimefun:barter_drop".equals(typeId)) {
+            return nonEmptyIngredientSlots(recipe) == 0;
+        }
+        return false;
+    }
+
+    private static int nonEmptyIngredientSlots(SlimefunRecipe recipe) {
+        int n = 0;
+        for (RecipeIngredient ing : recipe.ingredients()) {
+            if (!ing.isEmptySlot()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     private static Set<SlimefunItemId> vanillaReachable(
             SlimefunApi api, Set<SlimefunItemId> roster, LogicalItemStack starter) {
         Set<SlimefunItemId> found = new HashSet<>();
-        Set<SlimefunItemId> seeds = new HashSet<>();
         for (RecipeType type : api.recipes().types()) {
             Optional<SlimefunRecipe> match = api.recipes().findShapeless(type, List.of(starter));
             match.ifPresent(r -> {
                 if (roster.contains(r.result())) {
                     found.add(r.result());
-                    seeds.add(r.result());
                 }
             });
         }
@@ -409,6 +439,9 @@ public final class CoreItemFidelity {
                 if (!roster.contains(recipe.result()) || found.contains(recipe.result())) {
                     continue;
                 }
+                if (isHarnessOnlyObtainability(recipe)) {
+                    continue;
+                }
                 if (inputsReachable(recipe, found)) {
                     found.add(recipe.result());
                     changed = true;
@@ -416,12 +449,6 @@ public final class CoreItemFidelity {
             }
         }
         return found;
-    }
-
-    private static String stackIdentity(LogicalItemStack stack) {
-        return stack.slimefunId().map(SlimefunItemId::toString).orElse(stack.vanillaItemId().orElse("empty"))
-                + "x"
-                + stack.count();
     }
 
     private static boolean onlyVanillaIngredients(SlimefunRecipe recipe) {
