@@ -971,6 +971,12 @@ public final class CoreFeatureSeeds {
                             geoMiner,
                             RecipeIngredient.ofSlimefun(resource.itemId())));
         }
+        // Oil pump display recipe (upstream {@link OilPump#getDisplayRecipes()}).
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("bucket_of_oil"),
+                        RecipeType.MACHINE,
+                        RecipeIngredient.ofVanilla("minecraft:bucket")));
     }
 
     private static SlimefunItemId id(String path) {

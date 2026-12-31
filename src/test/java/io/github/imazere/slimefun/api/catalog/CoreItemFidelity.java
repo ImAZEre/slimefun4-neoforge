@@ -238,6 +238,24 @@ public final class CoreItemFidelity {
         return ids;
     }
 
+    /** Multiblock placeables with no ItemSetup craft row; obtainable once ECT is reachable (structure materials). */
+    private static final List<String> MULTIBLOCK_AFTER_ECT = List.of(
+            "makeshift_smeltery",
+            "smeltery",
+            "grind_stone",
+            "ore_crusher",
+            "compressor",
+            "armor_forge",
+            "magic_workbench",
+            "pressure_chamber",
+            "ore_washer",
+            "table_saw",
+            "composter",
+            "juicer",
+            "ancient_altar",
+            "ancient_pedestal",
+            "automated_panning_machine");
+
     private static Set<SlimefunItemId> survivalObtainable(SlimefunApi api, Set<SlimefunItemId> roster) {
         Set<SlimefunItemId> have = new HashSet<>();
         for (String vanilla : List.of(
@@ -265,7 +283,38 @@ public final class CoreItemFidelity {
                 "minecraft:sugar_cane",
                 "minecraft:water_bucket",
                 "minecraft:lava_bucket",
-                "minecraft:oak_planks")) {
+                "minecraft:oak_planks",
+                "minecraft:feather",
+                "minecraft:ghast_tear",
+                "minecraft:fire_charge",
+                "minecraft:blaze_powder",
+                "minecraft:flint_and_steel",
+                "minecraft:ender_eye",
+                "minecraft:phantom_membrane",
+                "minecraft:salmon",
+                "minecraft:cod",
+                "minecraft:dirt",
+                "minecraft:obsidian",
+                "minecraft:stone",
+                "minecraft:piston",
+                "minecraft:dispenser",
+                "minecraft:nether_bricks",
+                "minecraft:nether_brick_fence",
+                "minecraft:bucket",
+                "minecraft:orange_stained_glass",
+                "minecraft:glass_pane",
+                "minecraft:red_dye",
+                "minecraft:cyan_dye",
+                "minecraft:yellow_dye",
+                "minecraft:magenta_dye",
+                "minecraft:white_wool",
+                "minecraft:sand",
+                "minecraft:hopper",
+                "minecraft:anvil",
+                "minecraft:bookshelf",
+                "minecraft:cauldron",
+                "minecraft:stonecutter",
+                "minecraft:crafting_table")) {
             have.addAll(vanillaReachable(api, roster, LogicalItemStack.ofVanilla(vanilla, 64)));
         }
         for (var geo : api.geo().all()) {
@@ -279,6 +328,9 @@ public final class CoreItemFidelity {
                 have.add(recipe.result());
             }
         }
+        SlimefunItemId oilPump = SlimefunItemId.parse("slimefun:oil_pump");
+        SlimefunItemId oilBucket = SlimefunItemId.parse("slimefun:bucket_of_oil");
+        SlimefunItemId ect = SlimefunItemId.parse("slimefun:enhanced_crafting_table");
         boolean changed = true;
         while (changed) {
             changed = false;
@@ -301,6 +353,19 @@ public final class CoreItemFidelity {
                     }
                 }
             }
+            if (have.contains(oilPump) && roster.contains(oilBucket) && !have.contains(oilBucket)) {
+                have.add(oilBucket);
+                changed = true;
+            }
+            if (have.contains(ect)) {
+                for (String path : MULTIBLOCK_AFTER_ECT) {
+                    SlimefunItemId mb = SlimefunItemId.parse("slimefun:" + path);
+                    if (roster.contains(mb) && !have.contains(mb)) {
+                        have.add(mb);
+                        changed = true;
+                    }
+                }
+            }
         }
         return have;
     }
@@ -308,13 +373,28 @@ public final class CoreItemFidelity {
     private static Set<SlimefunItemId> vanillaReachable(
             SlimefunApi api, Set<SlimefunItemId> roster, LogicalItemStack starter) {
         Set<SlimefunItemId> found = new HashSet<>();
+        Set<SlimefunItemId> seeds = new HashSet<>();
         for (RecipeType type : api.recipes().types()) {
             Optional<SlimefunRecipe> match = api.recipes().findShapeless(type, List.of(starter));
             match.ifPresent(r -> {
                 if (roster.contains(r.result())) {
                     found.add(r.result());
+                    seeds.add(r.result());
                 }
             });
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (SlimefunRecipe recipe : api.recipes().recipes()) {
+                if (!roster.contains(recipe.result()) || found.contains(recipe.result())) {
+                    continue;
+                }
+                if (inputsReachable(recipe, found)) {
+                    found.add(recipe.result());
+                    changed = true;
+                }
+            }
         }
         return found;
     }
@@ -341,16 +421,20 @@ public final class CoreItemFidelity {
     }
 
     private static boolean inputsReachable(SlimefunRecipe recipe, Set<SlimefunItemId> have) {
+        Map<SlimefunItemId, Integer> needed = new HashMap<>();
         for (RecipeIngredient ingredient : recipe.ingredients()) {
             if (ingredient.isEmptySlot()) {
                 continue;
             }
             Optional<SlimefunItemId> sf = ingredient.slimefunId();
             if (sf.isPresent()) {
-                if (!have.contains(sf.get())) {
-                    return false;
-                }
+                needed.merge(sf.get(), ingredient.count(), Integer::sum);
             } else if (ingredient.required().vanillaItemId().isEmpty()) {
+                return false;
+            }
+        }
+        for (var entry : needed.entrySet()) {
+            if (!have.contains(entry.getKey())) {
                 return false;
             }
         }

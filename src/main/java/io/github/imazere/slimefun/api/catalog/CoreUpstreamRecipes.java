@@ -12,6 +12,26 @@ public final class CoreUpstreamRecipes {
 
     public static void registerAll(SlimefunApi api) {
         registerRecipeFamilies(api);
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_air"), RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:feather"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
+                RecipeIngredient.ofVanilla("minecraft:feather"),
+                RecipeIngredient.ofVanilla("minecraft:ghast_tear"),
+                RecipeIngredient.ofSlimefun(id("blank_rune")),
+                RecipeIngredient.ofVanilla("minecraft:ghast_tear"),
+                RecipeIngredient.ofVanilla("minecraft:feather"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
+                RecipeIngredient.ofVanilla("minecraft:feather")));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_earth"), RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:dirt"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
+                RecipeIngredient.ofVanilla("minecraft:stone"),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofSlimefun(id("blank_rune")),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofVanilla("minecraft:stone"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
+                RecipeIngredient.ofVanilla("minecraft:dirt")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_enchantment"), RecipeType.ANCIENT_ALTAR,
                 RecipeIngredient.ofSlimefun(id("magic_lump_3")),
                 RecipeIngredient.ofSlimefun(id("magical_glass")),
@@ -22,6 +42,46 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofSlimefun(id("magic_lump_3")),
                 RecipeIngredient.ofSlimefun(id("magical_glass")),
                 RecipeIngredient.ofSlimefun(id("magic_lump_3"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_ender"), RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:ender_pearl"),
+                RecipeIngredient.ofSlimefun(id("ender_lump_3")),
+                RecipeIngredient.ofVanilla("minecraft:ender_pearl"),
+                RecipeIngredient.ofVanilla("minecraft:ender_eye"),
+                RecipeIngredient.ofSlimefun(id("blank_rune")),
+                RecipeIngredient.ofVanilla("minecraft:ender_eye"),
+                RecipeIngredient.ofVanilla("minecraft:ender_pearl"),
+                RecipeIngredient.ofSlimefun(id("ender_lump_3")),
+                RecipeIngredient.ofVanilla("minecraft:ender_pearl")));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_fire"), RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:fire_charge"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
+                RecipeIngredient.ofVanilla("minecraft:fire_charge"),
+                RecipeIngredient.ofVanilla("minecraft:blaze_powder"),
+                RecipeIngredient.ofSlimefun(id("ancient_rune_earth")),
+                RecipeIngredient.ofVanilla("minecraft:flint_and_steel"),
+                RecipeIngredient.ofVanilla("minecraft:fire_charge"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
+                RecipeIngredient.ofVanilla("minecraft:fire_charge")));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_lightning"), RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_3")),
+                RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
+                RecipeIngredient.ofSlimefun(id("ancient_rune_air")),
+                RecipeIngredient.ofVanilla("minecraft:phantom_membrane"),
+                RecipeIngredient.ofSlimefun(id("ancient_rune_water")),
+                RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_3")),
+                RecipeIngredient.ofVanilla("minecraft:iron_ingot")));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_rainbow"), RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:red_dye"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_3")),
+                RecipeIngredient.ofVanilla("minecraft:cyan_dye"),
+                RecipeIngredient.ofVanilla("minecraft:white_wool"),
+                RecipeIngredient.ofSlimefun(id("ancient_rune_ender")),
+                RecipeIngredient.ofVanilla("minecraft:white_wool"),
+                RecipeIngredient.ofVanilla("minecraft:yellow_dye"),
+                RecipeIngredient.ofSlimefun(id("ender_lump_3")),
+                RecipeIngredient.ofVanilla("minecraft:magenta_dye")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_soulbound"), RecipeType.ANCIENT_ALTAR,
                 RecipeIngredient.ofSlimefun(id("magic_lump_3")),
                 RecipeIngredient.ofSlimefun(id("essence_of_afterlife")),
@@ -42,6 +102,26 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofVanilla("minecraft:crying_obsidian"),
                 RecipeIngredient.ofSlimefun(id("magical_glass")),
                 RecipeIngredient.ofSlimefun(id("magic_lump_3"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("ancient_rune_water"), RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:salmon"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
+                RecipeIngredient.ofVanilla("minecraft:water_bucket"),
+                RecipeIngredient.ofVanilla("minecraft:sand"),
+                RecipeIngredient.ofSlimefun(id("blank_rune")),
+                RecipeIngredient.ofVanilla("minecraft:sand"),
+                RecipeIngredient.ofVanilla("minecraft:water_bucket"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
+                RecipeIngredient.ofVanilla("minecraft:cod")));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("blank_rune"), RecipeType.ANCIENT_ALTAR,
+                RecipeIngredient.ofVanilla("minecraft:stone"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
+                RecipeIngredient.ofVanilla("minecraft:stone"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
+                RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
+                RecipeIngredient.ofVanilla("minecraft:stone"),
+                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
+                RecipeIngredient.ofVanilla("minecraft:stone")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("elytra_scale"), RecipeType.ANCIENT_ALTAR,
                 RecipeIngredient.ofSlimefun(id("ender_lump_3")),
                 RecipeIngredient.ofSlimefun(id("ancient_rune_air")),
@@ -692,78 +772,6 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofSlimefun(id("rainbow_leather")),
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.ofSlimefun(id("rainbow_leather"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("damascus_steel_ingot")),
-                RecipeIngredient.ofSlimefun(id("hardened_metal_ingot")),
-                RecipeIngredient.ofSlimefun(id("corinthian_bronze_ingot")),
-                RecipeIngredient.ofSlimefun(id("solder_ingot")),
-                RecipeIngredient.ofSlimefun(id("billon_ingot")),
-                RecipeIngredient.ofSlimefun(id("gold_24k")),
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("damascus_steel_ingot")),
-                RecipeIngredient.ofSlimefun(id("duralumin_ingot")),
-                RecipeIngredient.ofSlimefun(id("compressed_carbon")),
-                RecipeIngredient.ofSlimefun(id("aluminum_bronze_ingot")),
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("steel_ingot")),
-                RecipeIngredient.ofSlimefun(id("iron_dust")),
-                RecipeIngredient.ofSlimefun(id("carbon")),
-                RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("iron_dust")),
-                RecipeIngredient.ofSlimefun(id("carbon")),
-                RecipeIngredient.ofVanilla("minecraft:iron_ingot")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("copper_dust")),
-                RecipeIngredient.ofSlimefun(id("tin_dust")),
-                RecipeIngredient.ofSlimefun(id("copper_ingot"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("aluminum_dust")),
-                RecipeIngredient.ofSlimefun(id("copper_dust")),
-                RecipeIngredient.ofSlimefun(id("aluminum_ingot"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("silver_dust")),
-                RecipeIngredient.ofSlimefun(id("copper_dust")),
-                RecipeIngredient.ofSlimefun(id("silver_ingot"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("copper_dust")),
-                RecipeIngredient.ofSlimefun(id("zinc_dust")),
-                RecipeIngredient.ofSlimefun(id("copper_ingot"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("aluminum_dust")),
-                RecipeIngredient.ofSlimefun(id("brass_ingot")),
-                RecipeIngredient.ofSlimefun(id("aluminum_ingot"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("aluminum_dust")),
-                RecipeIngredient.ofSlimefun(id("bronze_ingot")),
-                RecipeIngredient.ofSlimefun(id("aluminum_ingot"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("silver_dust")),
-                RecipeIngredient.ofSlimefun(id("gold_dust")),
-                RecipeIngredient.ofSlimefun(id("copper_dust")),
-                RecipeIngredient.ofSlimefun(id("bronze_ingot")),
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_boots"), RecipeType.ARMOR_FORGE,
-                RecipeIngredient.ofSlimefun(id("lead_dust")),
-                RecipeIngredient.ofSlimefun(id("tin_dust")),
-                RecipeIngredient.ofSlimefun(id("lead_ingot"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("rainbow_chestplate"), RecipeType.ARMOR_FORGE,
                 RecipeIngredient.ofSlimefun(id("rainbow_leather")),
                 RecipeIngredient.EMPTY_SLOT,
@@ -2546,86 +2554,6 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.ofSlimefun(id("electric_motor")),
                 RecipeIngredient.EMPTY_SLOT));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_butcher"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:stone"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
-                RecipeIngredient.ofVanilla("minecraft:stone"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
-                RecipeIngredient.ofVanilla("minecraft:obsidian"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
-                RecipeIngredient.ofVanilla("minecraft:stone"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
-                RecipeIngredient.ofVanilla("minecraft:stone")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_butcher"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:feather"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
-                RecipeIngredient.ofVanilla("minecraft:feather"),
-                RecipeIngredient.ofVanilla("minecraft:ghast_tear"),
-                RecipeIngredient.ofSlimefun(id("blank_rune")),
-                RecipeIngredient.ofVanilla("minecraft:ghast_tear"),
-                RecipeIngredient.ofVanilla("minecraft:feather"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
-                RecipeIngredient.ofVanilla("minecraft:feather")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_butcher"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:dirt"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
-                RecipeIngredient.ofVanilla("minecraft:stone"),
-                RecipeIngredient.ofVanilla("minecraft:obsidian"),
-                RecipeIngredient.ofSlimefun(id("blank_rune")),
-                RecipeIngredient.ofVanilla("minecraft:obsidian"),
-                RecipeIngredient.ofVanilla("minecraft:stone"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_1")),
-                RecipeIngredient.ofVanilla("minecraft:dirt")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_butcher"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:fire_charge"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
-                RecipeIngredient.ofVanilla("minecraft:fire_charge"),
-                RecipeIngredient.ofVanilla("minecraft:blaze_powder"),
-                RecipeIngredient.ofSlimefun(id("ancient_rune_earth")),
-                RecipeIngredient.ofVanilla("minecraft:flint_and_steel"),
-                RecipeIngredient.ofVanilla("minecraft:fire_charge"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
-                RecipeIngredient.ofVanilla("minecraft:fire_charge")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_butcher"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:salmon"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
-                RecipeIngredient.ofVanilla("minecraft:water_bucket"),
-                RecipeIngredient.ofVanilla("minecraft:sand"),
-                RecipeIngredient.ofSlimefun(id("blank_rune")),
-                RecipeIngredient.ofVanilla("minecraft:sand"),
-                RecipeIngredient.ofVanilla("minecraft:water_bucket"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
-                RecipeIngredient.ofVanilla("minecraft:cod")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_butcher"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:ender_pearl"),
-                RecipeIngredient.ofSlimefun(id("ender_lump_3")),
-                RecipeIngredient.ofVanilla("minecraft:ender_pearl"),
-                RecipeIngredient.ofVanilla("minecraft:ender_eye"),
-                RecipeIngredient.ofSlimefun(id("blank_rune")),
-                RecipeIngredient.ofVanilla("minecraft:ender_eye"),
-                RecipeIngredient.ofVanilla("minecraft:ender_pearl"),
-                RecipeIngredient.ofSlimefun(id("ender_lump_3")),
-                RecipeIngredient.ofVanilla("minecraft:ender_pearl")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_butcher"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_3")),
-                RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
-                RecipeIngredient.ofSlimefun(id("ancient_rune_air")),
-                RecipeIngredient.ofVanilla("minecraft:phantom_membrane"),
-                RecipeIngredient.ofSlimefun(id("ancient_rune_water")),
-                RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_3")),
-                RecipeIngredient.ofVanilla("minecraft:iron_ingot")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_butcher"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:red_dye"),
-                RecipeIngredient.ofSlimefun(id("magic_lump_3")),
-                RecipeIngredient.ofVanilla("minecraft:cyan_dye"),
-                RecipeIngredient.ofVanilla("minecraft:white_wool"),
-                RecipeIngredient.ofSlimefun(id("ancient_rune_ender")),
-                RecipeIngredient.ofVanilla("minecraft:white_wool"),
-                RecipeIngredient.ofVanilla("minecraft:yellow_dye"),
-                RecipeIngredient.ofSlimefun(id("ender_lump_3")),
-                RecipeIngredient.ofVanilla("minecraft:magenta_dye")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("programmable_android_3_fisherman"), RecipeType.ENHANCED_CRAFTING_TABLE,
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT,
@@ -3572,15 +3500,63 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofVanilla("minecraft:magma_block")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("tiny_uranium"), RecipeType.ORE_CRUSHER,
                 RecipeIngredient.ofSlimefun(id("pure_ore_cluster"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("aluminum_brass_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("aluminum_dust")),
+                RecipeIngredient.ofSlimefun(id("brass_ingot")),
+                RecipeIngredient.ofSlimefun(id("aluminum_ingot"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("aluminum_bronze_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("aluminum_dust")),
+                RecipeIngredient.ofSlimefun(id("bronze_ingot")),
+                RecipeIngredient.ofSlimefun(id("aluminum_ingot"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("aluminum_ingot"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("aluminum_dust"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("billon_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("silver_dust")),
+                RecipeIngredient.ofSlimefun(id("copper_dust")),
+                RecipeIngredient.ofSlimefun(id("silver_ingot"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("brass_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("copper_dust")),
+                RecipeIngredient.ofSlimefun(id("zinc_dust")),
+                RecipeIngredient.ofSlimefun(id("copper_ingot"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("bronze_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("copper_dust")),
+                RecipeIngredient.ofSlimefun(id("tin_dust")),
+                RecipeIngredient.ofSlimefun(id("copper_ingot"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("christmas_caramel"), RecipeType.SMELTERY,
                 RecipeIngredient.ofVanilla("minecraft:sugar"),
                 RecipeIngredient.ofVanilla("minecraft:sugar")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("christmas_hot_chocolate"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("christmas_chocolate_milk"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("cobalt_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("iron_dust")),
+                RecipeIngredient.ofSlimefun(id("copper_dust")),
+                RecipeIngredient.ofSlimefun(id("nickel_ingot"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("copper_ingot"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("copper_dust"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("corinthian_bronze_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("silver_dust")),
+                RecipeIngredient.ofSlimefun(id("gold_dust")),
+                RecipeIngredient.ofSlimefun(id("copper_dust")),
+                RecipeIngredient.ofSlimefun(id("bronze_ingot")),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("damascus_steel_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("steel_ingot")),
+                RecipeIngredient.ofSlimefun(id("iron_dust")),
+                RecipeIngredient.ofSlimefun(id("carbon")),
+                RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("duralumin_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("aluminum_dust")),
+                RecipeIngredient.ofSlimefun(id("copper_dust")),
+                RecipeIngredient.ofSlimefun(id("aluminum_ingot"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("ferrosilicon"), RecipeType.SMELTERY,
                 RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
                 RecipeIngredient.ofSlimefun(id("iron_dust")),
@@ -3620,6 +3596,16 @@ public final class CoreUpstreamRecipes {
         api.recipes().register(SlimefunRecipe.ofIngredients(id("gold_8k"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("gold_dust")),
                 RecipeIngredient.ofSlimefun(id("gold_6k"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("hardened_metal_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("damascus_steel_ingot")),
+                RecipeIngredient.ofSlimefun(id("duralumin_ingot")),
+                RecipeIngredient.ofSlimefun(id("compressed_carbon")),
+                RecipeIngredient.ofSlimefun(id("aluminum_bronze_ingot")),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("lead_ingot"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("lead_dust"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("magnesium_ingot"), RecipeType.SMELTERY,
@@ -3634,18 +3620,14 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("raw_carbonado"), RecipeType.SMELTERY,
-                RecipeIngredient.ofSlimefun(id("synthetic_diamond")),
-                RecipeIngredient.ofSlimefun(id("carbon_chunk")),
-                RecipeIngredient.ofVanilla("minecraft:glass_pane")));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("raw_carbonado"), RecipeType.SMELTERY,
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("nickel_ingot"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("iron_dust")),
                 RecipeIngredient.ofVanilla("minecraft:iron_ingot"),
                 RecipeIngredient.ofSlimefun(id("copper_dust"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("raw_carbonado"), RecipeType.SMELTERY,
-                RecipeIngredient.ofSlimefun(id("iron_dust")),
-                RecipeIngredient.ofSlimefun(id("copper_dust")),
-                RecipeIngredient.ofSlimefun(id("nickel_ingot"))));
+                RecipeIngredient.ofSlimefun(id("synthetic_diamond")),
+                RecipeIngredient.ofSlimefun(id("carbon_chunk")),
+                RecipeIngredient.ofVanilla("minecraft:glass_pane")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("redstone_alloy"), RecipeType.SMELTERY,
                 RecipeIngredient.ofVanilla("minecraft:redstone"),
                 RecipeIngredient.ofVanilla("minecraft:redstone_block"),
@@ -3656,10 +3638,28 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("reinforced_alloy_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("damascus_steel_ingot")),
+                RecipeIngredient.ofSlimefun(id("hardened_metal_ingot")),
+                RecipeIngredient.ofSlimefun(id("corinthian_bronze_ingot")),
+                RecipeIngredient.ofSlimefun(id("solder_ingot")),
+                RecipeIngredient.ofSlimefun(id("billon_ingot")),
+                RecipeIngredient.ofSlimefun(id("gold_24k")),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("silicon"), RecipeType.SMELTERY,
                 RecipeIngredient.ofVanilla("minecraft:quartz_block")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("silver_ingot"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("silver_dust"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("solder_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("lead_dust")),
+                RecipeIngredient.ofSlimefun(id("tin_dust")),
+                RecipeIngredient.ofSlimefun(id("lead_ingot"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("steel_ingot"), RecipeType.SMELTERY,
+                RecipeIngredient.ofSlimefun(id("iron_dust")),
+                RecipeIngredient.ofSlimefun(id("carbon")),
+                RecipeIngredient.ofVanilla("minecraft:iron_ingot")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("synthetic_emerald"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("synthetic_sapphire")),
                 RecipeIngredient.ofSlimefun(id("aluminum_dust")),
@@ -3704,6 +3704,7 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofSlimefun(id("tin_dust"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("zinc_ingot"), RecipeType.SMELTERY,
                 RecipeIngredient.ofSlimefun(id("zinc_dust"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("strange_nether_goo"), requireType(api, "slimefun:barter_drop")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("carbon"), requireType(api, "slimefun:compressor"),
                 RecipeIngredient.ofVanilla("minecraft:coal", 8)));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("carbon"), requireType(api, "slimefun:compressor"),
@@ -3747,18 +3748,7 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofSlimefun(id("enriched_nether_ice"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("plastic_sheet"), requireType(api, "slimefun:heated_pressure_chamber"),
                 RecipeIngredient.ofSlimefun(id("bucket_of_oil"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("filled_flask_of_knowledge"), requireType(api, "slimefun:interact"),
-                RecipeIngredient.ofSlimefun(id("flask_of_knowledge"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("filled_flask_of_knowledge"), requireType(api, "slimefun:interact"),
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.ofVanilla("minecraft:torch"),
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.ofVanilla("minecraft:sugar"),
-                RecipeIngredient.ofVanilla("minecraft:cake"),
-                RecipeIngredient.ofVanilla("minecraft:sugar"),
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT,
-                RecipeIngredient.EMPTY_SLOT));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("filled_flask_of_knowledge"), requireType(api, "slimefun:interact")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("apple_juice"), requireType(api, "slimefun:juicer"),
                 RecipeIngredient.ofVanilla("minecraft:apple")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("carrot_juice"), requireType(api, "slimefun:juicer"),
@@ -3785,6 +3775,7 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofVanilla("minecraft:pumpkin")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("sweet_berry_juice"), requireType(api, "slimefun:juicer"),
                 RecipeIngredient.ofVanilla("minecraft:sweet_berries")));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("basic_circuit_board"), requireType(api, "slimefun:mob_drop")));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("neptunium"), requireType(api, "slimefun:nuclear_reactor"),
                 RecipeIngredient.ofSlimefun(id("uranium"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("plutonium"), requireType(api, "slimefun:nuclear_reactor"),
@@ -3815,8 +3806,6 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofSlimefun(id("sifted_ore"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("zinc_dust"), requireType(api, "slimefun:ore_washer"),
                 RecipeIngredient.ofSlimefun(id("sifted_ore"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("carbonado"), requireType(api, "slimefun:pressure_chamber"),
-                RecipeIngredient.ofSlimefun(id("raw_carbonado"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("synthetic_diamond"), requireType(api, "slimefun:pressure_chamber"),
                 RecipeIngredient.ofSlimefun(id("carbon_chunk"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("bucket_of_fuel"), requireType(api, "slimefun:refinery"),

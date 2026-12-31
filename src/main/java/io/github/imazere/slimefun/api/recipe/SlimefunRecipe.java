@@ -44,6 +44,11 @@ public final class SlimefunRecipe {
         return ofIngredients(result, type, List.of(ingredients));
     }
 
+    /** Mob / interact / barter items with no configured grid in upstream ItemSetup. */
+    public static SlimefunRecipe ofIngredients(SlimefunItemId result, RecipeType type) {
+        return ofIngredients(result, type, List.<RecipeIngredient>of());
+    }
+
     public SlimefunItemId result() {
         return result;
     }

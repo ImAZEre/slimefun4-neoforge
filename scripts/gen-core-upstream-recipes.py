@@ -145,10 +145,77 @@ RTYPE_JAVA: dict[str, str] = {
 }
 
 
+ZERO_INPUT_TYPES = frozenset(
+    {
+        "RecipeType.MOB_DROP",
+        "RecipeType.BARTER_DROP",
+        "RecipeType.INTERACT",
+        "RecipeType.NULL",
+        "RecipeType.MULTIBLOCK",
+    }
+)
+
+
+def collapse_ings(ings: list[str]) -> list[str]:
+    non_empty = [i for i in ings if i != "RecipeIngredient.EMPTY_SLOT"]
+    if len(ings) == 9 and len(non_empty) <= 3:
+        return non_empty
+    if len(ings) == 9:
+        return ings
+    return non_empty
+
+
+def extract_elemental_runes(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.ANCIENT_ALTAR"]
+    for m in re.finditer(
+        r"new ElementalRune\([^,]+,\s*SlimefunItems\.(\w+)\s*,\s*new ItemStack\[\]\s*\{([^}]*)\}",
+        text,
+        re.S,
+    ):
+        result = sf_path(m.group(1))
+        if not result:
+            continue
+        ings = grid_to_ings(m.group(2))
+        if ings is None:
+            continue
+        collapsed = collapse_ings(ings)
+        if collapsed:
+            out.append((result, rtype_java, collapsed))
+    return out
+
+
+def extract_alloy_ingots(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.SMELTERY"]
+    for m in re.finditer(
+        r"new AlloyIngot\([^,]+,\s*SlimefunItems\.(\w+)\s*,\s*new ItemStack\[\]\s*\{([^}]*)\}\s*\)\s*\n\s*\.register\(plugin\)",
+        text,
+        re.S,
+    ):
+        result = sf_path(m.group(1))
+        if not result:
+            continue
+        ings = grid_to_ings(m.group(2))
+        if ings is None:
+            continue
+        collapsed = collapse_ings(ings)
+        if collapsed:
+            out.append((result, rtype_java, collapsed))
+    return out
+
+
 def extract_item_setup(text: str) -> list[tuple[str, str, list[str]]]:
     out: list[tuple[str, str, list[str]]] = []
+    out.extend(extract_alloy_ingots(text))
+    out.extend(extract_elemental_runes(text))
     for m in re.finditer(r"\.register\(plugin\)", text):
         chunk = text[max(0, m.start() - 12000) : m.start()]
+        near = text[max(0, m.start() - 600) : m.start() + len(".register(plugin)")]
+        if re.search(r"new AlloyIngot\([^;]+\)\s*\.register\(plugin\)", near, re.S):
+            continue
+        if re.search(r"new ElementalRune\([^;]+\)\s*\.register\(plugin\)", near, re.S):
+            continue
         hits = re.findall(r"SlimefunItems\.(\w+)\s*,\s*(RecipeType\.\w+)", chunk)
         if not hits:
             continue
@@ -159,21 +226,23 @@ def extract_item_setup(text: str) -> list[tuple[str, str, list[str]]]:
         rtype_java = RTYPE_JAVA.get(rtype_key)
         if not rtype_java:
             continue
+        if rtype_key in ZERO_INPUT_TYPES:
+            out.append((result, rtype_java, []))
+            continue
         arr_m = re.findall(r"new ItemStack\[\]\s*\{([^}]*)\}", chunk, re.S)
         if not arr_m:
+            if rtype_key in ZERO_INPUT_TYPES:
+                out.append((result, rtype_java, []))
             continue
         grid = arr_m[-1]
         ings = grid_to_ings(grid)
         if ings is None:
+            if rtype_key in ZERO_INPUT_TYPES:
+                out.append((result, rtype_java, []))
             continue
-        non_empty = [i for i in ings if i != "RecipeIngredient.EMPTY_SLOT"]
-        if len(ings) == 9 and len(non_empty) <= 3:
-            if non_empty:
-                out.append((result, rtype_java, non_empty))
-        elif len(ings) == 9:
-            out.append((result, rtype_java, ings))
-        elif non_empty:
-            out.append((result, rtype_java, non_empty))
+        collapsed = collapse_ings(ings)
+        if collapsed:
+            out.append((result, rtype_java, collapsed))
     return out
 
 
@@ -181,8 +250,14 @@ FILE_RECIPE_TYPE: dict[str, str] = {
     "OreCrusher.java": "RecipeType.ORE_CRUSHER",
     "GrindStone.java": "RecipeType.GRIND_STONE",
     "Smeltery.java": "RecipeType.SMELTERY",
+    "MakeshiftSmeltery.java": "RecipeType.SMELTERY",
     "Compressor.java": 'requireType(api, "slimefun:compressor")',
     "OreWasher.java": 'requireType(api, "slimefun:ore_washer")',
+    "Juicer.java": 'requireType(api, "slimefun:juicer")',
+    "PressureChamber.java": 'requireType(api, "slimefun:pressure_chamber")',
+    "TableSaw.java": "RecipeType.MACHINE",
+    "ArmorForge.java": "RecipeType.ARMOR_FORGE",
+    "MagicWorkbench.java": "RecipeType.MAGIC_WORKBENCH",
     "CarbonPress.java": 'requireType(api, "slimefun:compressor")',
     "ElectricPress.java": 'requireType(api, "slimefun:compressor")',
     "Freezer.java": 'requireType(api, "slimefun:freezer")',
@@ -192,9 +267,16 @@ FILE_RECIPE_TYPE: dict[str, str] = {
     "HeatedPressureChamber.java": 'requireType(api, "slimefun:heated_pressure_chamber")',
     "ElectricIngotPulverizer.java": "RecipeType.GRIND_STONE",
     "ElectricFurnace.java": "RecipeType.SMELTERY",
+    "ElectricDustWasher.java": 'requireType(api, "slimefun:ore_washer")',
+    "ElectricOreGrinder.java": "RecipeType.ORE_CRUSHER",
     "AutoDrier.java": "RecipeType.MACHINE",
     "ElectrifiedCrucible.java": "RecipeType.SMELTERY",
     "ProduceCollector.java": "RecipeType.MACHINE",
+    "ElectricGoldPan.java": 'requireType(api, "slimefun:gold_pan")',
+    "ElectricIngotFactory.java": "RecipeType.MACHINE",
+    "ElectricIngotFactory2.java": "RecipeType.MACHINE",
+    "OilPump.java": "RecipeType.MACHINE",
+    "AutomatedPanningMachine.java": 'requireType(api, "slimefun:gold_pan")',
 }
 
 
@@ -305,6 +387,12 @@ def main() -> int:
     shaped = 0
     shapeless = 0
     for result, rtype_java, ings in sorted(unique, key=lambda x: (x[1], x[0])):
+        if not ings:
+            shapeless += 1
+            lines.append(
+                f"        api.recipes().register(SlimefunRecipe.ofIngredients(id(\"{result}\"), {rtype_java}));"
+            )
+            continue
         if len(ings) == 9:
             shaped += 1
         else:

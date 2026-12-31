@@ -30,7 +30,8 @@ class CoreItemFidelityTest {
         assertEquals(35, snap.counts().get(Status.INTENTIONAL));
         assertEquals(0, snap.counts().get(Status.MISSING));
         assertTrue(snap.counts().get(Status.FULL) >= 100, "FULL should materially exceed zero after recipe port");
-        assertTrue(snap.obtainable() >= 175, "survival BFS baseline with geo + vanilla crafts");
+        assertTrue(snap.obtainable() >= 350, "survival BFS baseline with geo + vanilla crafts");
+        assertTrue(snap.counts().get(Status.FULL) >= 350, "FULL after obtainability graph closure");
     }
 
     @Disabled("Manual audit export")
@@ -45,7 +46,8 @@ class CoreItemFidelityTest {
                 report.noRecipe().size(),
                 report.noGameplay().size(),
                 report.recipeMismatch().size());
-        report.noGameplay().stream().sorted().forEach(p -> System.out.println("NO_GAMEPLAY\t" + p));
+        report.noRecipe().forEach(p -> System.out.println("NO_RECIPE\t" + p));
+        report.notObtainable().stream().sorted().limit(40).forEach(p -> System.out.println("NOT_OBT\t" + p));
     }
 
     @Disabled("Manual audit export — removes 534-line CI stdout spam")
