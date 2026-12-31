@@ -3,6 +3,7 @@ package io.github.imazere.slimefun.api.catalog;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
@@ -30,5 +31,15 @@ class CoreItemFidelityTest {
         assertEquals(0, snap.counts().get(Status.MISSING));
         assertTrue(snap.counts().get(Status.FULL) >= 100, "FULL should materially exceed zero after recipe port");
         assertTrue(snap.obtainable() >= 170, "survival BFS baseline with geo + vanilla crafts");
+    }
+
+    @Disabled("Manual audit export — removes 534-line CI stdout spam")
+    @Test
+    void printPerItemClassification() {
+        SlimefunApi api = SlimefunApi.createDefault();
+        CoreItemFidelity.Snapshot snap = CoreItemFidelity.analyze(api);
+        snap.byPath().entrySet().stream()
+                .sorted(java.util.Map.Entry.comparingByKey())
+                .forEach(e -> System.out.println(e.getValue() + "\t" + e.getKey()));
     }
 }
