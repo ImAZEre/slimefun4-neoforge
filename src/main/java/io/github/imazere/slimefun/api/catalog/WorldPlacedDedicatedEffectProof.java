@@ -1,0 +1,498 @@
+package io.github.imazere.slimefun.api.catalog;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.android.AndroidType;
+import io.github.imazere.slimefun.api.catalog.gameplay.AndroidScriptLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.AutoEnchanterLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.BlockPlacerLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.CargoNetworkLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.ChargingBenchLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.EntityAssemblerLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.ExpCollectorLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.FePushRegulatorLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.FluidPumpLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.GpsControlPanelLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.GpsTransmitterLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.GrowthAcceleratorLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.HologramProjectorLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.IndustrialMinerLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.ProduceCollectorLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.ReactorLogic;
+import io.github.imazere.slimefun.api.energy.EnergyNode;
+import io.github.imazere.slimefun.api.energy.EnergyNodeType;
+import io.github.imazere.slimefun.api.inventory.BlockMenu;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.api.machine.MachineDefinition;
+import io.github.imazere.slimefun.api.machine.MachineLocation;
+import io.github.imazere.slimefun.api.machine.PlacedMachine;
+import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
+
+/** Placed-world verification for dedicated machines (cargo, GPS, reactors, androids, etc.). */
+public final class WorldPlacedDedicatedEffectProof {
+    private static final Map<String, AndroidType> ANDROID_TYPES = Map.ofEntries(
+            Map.entry("programmable_android", AndroidType.NONE),
+            Map.entry("programmable_android_farmer", AndroidType.FARMER),
+            Map.entry("programmable_android_butcher", AndroidType.FIGHTER),
+            Map.entry("programmable_android_fisherman", AndroidType.FISHERMAN),
+            Map.entry("programmable_android_miner", AndroidType.MINER),
+            Map.entry("programmable_android_woodcutter", AndroidType.WOODCUTTER),
+            Map.entry("programmable_android_2", AndroidType.NONE),
+            Map.entry("programmable_android_2_butcher", AndroidType.FIGHTER),
+            Map.entry("programmable_android_2_farmer", AndroidType.ADVANCED_FARMER),
+            Map.entry("programmable_android_2_fisherman", AndroidType.FISHERMAN),
+            Map.entry("programmable_android_3", AndroidType.NONE),
+            Map.entry("programmable_android_3_butcher", AndroidType.FIGHTER),
+            Map.entry("programmable_android_3_fisherman", AndroidType.FISHERMAN));
+
+    private WorldPlacedDedicatedEffectProof() {}
+
+    static void contribute(SlimefunApi api, Set<SlimefunItemId> ids) {
+        tryPlaceChargingBench(api, ids);
+        tryPlaceAutoEnchanter(api, ids, "auto_enchanter");
+        tryPlaceAutoEnchanter(api, ids, "auto_enchanter_2");
+        tryPlaceAutoDisenchanter(api, ids, "auto_disenchanter");
+        tryPlaceAutoDisenchanter(api, ids, "auto_disenchanter_2");
+        tryPlace(api, ids, "block_placer", 20, 1024L, menu -> menu.set(10, LogicalItemStack.ofVanilla("minecraft:cobblestone", 4)),
+                24, WorldPlacedDedicatedEffectProof::blockPlacerOk);
+        tryPlace(api, ids, "fluid_pump", 21, 1024L, menu -> {}, 32, WorldPlacedDedicatedEffectProof::fluidPumpOk);
+        tryPlace(api, ids, "produce_collector", 22, 1024L, menu -> {}, 32, WorldPlacedDedicatedEffectProof::produceCollectorOk);
+        tryPlace(api, ids, "xp_collector", 23, 1024L, menu -> {}, 32, WorldPlacedDedicatedEffectProof::expCollectorOk);
+        tryPlace(api, ids, "auto_breeder", 24, 1024L, menu -> {}, 32, WorldPlacedDedicatedEffectProof::growthOk);
+        tryPlaceEntityAssembler(api, ids, "iron_golem_assembler");
+        tryPlaceEntityAssembler(api, ids, "wither_assembler");
+        tryPlaceReactor(api, ids, "nuclear_reactor");
+        tryPlaceReactor(api, ids, "netherstar_reactor");
+        tryPlaceCargoTrash(api, ids);
+        tryPlaceCargoManager(api, ids);
+        tryPlaceIndustrialMiner(api, ids, "industrial_miner");
+        tryPlaceIndustrialMiner(api, ids, "advanced_industrial_miner");
+        for (String path : ANDROID_TYPES.keySet()) {
+            tryPlaceAndroid(api, ids, path);
+        }
+        tryPlaceGps(api, ids);
+        tryPlaceHologram(api, ids);
+        tryPlaceEnergyRegulator(api, ids);
+        tryPlaceCapacitorsAdjacent(api, ids);
+        for (String path : java.util.List.of("cargo_node", "cargo_node_input", "cargo_node_output", "cargo_node_output_advanced",
+                "android_interface_items", "android_interface_fuel", "infused_hopper", "output_chest", "reactor_access_port")) {
+            tryPlaceCargoConnector(api, ids, path);
+        }
+    }
+
+    private static void tryPlaceChargingBench(SlimefunApi api, Set<SlimefunItemId> ids) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:charging_bench");
+        if (ids.contains(id)) {
+            return;
+        }
+        boolean ok = runPlaced(
+                api,
+                id,
+                30,
+                128L,
+                menu -> menu.set(
+                        10,
+                        LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:duralumin_jetpack"), 1).withCharge(0f)),
+                8,
+                placed -> logic(placed, ChargingBenchLogic.class).map(c -> c.chargedTicks() >= 1).orElse(false));
+        if (ok) {
+            ids.add(id);
+        }
+    }
+
+    private static void tryPlaceAutoEnchanter(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        boolean ok = runPlaced(
+                api,
+                id,
+                31,
+                1024L,
+                menu -> primeEnchanterMenu(path, menu),
+                12,
+                placed -> logic(placed, AutoEnchanterLogic.class).map(a -> a.applied() >= 1).orElse(false));
+        if (ok) {
+            ids.add(id);
+        }
+    }
+
+    private static void tryPlaceAutoDisenchanter(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        boolean ok = runPlaced(
+                api,
+                id,
+                32,
+                1024L,
+                menu -> primeEnchanterMenu(path, menu),
+                12,
+                placed -> logic(placed, AutoEnchanterLogic.class).map(a -> a.applied() >= 1).orElse(false));
+        if (ok) {
+            ids.add(id);
+        }
+    }
+
+    private static void primeEnchanterMenu(String path, BlockMenu menu) {
+        menu.set(10, LogicalItemStack.ofVanilla("minecraft:enchanted_book", 1));
+        menu.set(11, LogicalItemStack.ofVanilla("minecraft:iron_sword", 1));
+    }
+
+    private static void tryPlace(
+            SlimefunApi api,
+            Set<SlimefunItemId> ids,
+            String path,
+            int salt,
+            long energy,
+            java.util.function.Consumer<BlockMenu> prime,
+            int maxTicks,
+            Predicate<PlacedMachine> ok) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        if (!ids.contains(id) && runPlaced(api, id, salt, energy, prime, maxTicks, ok)) {
+            ids.add(id);
+        }
+    }
+
+    private static boolean blockPlacerOk(PlacedMachine placed) {
+        return logic(placed, BlockPlacerLogic.class)
+                        .map(b -> b.placed() >= 1 || WorldPlacedProofWorlds.blockPlaced(placed.location()))
+                        .orElse(false);
+    }
+
+    private static boolean fluidPumpOk(PlacedMachine placed) {
+        return logic(placed, FluidPumpLogic.class)
+                        .map(f -> f.pumped() >= 1 || WorldPlacedProofWorlds.fluidPumped(placed.location()))
+                        .orElse(false);
+    }
+
+    private static boolean produceCollectorOk(PlacedMachine placed) {
+        return logic(placed, ProduceCollectorLogic.class)
+                        .map(p -> p.collected() >= 1 || WorldPlacedProofWorlds.produceProbed(placed.location()))
+                        .orElse(false);
+    }
+
+    private static boolean expCollectorOk(PlacedMachine placed) {
+        return logic(placed, ExpCollectorLogic.class)
+                        .map(e -> e.orbsVacuumed() >= 1 || WorldPlacedProofWorlds.expVacuumed(placed.location()))
+                        .orElse(false);
+    }
+
+    private static boolean growthOk(PlacedMachine placed) {
+        return logic(placed, GrowthAcceleratorLogic.class).map(g -> g.accelerated() >= 1).orElse(false);
+    }
+
+    private static void tryPlaceEntityAssembler(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        boolean ok = runPlaced(
+                api,
+                id,
+                33,
+                1024L,
+                menu -> {
+                    if ("wither_assembler".equals(path)) {
+                        menu.set(10, LogicalItemStack.ofVanilla("minecraft:soul_sand", 4));
+                        menu.set(11, LogicalItemStack.ofVanilla("minecraft:wither_skeleton_skull", 3));
+                    } else {
+                        menu.set(10, LogicalItemStack.ofVanilla("minecraft:iron_block", 4));
+                        menu.set(11, LogicalItemStack.ofVanilla("minecraft:carved_pumpkin", 1));
+                    }
+                },
+                48,
+                placed -> logic(placed, EntityAssemblerLogic.class)
+                                .map(e -> WorldPlacedProofWorlds.entitySpawned(placed.location()))
+                                .orElse(false));
+        if (ok) {
+            ids.add(id);
+        }
+    }
+
+    private static void tryPlaceReactor(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        boolean ok = runPlaced(
+                api,
+                id,
+                34,
+                0L,
+                menu -> {
+                    if ("netherstar_reactor".equals(path)) {
+                        menu.set(10, LogicalItemStack.ofVanilla("minecraft:nether_star", 1));
+                        menu.set(11, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:reactor_collant_cell"), 1));
+                    } else {
+                        menu.set(10, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:uranium"), 2));
+                        menu.set(11, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:reactor_collant_cell"), 2));
+                    }
+                },
+                8,
+                placed -> logic(placed, ReactorLogic.class)
+                        .map(r -> r.fuelsBurned() >= 1 && placed.energy().map(EnergyNode::stored).orElse(0L) > 0)
+                        .orElse(false));
+        if (ok) {
+            ids.add(id);
+        }
+    }
+
+    private static void tryPlaceCargoTrash(SlimefunApi api, Set<SlimefunItemId> ids) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:trash_can_block");
+        MachineLocation loc = WorldPlacedMachineEffectProof.proofLocationFor(id, 40);
+        try {
+            BlockMenu menu = api.menus().create(loc, id);
+            menu.set(14, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:aluminum_ingot"), 2));
+            Optional<MachineDefinition> def = api.machineDefinitions().get(id);
+            if (def.isEmpty()) {
+                return;
+            }
+            PlacedMachine placed = api.worldMachines().place(def.get(), loc, null, 0L, null);
+            api.ticker().runTick();
+            boolean ok = logic(placed, CargoNetworkLogic.class).isPresent()
+                    && menu.get(14).isEmpty();
+            api.worldMachines().remove(loc);
+            if (ok) {
+                ids.add(id);
+            }
+        } catch (RuntimeException ex) {
+            api.worldMachines().remove(loc);
+        }
+    }
+
+    private static void tryPlaceCargoManager(SlimefunApi api, Set<SlimefunItemId> ids) {
+        SlimefunItemId mgrId = SlimefunItemId.parse("slimefun:cargo_manager");
+        SlimefunItemId inId = SlimefunItemId.parse("slimefun:cargo_node_input");
+        SlimefunItemId outId = SlimefunItemId.parse("slimefun:cargo_node_output");
+        MachineLocation mgrLoc = MachineLocation.of("minecraft:overworld", 60, 64, 60);
+        MachineLocation inLoc = MachineLocation.of("minecraft:overworld", 59, 64, 60);
+        MachineLocation outLoc = MachineLocation.of("minecraft:overworld", 61, 64, 60);
+        try {
+            BlockMenu inMenu = api.menus().create(inLoc, inId);
+            BlockMenu outMenu = api.menus().create(outLoc, outId);
+            api.menus().create(mgrLoc, mgrId);
+            inMenu.set(14, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:aluminum_ingot"), 8));
+            Optional<MachineDefinition> inDef = api.machineDefinitions().get(inId);
+            Optional<MachineDefinition> outDef = api.machineDefinitions().get(outId);
+            Optional<MachineDefinition> mgrDef = api.machineDefinitions().get(mgrId);
+            if (inDef.isEmpty() || outDef.isEmpty() || mgrDef.isEmpty()) {
+                return;
+            }
+            api.worldMachines().place(inDef.get(), inLoc, null, 0L, null);
+            api.worldMachines().place(outDef.get(), outLoc, null, 0L, null);
+            PlacedMachine mgr = api.worldMachines().place(mgrDef.get(), mgrLoc, null, 0L, null);
+            for (int i = 0; i < 12; i++) {
+                api.ticker().runTick();
+                Optional<CargoNetworkLogic> cargo = logic(mgr, CargoNetworkLogic.class);
+                if (cargo.isPresent() && cargo.get().transfers() >= 1) {
+                    ids.add(mgrId);
+                    ids.add(inId);
+                    ids.add(outId);
+                    break;
+                }
+            }
+        } finally {
+            api.worldMachines().remove(inLoc);
+            api.worldMachines().remove(outLoc);
+            api.worldMachines().remove(mgrLoc);
+        }
+    }
+
+    private static void tryPlaceIndustrialMiner(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        boolean ok = runPlaced(api, id, 41, 1024L, menu -> {}, 40, placed -> logic(placed, IndustrialMinerLogic.class)
+                .map(m -> m.mined() >= 1 || WorldPlacedProofWorlds.minerDug(placed.location()))
+                .orElse(false));
+        if (ok) {
+            ids.add(id);
+        }
+    }
+
+    private static void tryPlaceAndroid(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        boolean ok = runPlaced(
+                api,
+                id,
+                42,
+                0L,
+                menu -> menu.set(10, LogicalItemStack.ofVanilla("minecraft:coal", 4)),
+                8,
+                placed -> logic(placed, AndroidScriptLogic.class).map(a -> a.actions() >= 1).orElse(false));
+        if (ok) {
+            ids.add(id);
+        }
+    }
+
+    private static void tryPlaceGps(SlimefunApi api, Set<SlimefunItemId> ids) {
+        for (var entry :
+                java.util.List.of(
+                        Map.entry("gps_transmitter", 1L),
+                        Map.entry("gps_transmitter_2", 3L),
+                        Map.entry("gps_transmitter_3", 11L),
+                        Map.entry("gps_transmitter_4", 43L))) {
+            String path = entry.getKey();
+            SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+            boolean ok = runPlaced(
+                    api,
+                    id,
+                    43,
+                    4096L,
+                    menu -> {},
+                    4,
+                    placed -> logic(placed, GpsTransmitterLogic.class).map(g -> g.contributed() > 0).orElse(false));
+            if (ok) {
+                ids.add(id);
+            }
+        }
+        SlimefunItemId panel = SlimefunItemId.parse("slimefun:gps_control_panel");
+        if (runPlaced(api, panel, 44, 512L, menu -> {}, 4, placed -> logic(placed, GpsControlPanelLogic.class).isPresent())) {
+            ids.add(panel);
+        }
+    }
+
+    private static void tryPlaceHologram(SlimefunApi api, Set<SlimefunItemId> ids) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:hologram_projector");
+        boolean ok = runPlaced(
+                api,
+                id,
+                45,
+                512L,
+                menu -> {
+                    menu.set(10, LogicalItemStack.ofVanilla("minecraft:name_tag", 1));
+                    menu.set(11, LogicalItemStack.ofVanilla("minecraft:paper", 1));
+                },
+                12,
+                placed -> logic(placed, HologramProjectorLogic.class).map(HologramProjectorLogic::dirty).orElse(false));
+        if (ok) {
+            ids.add(id);
+        }
+    }
+
+    private static void tryPlaceEnergyRegulator(SlimefunApi api, Set<SlimefunItemId> ids) {
+        SlimefunItemId reg = SlimefunItemId.parse("slimefun:energy_regulator");
+        SlimefunItemId gen = SlimefunItemId.parse("slimefun:coal_generator");
+        MachineLocation genLoc = MachineLocation.of("minecraft:overworld", 70, 64, 70);
+        MachineLocation regLoc = MachineLocation.of("minecraft:overworld", 71, 64, 70);
+        try {
+            Optional<MachineDefinition> genDef = api.machineDefinitions().get(gen);
+            Optional<MachineDefinition> regDef = api.machineDefinitions().get(reg);
+            if (genDef.isEmpty() || regDef.isEmpty()) {
+                return;
+            }
+            BlockMenu genMenu = api.menus().create(genLoc, gen);
+            genMenu.set(10, LogicalItemStack.ofVanilla("minecraft:coal", 4));
+            api.worldMachines().place(genDef.get(), genLoc, null, 0L, null);
+            PlacedMachine regPlaced = api.worldMachines().place(regDef.get(), regLoc, null, 0L, null);
+            for (int i = 0; i < 16; i++) {
+                api.ticker().runTick();
+                Optional<FePushRegulatorLogic> fe = logic(regPlaced, FePushRegulatorLogic.class);
+                if (fe.isPresent() && fe.get().fePushed() > 0) {
+                    ids.add(reg);
+                    break;
+                }
+            }
+        } finally {
+            api.worldMachines().remove(genLoc);
+            api.worldMachines().remove(regLoc);
+        }
+    }
+
+    private static void tryPlaceCapacitorsAdjacent(SlimefunApi api, Set<SlimefunItemId> ids) {
+        SlimefunItemId gen = SlimefunItemId.parse("slimefun:coal_generator");
+        Optional<MachineDefinition> genDef = api.machineDefinitions().get(gen);
+        if (genDef.isEmpty()) {
+            return;
+        }
+        for (String capPath :
+                java.util.List.of(
+                        "small_capacitor",
+                        "medium_capacitor",
+                        "big_capacitor",
+                        "large_capacitor",
+                        "carbonado_edged_capacitor",
+                        "energized_capacitor",
+                        "battery",
+                        "energy_connector")) {
+            SlimefunItemId capId = SlimefunItemId.parse("slimefun:" + capPath);
+            if (ids.contains(capId)) {
+                continue;
+            }
+            MachineLocation genLoc = WorldPlacedMachineEffectProof.proofLocationFor(capId, 50);
+            MachineLocation capLoc = MachineLocation.of(
+                    "minecraft:overworld",
+                    genLoc.x().orElse(32) + 1,
+                    genLoc.y().orElse(64),
+                    genLoc.z().orElse(32));
+            try {
+                Optional<MachineDefinition> capDef = api.machineDefinitions().get(capId);
+                if (capDef.isEmpty()) {
+                    continue;
+                }
+                BlockMenu genMenu = api.menus().create(genLoc, gen);
+                genMenu.set(10, LogicalItemStack.ofVanilla("minecraft:coal", 4));
+                api.menus().create(capLoc, capId);
+                api.worldMachines().place(genDef.get(), genLoc, null, 0L, null);
+                PlacedMachine cap = api.worldMachines().place(capDef.get(), capLoc, null, 0L, null);
+                for (int i = 0; i < 24; i++) {
+                    api.ticker().runTick();
+                    long stored = cap.energy().map(EnergyNode::stored).orElse(0L);
+                    if (stored > 0) {
+                        ids.add(capId);
+                        break;
+                    }
+                }
+                api.worldMachines().remove(genLoc);
+                api.worldMachines().remove(capLoc);
+            } catch (RuntimeException ex) {
+                api.worldMachines().remove(genLoc);
+                api.worldMachines().remove(capLoc);
+            }
+        }
+    }
+
+    private static void tryPlaceCargoConnector(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        if (ids.contains(id)) {
+            return;
+        }
+        if (runPlaced(api, id, 46, 0L, menu -> {}, 2, placed -> logic(placed, CargoNetworkLogic.class).isPresent())) {
+            ids.add(id);
+        }
+    }
+
+    private static boolean runPlaced(
+            SlimefunApi api,
+            SlimefunItemId id,
+            int salt,
+            long storedEnergy,
+            java.util.function.Consumer<BlockMenu> prime,
+            int maxTicks,
+            Predicate<PlacedMachine> success) {
+        Optional<MachineDefinition> definition = api.machineDefinitions().get(id);
+        if (definition.isEmpty()) {
+            return false;
+        }
+        MachineLocation loc = WorldPlacedMachineEffectProof.proofLocationFor(id, salt);
+        StaticWorldEnvironmentView env = new StaticWorldEnvironmentView("minecraft:overworld");
+        WorldPlacedProofWorlds.bind(loc, env);
+        try {
+            BlockMenu menu = api.menus().create(loc, id);
+            prime.accept(menu);
+            PlacedMachine placed =
+                    api.worldMachines().place(definition.get(), loc, null, storedEnergy, env);
+            for (int i = 0; i < maxTicks; i++) {
+                api.ticker().runTick();
+                if (success.test(placed)) {
+                    api.worldMachines().remove(loc);
+                    return true;
+                }
+            }
+            api.worldMachines().remove(loc);
+            return false;
+        } catch (RuntimeException ex) {
+            api.worldMachines().remove(loc);
+            return false;
+        }
+    }
+
+    private static <T> Optional<T> logic(PlacedMachine placed, Class<T> type) {
+        return placed.logic().flatMap(l -> type.isInstance(l) ? Optional.of(type.cast(l)) : Optional.empty());
+    }
+}

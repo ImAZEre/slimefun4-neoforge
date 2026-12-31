@@ -24,9 +24,16 @@ public final class OrganicFertilizerBindings {
     public static void register(SlimefunApi api) {
         Objects.requireNonNull(api, "api");
         for (String path : OrganicFertilizerLogic.FERTILIZER_PATHS) {
-            SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
-            api.listeners().onItemUse(id, OrganicFertilizerBindings::onFertilizerUse);
+            registerCropUse(api, path);
         }
+        for (String path : OrganicFertilizerLogic.ORGANIC_FOOD_PATHS) {
+            registerCropUse(api, path);
+        }
+    }
+
+    private static void registerCropUse(SlimefunApi api, String path) {
+        SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        api.listeners().onItemUse(id, OrganicFertilizerBindings::onFertilizerUse);
     }
 
     private static boolean onFertilizerUse(ItemUseContext context) {

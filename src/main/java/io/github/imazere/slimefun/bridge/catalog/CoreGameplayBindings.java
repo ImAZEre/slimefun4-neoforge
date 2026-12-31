@@ -15,6 +15,7 @@ import io.github.imazere.slimefun.api.catalog.gameplay.CoreMultiblockBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreToolListeners;
 import io.github.imazere.slimefun.api.catalog.gameplay.GeoScanBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.OrganicFertilizerBindings;
+import io.github.imazere.slimefun.api.catalog.gameplay.ToolWorldBindings;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
@@ -61,6 +62,7 @@ public final class CoreGameplayBindings {
         CoreToolListeners tools = CoreToolListeners.register(api);
         GeoScanBindings.register(api);
         OrganicFertilizerBindings.register(api);
+        ToolWorldBindings.register(api);
         CoreMaterialBindings materials = CoreMaterialBindings.create();
 
         CoreGameplayBindings pack = new CoreGameplayBindings();

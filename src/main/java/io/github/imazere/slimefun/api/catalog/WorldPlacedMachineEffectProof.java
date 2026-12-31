@@ -16,7 +16,6 @@ import io.github.imazere.slimefun.api.catalog.gameplay.OilPumpLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.ProcessingConsumerLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.MenuProcessing;
 import io.github.imazere.slimefun.api.catalog.gameplay.SolarGeneratorLogic;
-import io.github.imazere.slimefun.api.catalog.gameplay.WorldActionHooks;
 import io.github.imazere.slimefun.api.geo.ChunkGeoSupplies;
 import io.github.imazere.slimefun.api.geo.GeoResource;
 import io.github.imazere.slimefun.api.energy.EnergyNode;
@@ -50,8 +49,7 @@ public final class WorldPlacedMachineEffectProof {
             if (cached != null) {
                 return cached;
             }
-            GrowthAcceleratorLogic.GrowthActor savedGrowth = WorldActionHooks.growth();
-            WorldActionHooks.installGrowth(WorldPlacedProofWorlds::accelerateGrowth);
+            WorldPlacedProofHooks.Scope proofHooks = WorldPlacedProofHooks.install();
             try {
                 Set<SlimefunItemId> ids = new HashSet<>();
                 CoreMachineMenus.register(api);
@@ -76,10 +74,11 @@ public final class WorldPlacedMachineEffectProof {
                 }
                 verifyArmorAutoCrafterPlaced(api, ids);
                 verifyGeoOilSolarGrowth(api, ids);
+                WorldPlacedDedicatedEffectProof.contribute(api, ids);
                 cached = Set.copyOf(ids);
                 return cached;
             } finally {
-                WorldActionHooks.installGrowth(savedGrowth);
+                proofHooks.run();
                 WorldPlacedProofWorlds.clear();
             }
         }
@@ -88,6 +87,7 @@ public final class WorldPlacedMachineEffectProof {
     private static void verifyGeoOilSolarGrowth(SlimefunApi api, Set<SlimefunItemId> ids) {
         if (verifyOilPumpPlaced(api)) {
             ids.add(SlimefunItemId.parse("slimefun:oil_pump"));
+            ids.add(SlimefunItemId.parse("slimefun:bucket_of_oil"));
         }
         if (verifyGeoMinerPlaced(api)) {
             ids.add(SlimefunItemId.parse("slimefun:geo_miner"));
@@ -293,6 +293,8 @@ public final class WorldPlacedMachineEffectProof {
                     java.util.List.of(LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:carbon"), 4));
             case "lava_generator", "lava_generator_2" ->
                     java.util.List.of(LogicalItemStack.ofVanilla("minecraft:lava_bucket", 1));
+            case "magnesium_generator" ->
+                    java.util.List.of(LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:magnesium"), 12));
             default -> java.util.List.of(LogicalItemStack.ofVanilla("minecraft:coal", 2));
         };
     }
@@ -302,28 +304,52 @@ public final class WorldPlacedMachineEffectProof {
         if (definition.isEmpty()) {
             return false;
         }
-        MachineLocation loc = proofLocation(furnaceId, 7);
-        try {
-            BlockMenu menu = api.menus().create(loc, furnaceId);
-            menu.set(10, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:aluminum_dust"), 3));
-            menu.set(11, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:carbon"), 2));
-            PlacedMachine placed = api.worldMachines()
-                    .place(definition.get(), loc, null, 256L, new StaticWorldEnvironmentView("minecraft:overworld"));
-            for (int i = 0; i < 48; i++) {
-                api.ticker().runTick();
-                Optional<EnhancedFurnaceLogic> furnace = placed.logic()
-                        .flatMap(l -> l instanceof EnhancedFurnaceLogic ef ? Optional.of(ef) : Optional.empty());
-                if (furnace.isPresent() && furnace.get().crafted() >= 1) {
-                    api.worldMachines().remove(loc);
-                    return true;
-                }
+        int attempt = 0;
+        for (SlimefunRecipe recipe : api.recipes().recipes()) {
+            if (!recipe.type().equals(RecipeType.SMELTERY)) {
+                continue;
             }
-            api.worldMachines().remove(loc);
-            return false;
-        } catch (RuntimeException ex) {
-            api.worldMachines().remove(loc);
-            return false;
+            MachineLocation loc = proofLocation(furnaceId, 7 + attempt++);
+            try {
+                BlockMenu menu = api.menus().create(loc, furnaceId);
+                Optional<RecipeIngredient> input = recipe.ingredients().stream()
+                        .filter(i -> !i.isEmptySlot())
+                        .findFirst();
+                if (input.isEmpty()) {
+                    continue;
+                }
+                LogicalItemStack req = input.get().required();
+                int count = Math.max(input.get().count(), req.count());
+                if (req.slimefunId().isPresent()) {
+                    menu.set(10, LogicalItemStack.ofSlimefun(req.slimefunId().get(), count));
+                } else if (req.vanillaItemId().isPresent()) {
+                    menu.set(10, LogicalItemStack.ofVanilla(req.vanillaItemId().get(), count));
+                } else {
+                    continue;
+                }
+                menu.set(11, LogicalItemStack.ofVanilla("minecraft:coal", 8));
+                PlacedMachine placed = api.worldMachines()
+                        .place(
+                                definition.get(),
+                                loc,
+                                null,
+                                256L,
+                                new StaticWorldEnvironmentView("minecraft:overworld"));
+                for (int i = 0; i < 80; i++) {
+                    api.ticker().runTick();
+                    Optional<EnhancedFurnaceLogic> furnace = placed.logic()
+                            .flatMap(l -> l instanceof EnhancedFurnaceLogic ef ? Optional.of(ef) : Optional.empty());
+                    if (furnace.isPresent() && furnace.get().crafted() >= 1) {
+                        api.worldMachines().remove(loc);
+                        return true;
+                    }
+                }
+                api.worldMachines().remove(loc);
+            } catch (RuntimeException ex) {
+                api.worldMachines().remove(loc);
+            }
         }
+        return false;
     }
 
     private static boolean verifyOilPumpPlaced(SlimefunApi api) {
@@ -333,17 +359,27 @@ public final class WorldPlacedMachineEffectProof {
             return false;
         }
         MachineLocation loc = proofLocation(pumpId, 3);
-        ChunkGeoSupplies.ChunkKey chunk = new ChunkGeoSupplies.ChunkKey("minecraft:overworld", 2, 2);
+        int chunkX = loc.x().orElse(32) >> 4;
+        int chunkZ = loc.z().orElse(32) >> 4;
+        ChunkGeoSupplies.ChunkKey chunk =
+                new ChunkGeoSupplies.ChunkKey("minecraft:overworld", chunkX, chunkZ);
         api.geoSupplies()
                 .markScanned(
                         chunk,
                         api.geo(),
                         GeoResource.Dimension.OVERWORLD,
                         java.util.Optional.of("minecraft:desert"));
+        api.geoSupplies().set(chunk, OilPumpLogic.OIL_KEY, 16);
         try {
             BlockMenu menu = api.menus().create(loc, pumpId);
             menu.set(10, LogicalItemStack.ofVanilla("minecraft:bucket", 1));
-            PlacedMachine placed = api.worldMachines().place(definition.get(), loc, null, 1024L, null);
+            PlacedMachine placed = api.worldMachines()
+                    .place(
+                            definition.get(),
+                            loc,
+                            null,
+                            1024L,
+                            new StaticWorldEnvironmentView("minecraft:overworld"));
             for (int i = 0; i < OilPumpLogic.PROCESSING_TIME + 8; i++) {
                 api.ticker().runTick();
                 Optional<OilPumpLogic> pump = placed.logic()
@@ -368,11 +404,29 @@ public final class WorldPlacedMachineEffectProof {
             return false;
         }
         MachineLocation loc = proofLocation(minerId, 4);
-        ChunkGeoSupplies.ChunkKey chunk = new ChunkGeoSupplies.ChunkKey("minecraft:overworld", 1, 1);
+        int chunkX = loc.x().orElse(32) >> 4;
+        int chunkZ = loc.z().orElse(32) >> 4;
+        ChunkGeoSupplies.ChunkKey chunk =
+                new ChunkGeoSupplies.ChunkKey("minecraft:overworld", chunkX, chunkZ);
         api.geoSupplies().markScanned(chunk, api.geo(), GeoResource.Dimension.OVERWORLD);
+        for (GeoResource resource : api.geo().all()) {
+            api.geoSupplies()
+                    .set(
+                            chunk,
+                            resource.key(),
+                            Math.max(
+                                    4,
+                                    resource.supplyFor(GeoResource.Dimension.OVERWORLD, java.util.Optional.empty())));
+        }
         try {
             api.menus().create(loc, minerId);
-            PlacedMachine placed = api.worldMachines().place(definition.get(), loc, null, 1024L, null);
+            PlacedMachine placed = api.worldMachines()
+                    .place(
+                            definition.get(),
+                            loc,
+                            null,
+                            1024L,
+                            new StaticWorldEnvironmentView("minecraft:overworld"));
             for (int i = 0; i < GeoMinerLogic.PROCESSING_TIME + 8; i++) {
                 api.ticker().runTick();
                 Optional<GeoMinerLogic> miner = placed.logic()
@@ -452,9 +506,13 @@ public final class WorldPlacedMachineEffectProof {
         }
     }
 
-    private static MachineLocation proofLocation(SlimefunItemId machineId, int salt) {
+    static MachineLocation proofLocationFor(SlimefunItemId machineId, int salt) {
         int h = machineId.path().hashCode() ^ (salt * 31);
         return MachineLocation.of("minecraft:overworld", 32 + (h & 0x7F), 64, 32 + ((h >>> 7) & 0x7F));
+    }
+
+    private static MachineLocation proofLocation(SlimefunItemId machineId, int salt) {
+        return proofLocationFor(machineId, salt);
     }
 
     /** Test-only reset when SlimefunApi graphs change within the same JVM. */

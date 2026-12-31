@@ -6,6 +6,20 @@ import java.util.Set;
 
 /** Crop-age acceleration for organic fertilizers (shared with NeoForge bridge). */
 public final class OrganicFertilizerLogic {
+    public static final Set<String> ORGANIC_FOOD_PATHS = Set.of(
+            "organic_food",
+            "organic_food_wheat",
+            "organic_food_carrot",
+            "organic_food_potato",
+            "organic_food_seeds",
+            "organic_food_beetroot",
+            "organic_food_melon",
+            "organic_food_apple",
+            "organic_food_sweet_berries",
+            "organic_food_kelp",
+            "organic_food_cocoa",
+            "organic_food_seagrass");
+
     public static final Set<String> FERTILIZER_PATHS = Set.of(
             "fertilizer",
             "fertilizer_wheat",

@@ -11,6 +11,7 @@ class WorldEffectProofCountTest {
         SlimefunApi api = SlimefunApi.createDefault();
         WorldPlacedMachineEffectProof.clearCacheForTests();
         WorldGadgetEffectProof.clearCacheForTests();
+        WorldMultiblockEffectProof.clearCacheForTests();
         int placed = WorldPlacedMachineEffectProof.verified(api).size();
         int gadgets = WorldGadgetEffectProof.verified(api).size();
         int world = CoreWorldEffectProofRegistry.effectProofIds(api).size();

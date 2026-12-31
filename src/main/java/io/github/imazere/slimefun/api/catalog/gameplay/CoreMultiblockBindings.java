@@ -2,7 +2,9 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
@@ -20,6 +22,8 @@ import io.github.imazere.slimefun.api.recipe.RecipeType;
  * Slimefun item via {@link MultiblockCraftLogic} against the bound {@link RecipeType} family.
  */
 public final class CoreMultiblockBindings {
+    private static final Map<SlimefunApi, CoreMultiblockBindings> REGISTERED_BY_API = new IdentityHashMap<>();
+
     private final List<SlimefunItemId> boundIds = new ArrayList<>();
     private final java.util.Map<SlimefunItemId, RecipeType> recipeTypes = new java.util.LinkedHashMap<>();
 
@@ -32,6 +36,13 @@ public final class CoreMultiblockBindings {
     }
 
     public static CoreMultiblockBindings register(SlimefunApi api) {
+        Objects.requireNonNull(api, "api");
+        synchronized (REGISTERED_BY_API) {
+            CoreMultiblockBindings existing = REGISTERED_BY_API.get(api);
+            if (existing != null) {
+                return existing;
+            }
+        }
         CoreMultiblockBindings pack = new CoreMultiblockBindings();
         pack.registerPedestal(
                 api,
@@ -135,6 +146,9 @@ public final class CoreMultiblockBindings {
                 "Crucible",
                 "minecraft:terracotta",
                 RecipeType.MACHINE);
+        synchronized (REGISTERED_BY_API) {
+            REGISTERED_BY_API.put(api, pack);
+        }
         return pack;
     }
 

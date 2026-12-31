@@ -20,6 +20,11 @@ public final class CoreWorldEffectProofRegistry {
         Set<SlimefunItemId> ids = new HashSet<>();
         ids.addAll(WorldPlacedMachineEffectProof.verified(api));
         ids.addAll(WorldGadgetEffectProof.verified(api));
+        ids.addAll(WorldMultiblockEffectProof.verified(api));
+        ids.addAll(WorldToolEffectProof.verified(api));
+        ids.addAll(WorldArmorCombatProof.verified(api));
+        ids.addAll(WorldTalismanEffectProof.verified(api));
+        ids.addAll(WorldRuneItemEffectProof.verified(api));
         return ids;
     }
 }
