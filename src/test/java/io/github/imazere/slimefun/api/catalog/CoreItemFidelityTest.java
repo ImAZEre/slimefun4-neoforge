@@ -31,7 +31,8 @@ class CoreItemFidelityTest {
         assertEquals(0, snap.counts().get(Status.MISSING));
         assertTrue(snap.counts().get(Status.FULL) >= 100, "FULL should materially exceed zero after recipe port");
         assertTrue(snap.obtainable() >= 350, "survival BFS baseline with geo + vanilla crafts");
-        assertTrue(snap.counts().get(Status.FULL) >= 350, "FULL after obtainability graph closure");
+        assertTrue(snap.counts().get(Status.PARTIAL) == 0, "no PARTIAL after cluster obtainability closure");
+        assertTrue(snap.counts().get(Status.FULL) >= 490, "FULL after obtainability graph closure");
     }
 
     @Disabled("Manual audit export")

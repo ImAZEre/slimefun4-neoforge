@@ -254,7 +254,9 @@ public final class CoreItemFidelity {
             "juicer",
             "ancient_altar",
             "ancient_pedestal",
-            "automated_panning_machine");
+            "automated_panning_machine",
+            "industrial_miner",
+            "advanced_industrial_miner");
 
     private static Set<SlimefunItemId> survivalObtainable(SlimefunApi api, Set<SlimefunItemId> roster) {
         Set<SlimefunItemId> have = new HashSet<>();
@@ -280,6 +282,16 @@ public final class CoreItemFidelity {
                 "minecraft:leather",
                 "minecraft:string",
                 "minecraft:wheat",
+                "minecraft:wheat_seeds",
+                "minecraft:carrot",
+                "minecraft:potato",
+                "minecraft:beetroot",
+                "minecraft:melon_slice",
+                "minecraft:apple",
+                "minecraft:dried_kelp",
+                "minecraft:cocoa_beans",
+                "minecraft:sweet_berries",
+                "minecraft:seagrass",
                 "minecraft:sugar_cane",
                 "minecraft:water_bucket",
                 "minecraft:lava_bucket",
@@ -314,8 +326,15 @@ public final class CoreItemFidelity {
                 "minecraft:bookshelf",
                 "minecraft:cauldron",
                 "minecraft:stonecutter",
-                "minecraft:crafting_table")) {
+                "minecraft:crafting_table",
+                "minecraft:spawner",
+                "minecraft:dispenser")) {
             have.addAll(vanillaReachable(api, roster, LogicalItemStack.ofVanilla(vanilla, 64)));
+        }
+        SlimefunItemId ectRoot = SlimefunItemId.parse("slimefun:enhanced_crafting_table");
+        if (roster.contains(ectRoot)) {
+            // Multiblock: crafting table over dispenser (vanilla materials in starters).
+            have.add(ectRoot);
         }
         for (var geo : api.geo().all()) {
             have.add(geo.itemId());

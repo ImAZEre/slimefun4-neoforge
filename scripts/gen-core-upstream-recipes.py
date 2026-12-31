@@ -76,6 +76,8 @@ def parse_ingredient(tok: str) -> str | None:
     tok = tok.strip()
     if not tok or tok == "null":
         return None
+    if tok == "weaknessPotion":
+        return ing_expr("minecraft", "POTION", 1)
     patterns: list[tuple[str, object]] = [
         (
             r"new ItemStack\(Material\.(\w+)(?:,\s*(\d+))?\)",
@@ -91,6 +93,10 @@ def parse_ingredient(tok: str) -> str | None:
         ),
         (r"SlimefunItems\.(\w+)\.item\(\)", lambda m: ing_expr("slimefun", m.group(1), 1)),
         (r"SlimefunItems\.(\w+)", lambda m: ing_expr("slimefun", m.group(1), 1)),
+        (
+            r"new SlimefunItemStack\(SlimefunItems\.(\w+),\s*[^)]+\)\.item\(\)",
+            lambda m: ing_expr("slimefun", m.group(1), 1),
+        ),
     ]
     for pat, fn in patterns:
         m = re.match(pat, tok)
@@ -185,6 +191,173 @@ def extract_elemental_runes(text: str) -> list[tuple[str, str, list[str]]]:
     return out
 
 
+def extract_talismans(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.MAGIC_WORKBENCH"]
+    for m in re.finditer(
+        r"new (?:Magician)?Talisman\(\s*SlimefunItems\.(\w+)\s*,\s*new ItemStack\[\]\s*\{([^}]*)\}",
+        text,
+        re.S,
+    ):
+        result = sf_path(m.group(1))
+        if not result:
+            continue
+        ings = grid_to_ings(m.group(2))
+        if ings is None:
+            continue
+        collapsed = collapse_ings(ings)
+        if collapsed:
+            out.append((result, rtype_java, collapsed))
+    return out
+
+
+def extract_enhanced_furnaces(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.ENHANCED_CRAFTING_TABLE"]
+    for m in re.finditer(
+        r"new EnhancedFurnace\([^,]+,[^,]+,[^,]+,[^,]+,\s*SlimefunItems\.(\w+)\s*,\s*new ItemStack\[\]\s*\{([^}]*)\}",
+        text,
+        re.S,
+    ):
+        result = sf_path(m.group(1))
+        if not result:
+            continue
+        ings = grid_to_ings(m.group(2))
+        if ings is None:
+            continue
+        collapsed = collapse_ings(ings)
+        if collapsed:
+            out.append((result, rtype_java, collapsed))
+    return out
+
+
+def extract_jet_gear(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.ENHANCED_CRAFTING_TABLE"]
+    for m in re.finditer(
+        r"new Jet(?:pack|Boots)\(\s*[^,]+,\s*SlimefunItems\.(\w+)\s*,\s*new ItemStack\[\]\s*\{([^}]*)\}",
+        text,
+        re.S,
+    ):
+        result = sf_path(m.group(1))
+        if not result:
+            continue
+        ings = grid_to_ings(m.group(2))
+        if ings is None:
+            continue
+        collapsed = collapse_ings(ings)
+        if collapsed:
+            out.append((result, rtype_java, collapsed))
+            ender = "ender_" + result
+            ender_ings = [
+                'RecipeIngredient.ofSlimefun(id("ender_lump_3"))',
+                "RecipeIngredient.EMPTY_SLOT",
+                'RecipeIngredient.ofSlimefun(id("ender_lump_3"))',
+                "RecipeIngredient.EMPTY_SLOT",
+                f'RecipeIngredient.ofSlimefun(id("{result}"))',
+                "RecipeIngredient.EMPTY_SLOT",
+                'RecipeIngredient.ofSlimefun(id("ender_lump_3"))',
+                "RecipeIngredient.EMPTY_SLOT",
+                'RecipeIngredient.ofSlimefun(id("ender_lump_3"))',
+            ]
+            out.append((ender, rtype_java, ender_ings))
+    return out
+
+
+def extract_broken_spawner(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.ENHANCED_CRAFTING_TABLE"]
+    m = re.search(
+        r"new BrokenSpawner\([^,]+,\s*SlimefunItems\.(\w+)\s*,.+?new ItemStack\[\]\s*\{([^}]*)\}",
+        text,
+        re.S,
+    )
+    if not m:
+        return out
+    result = sf_path(m.group(1))
+    if not result:
+        return out
+    ings = grid_to_ings(m.group(2))
+    if ings is None:
+        return out
+    collapsed = collapse_ings(ings)
+    if collapsed:
+        out.append((result, rtype_java, collapsed))
+    return out
+
+
+def extract_organic_fertilizers(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.FOOD_COMPOSTER"]
+    for m in re.finditer(
+        r"new OrganicFertilizer\(\s*[^,]+,\s*SlimefunItems\.(\w+)\s*,\s*SlimefunItems\.(\w+)\s*\)",
+        text,
+    ):
+        fert = sf_path(m.group(1))
+        ing = ing_expr("slimefun", m.group(2), 1)
+        if fert and ing:
+            out.append((fert, rtype_java, [ing]))
+    return out
+
+
+def extract_special_weapons(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.MAGIC_WORKBENCH"]
+    for m in re.finditer(
+        r"new (?:ExplosiveBow|IcyBow)\(\s*[^,]+,\s*SlimefunItems\.(\w+)\s*,\s*new ItemStack\[\]\s*\{([^}]*)\}",
+        text,
+        re.S,
+    ):
+        result = sf_path(m.group(1))
+        if not result:
+            continue
+        ings = grid_to_ings(m.group(2))
+        if ings is None:
+            continue
+        collapsed = collapse_ings(ings)
+        if collapsed:
+            out.append((result, rtype_java, collapsed))
+    return out
+
+
+def extract_armor_sets(text: str) -> list[tuple[str, str, list[str]]]:
+    """registerArmorSet(...) → four ARMOR_FORGE shaped recipes."""
+    out: list[tuple[str, str, list[str]]] = []
+    rtype_java = RTYPE_JAVA["RecipeType.ARMOR_FORGE"]
+    slot_patterns = [
+        [0, 1, 2, 3, -1, 5, -1, -1, -1],
+        [0, -1, 2, 3, 4, 5, 6, 7, 8],
+        [0, 1, 2, 3, -1, 5, 6, -1, 8],
+        [-1, -1, -1, 3, -1, 5, 6, -1, 8],
+    ]
+    for m in re.finditer(
+        r"registerArmorSet\(\s*[^,]+,\s*(?:new ItemStack\(Material\.(\w+)\)|SlimefunItems\.(\w+)(?:\.item\(\))?)\s*,\s*new ItemStack\[\]\s*\{[^}]*\},\s*\"([^\"]+)\"",
+        text,
+        re.S,
+    ):
+        mat = m.group(1)
+        sf_const = m.group(2)
+        id_syntax = m.group(3).lower()
+        if mat:
+            base = ing_expr("minecraft", mat, 1)
+        else:
+            path = sf_path(sf_const or "")
+            if not path:
+                continue
+            base = f'RecipeIngredient.ofSlimefun(id("{path}"))'
+        if base is None:
+            continue
+        suffixes = ["_helmet", "_chestplate", "_leggings", "_boots"]
+        for suffix, slots in zip(suffixes, slot_patterns):
+            result = id_syntax + suffix
+            ings = ["RecipeIngredient.EMPTY_SLOT"] * 9
+            for idx in slots:
+                if idx >= 0:
+                    ings[idx] = base
+            out.append((result, rtype_java, ings))
+    return out
+
+
 def extract_alloy_ingots(text: str) -> list[tuple[str, str, list[str]]]:
     out: list[tuple[str, str, list[str]]] = []
     rtype_java = RTYPE_JAVA["RecipeType.SMELTERY"]
@@ -209,12 +382,25 @@ def extract_item_setup(text: str) -> list[tuple[str, str, list[str]]]:
     out: list[tuple[str, str, list[str]]] = []
     out.extend(extract_alloy_ingots(text))
     out.extend(extract_elemental_runes(text))
+    out.extend(extract_talismans(text))
+    out.extend(extract_enhanced_furnaces(text))
+    out.extend(extract_jet_gear(text))
+    out.extend(extract_broken_spawner(text))
+    out.extend(extract_organic_fertilizers(text))
+    out.extend(extract_special_weapons(text))
+    out.extend(extract_armor_sets(text))
+    skip_near = re.compile(
+        r"new (?:Magician)?Talisman\(|new EnhancedFurnace\(|new Jet(?:pack|Boots)\(|new BrokenSpawner\(|new OrganicFertilizer\(|new (?:ExplosiveBow|IcyBow)\(|registerArmorSet\(",
+        re.S,
+    )
     for m in re.finditer(r"\.register\(plugin\)", text):
         chunk = text[max(0, m.start() - 12000) : m.start()]
         near = text[max(0, m.start() - 600) : m.start() + len(".register(plugin)")]
         if re.search(r"new AlloyIngot\([^;]+\)\s*\.register\(plugin\)", near, re.S):
             continue
         if re.search(r"new ElementalRune\([^;]+\)\s*\.register\(plugin\)", near, re.S):
+            continue
+        if skip_near.search(near):
             continue
         hits = re.findall(r"SlimefunItems\.(\w+)\s*,\s*(RecipeType\.\w+)", chunk)
         if not hits:
@@ -356,6 +542,37 @@ def main() -> int:
     setup_text = ITEM_SETUP.read_text()
     recipes = extract_item_setup(setup_text)
     recipes.extend(extract_machine_recipes())
+    r_ff = RTYPE_JAVA["RecipeType.FOOD_FABRICATOR"]
+    r_fc = RTYPE_JAVA["RecipeType.FOOD_COMPOSTER"]
+    r_mw = RTYPE_JAVA["RecipeType.MAGIC_WORKBENCH"]
+    recipes.append((
+        "organic_food",
+        r_ff,
+        [
+            'RecipeIngredient.ofSlimefun(id("can"))',
+            'RecipeIngredient.ofVanilla("minecraft:wheat")',
+        ],
+    ))
+    recipes.append((
+        "fertilizer",
+        r_fc,
+        ['RecipeIngredient.ofSlimefun(id("organic_food_wheat"))'],
+    ))
+    recipes.append((
+        "ender_talisman",
+        r_mw,
+        [
+            'RecipeIngredient.ofSlimefun(id("ender_lump_3"))',
+            "RecipeIngredient.EMPTY_SLOT",
+            'RecipeIngredient.ofSlimefun(id("ender_lump_3"))',
+            "RecipeIngredient.EMPTY_SLOT",
+            'RecipeIngredient.ofSlimefun(id("anvil_talisman"))',
+            "RecipeIngredient.EMPTY_SLOT",
+            'RecipeIngredient.ofSlimefun(id("ender_lump_3"))',
+            "RecipeIngredient.EMPTY_SLOT",
+            'RecipeIngredient.ofSlimefun(id("ender_lump_3"))',
+        ],
+    ))
     print(f"raw extracted: {len(recipes)}", file=sys.stderr)
 
     seen: set[tuple[str, str, tuple[str, ...]]] = set()

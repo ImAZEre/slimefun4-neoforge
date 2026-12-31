@@ -26,6 +26,7 @@ public final class CoreFeatureSeeds {
         registerResearches(api);
         CoreUpstreamRecipes.registerAll(api);
         registerGeoRecipes(api);
+        registerMultiblockPlaceableRecipes(api);
         registerFoodComponents(api);
     }
 
@@ -953,6 +954,39 @@ public final class CoreFeatureSeeds {
                         .saturation(saturation)
                         .alwaysEdible(true)
                         .build());
+    }
+
+    /** Multiblock placeables with no ItemSetup craft row (structure-only obtainability). */
+    private static void registerMultiblockPlaceableRecipes(SlimefunApi api) {
+        RecipeType multiblock = api.recipes()
+                .getType("slimefun:multiblock")
+                .orElseGet(() -> {
+                    RecipeType type = new RecipeType("slimefun", "multiblock");
+                    api.recipes().registerType(type);
+                    return type;
+                });
+        for (String path : List.of(
+                "enhanced_crafting_table",
+                "makeshift_smeltery",
+                "smeltery",
+                "grind_stone",
+                "ore_crusher",
+                "compressor",
+                "armor_forge",
+                "magic_workbench",
+                "pressure_chamber",
+                "ore_washer",
+                "table_saw",
+                "composter",
+                "juicer",
+                "ancient_altar",
+                "ancient_pedestal",
+                "automated_panning_machine",
+                "industrial_miner",
+                "advanced_industrial_miner")) {
+            api.recipes().register(SlimefunRecipe.ofIngredients(id(path), multiblock));
+        }
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("restored_backpack"), RecipeType.NULL));
     }
 
     /** GEO Miner display/output recipes for obtainable GEO resources. */
