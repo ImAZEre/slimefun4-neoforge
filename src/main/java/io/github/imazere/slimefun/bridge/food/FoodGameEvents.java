@@ -1,17 +1,24 @@
 package io.github.imazere.slimefun.bridge.food;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
@@ -20,14 +27,45 @@ import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.food.FoodComponent;
 import io.github.imazere.slimefun.api.food.FoodEffect;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.bridge.gadget.CoolerBackpack;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 
 /**
  * Applies registered {@link FoodComponent} hunger / saturation / effects when a Slimefun food is
- * finished.
+ * finished, including upstream juice potions and jerky bonuses.
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class FoodGameEvents {
+    private static final Set<String> JUICE_POTIONS = Set.of(
+            "apple_juice",
+            "carrot_juice",
+            "melon_juice",
+            "pumpkin_juice",
+            "sweet_berry_juice",
+            "glow_berry_juice",
+            "golden_apple_juice",
+            "christmas_milk",
+            "christmas_chocolate_milk",
+            "christmas_egg_nog",
+            "christmas_apple_cider",
+            "christmas_hot_chocolate");
+
+    private static final Set<String> MEAT_JERKY = Set.of(
+            "beef_jerky",
+            "pork_jerky",
+            "chicken_jerky",
+            "mutton_jerky",
+            "rabbit_jerky",
+            "fish_jerky");
+
+    private static final List<String> FORTUNES = List.of(
+            "You will find diamonds soon.",
+            "Watch your step in the mines.",
+            "Luck favors the bold crafter.",
+            "Oil will flow before sundown.",
+            "A capacitor will save your factory.",
+            "Research unlocks hidden power.");
+
     private FoodGameEvents() {}
 
     @SubscribeEvent
@@ -43,6 +81,7 @@ public final class FoodGameEvents {
             return;
         }
 
+        String path = id.get().path();
         Optional<FoodComponent> food = Slimefun.api().foods().get(id.get());
         if (food.isEmpty()) {
             return;
@@ -60,11 +99,47 @@ public final class FoodGameEvents {
             if (entity.getRandom().nextFloat() > effect.chance()) {
                 continue;
             }
-            Optional<Holder.Reference<MobEffect>> holder =
-                    BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(effect.potionId()));
-            holder.ifPresent(
-                    h -> entity.addEffect(
-                            new MobEffectInstance(h, effect.durationTicks(), effect.amplifier())));
+            applyEffect(entity, effect.potionId(), effect.durationTicks(), effect.amplifier());
         }
+
+        if (JUICE_POTIONS.contains(path)) {
+            applyJuiceEffects(entity, path);
+            returnBottle(entity);
+        } else if (MEAT_JERKY.contains(path) && entity instanceof Player player) {
+            player.getFoodData().eat(0, 6.0f);
+        } else if ("fortune_cookie".equals(path) && entity instanceof Player player) {
+            String fortune = FORTUNES.get(ThreadLocalRandom.current().nextInt(FORTUNES.size()));
+            player.sendSystemMessage(Component.literal("§6[Fortune] §f" + fortune));
+        } else if ("monster_jerky".equals(path)) {
+            entity.removeEffect(MobEffects.HUNGER);
+            applyEffect(entity, "minecraft:saturation", 5, 0);
+        } else if ("diet_cookie".equals(path)) {
+            entity.removeEffect(MobEffects.LEVITATION);
+            applyEffect(entity, "minecraft:levitation", 60, 1);
+        }
+    }
+
+    private static void applyJuiceEffects(LivingEntity entity, String path) {
+        if ("golden_apple_juice".equals(path)) {
+            applyEffect(entity, "minecraft:absorption", 2400, 0);
+        } else {
+            applyEffect(entity, "minecraft:saturation", 1, 1);
+        }
+    }
+
+    private static void returnBottle(LivingEntity entity) {
+        if (!(entity instanceof Player player)) {
+            return;
+        }
+        ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
+        if (!player.getInventory().add(bottle)) {
+            player.drop(bottle, false, Prediction.PREDICTED);
+        }
+    }
+
+    private static void applyEffect(LivingEntity entity, String effectId, int duration, int amplifier) {
+        Optional<Holder.Reference<MobEffect>> holder =
+                BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(effectId));
+        holder.ifPresent(h -> entity.addEffect(new MobEffectInstance(h, duration, amplifier)));
     }
 }

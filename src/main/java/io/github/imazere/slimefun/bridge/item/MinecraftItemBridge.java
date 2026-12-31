@@ -9,12 +9,15 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.Consumable;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -141,14 +144,30 @@ public final class MinecraftItemBridge {
      * Binds an already-registered Slimefun item to an equippable {@link Item}.
      */
     public synchronized MinecraftItemBinding bindArmor(SlimefunItem item, EquipmentSlot slot) {
+        return bindArmor(item, slot, false);
+    }
+
+    public synchronized MinecraftItemBinding bindArmor(
+            SlimefunItem item, EquipmentSlot slot, boolean canGlide) {
         SlimefunItemId id = requireBindable(item);
         ensureUnbound(id);
-        Equippable equippable =
-                Equippable.builder(Objects.requireNonNull(slot, "slot")).build();
+        Equippable.Builder builder = Equippable.builder(Objects.requireNonNull(slot, "slot"));
+        if (canGlide) {
+            builder.setEquipSound(SoundEvents.ARMOR_EQUIP_ELYTRA)
+                    .setAsset(EquipmentAssets.ELYTRA)
+                    .setDamageOnHurt(false);
+        }
+        Equippable equippable = builder.build();
         DeferredItem<Item> deferred = items.registerItem(
                 id.path(),
                 Item::new,
-                props -> props.stacksTo(1).component(DataComponents.EQUIPPABLE, equippable));
+                props -> {
+                    var itemProps = props.stacksTo(1).component(DataComponents.EQUIPPABLE, equippable);
+                    if (canGlide) {
+                        itemProps = itemProps.component(DataComponents.GLIDER, Unit.INSTANCE);
+                    }
+                    return itemProps;
+                });
         MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
         bindings.put(id, binding);
         return binding;

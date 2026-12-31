@@ -2,6 +2,7 @@ package io.github.imazere.slimefun.bridge.gadget;
 
 import java.util.Optional;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -92,7 +93,15 @@ public final class PiglinBarterGameEvents {
         if (entityKey != null
                 && "minecraft:sheep".equals(entityKey.toString())
                 && event.getTarget() instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep) {
-            sheep.setColor(DyeColor.byId(event.getEntity().getRandom().nextInt(16)));
+            if (sheep.hasCustomName()) {
+                event.setCanceled(true);
+                return;
+            }
+            sheep.setColor(DyeColor.PURPLE);
+            sheep.setCustomName(Component.literal("Tainted Sheep"));
+            sheep.setCustomNameVisible(true);
+            sheep.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.POISON, 200, 0));
             event.getItemStack().shrink(1);
             event.setCanceled(true);
         }

@@ -14,9 +14,12 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import io.github.imazere.slimefun.registry.ModDataComponents;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -54,12 +57,24 @@ public final class UtilityGadgetGameEvents {
                 measureToCursor(player);
                 event.setCanceled(true);
             }
-            case "christmas_present", "easter_egg" -> {
-                openGift(player, path.get());
-                consumeOne(player, stack, event.getHand());
-                event.setCanceled(true);
-            }
             default -> {}
+        }
+    }
+
+    @SubscribeEvent
+    public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        Player player = event.getEntity();
+        Optional<String> path = slimefunPath(event.getItemStack());
+        if (path.isEmpty()) {
+            return;
+        }
+        if ("christmas_present".equals(path.get()) || "easter_egg".equals(path.get())) {
+            openGift(player, path.get());
+            consumeOne(player, event.getItemStack(), event.getHand());
+            event.setCanceled(true);
         }
     }
 
@@ -79,15 +94,26 @@ public final class UtilityGadgetGameEvents {
         }
         event.setCanceled(true);
         if (event.getLevel() instanceof ServerLevel level) {
-            level.setBlock(event.getPos(), Blocks.AIR.defaultBlockState(), 3);
+            BlockPos breakPos = event.getPos();
+            String mobId = "minecraft:zombie";
+            if (level.getBlockEntity(breakPos) instanceof SpawnerBlockEntity spawner) {
+                var display = spawner.getSpawner().getOrCreateDisplayEntity(level, breakPos);
+                if (display != null) {
+                    mobId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                            .getKey(display.getType())
+                            .toString();
+                }
+            }
+            level.setBlock(breakPos, Blocks.AIR.defaultBlockState(), 3);
             ItemStack broken = LogicalItemStackBridge.toItemStack(
                     LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:broken_spawner"), 1));
-            Block.popResource(level, event.getPos(), broken);
+            broken.set(ModDataComponents.BROKEN_SPAWNER_ENTITY.get(), mobId);
+            Block.popResource(level, breakPos, broken);
         }
     }
 
     private static void openVoidTrash(ServerPlayer player) {
-        SimpleContainer trash = new SimpleContainer(54);
+        SimpleContainer trash = new SimpleContainer(27);
         player.openMenu(new SimpleMenuProvider(
                 (id, inv, p) -> new VoidTrashContainerMenu(id, inv, trash, () -> {}),
                 Component.translatable("container.chest")));
@@ -96,16 +122,40 @@ public final class UtilityGadgetGameEvents {
     private static void openGift(Player player, String path) {
         ItemStack reward =
                 switch (path) {
-                    case "christmas_present" ->
-                        new ItemStack(
-                                ThreadLocalRandom.current().nextBoolean() ? Items.DIAMOND : Items.EMERALD,
-                                1 + ThreadLocalRandom.current().nextInt(3));
-                    default -> new ItemStack(Items.CARROT, 2);
+                    case "christmas_present" -> rollChristmasGift();
+                    default -> rollEasterGift();
                 };
-        if (!player.getInventory().add(reward)) {
-            player.drop(reward, false, Prediction.PREDICTED);
+        if (!reward.isEmpty()) {
+            if (!player.getInventory().add(reward)) {
+                player.drop(reward, false, Prediction.PREDICTED);
+            }
+            player.sendSystemMessage(Component.literal("§aYou opened a gift!"));
         }
-        player.sendSystemMessage(Component.literal("§aYou opened a gift!"));
+    }
+
+    private static ItemStack rollChristmasGift() {
+        int roll = ThreadLocalRandom.current().nextInt(100);
+        if (roll < 25) {
+            return new ItemStack(Items.DIAMOND, 1 + ThreadLocalRandom.current().nextInt(2));
+        }
+        if (roll < 50) {
+            return new ItemStack(Items.EMERALD, 2 + ThreadLocalRandom.current().nextInt(4));
+        }
+        if (roll < 70) {
+            return new ItemStack(Items.GOLD_INGOT, 4 + ThreadLocalRandom.current().nextInt(4));
+        }
+        return new ItemStack(Items.COOKIE, 8);
+    }
+
+    private static ItemStack rollEasterGift() {
+        int roll = ThreadLocalRandom.current().nextInt(100);
+        if (roll < 40) {
+            return new ItemStack(Items.CARROT, 4 + ThreadLocalRandom.current().nextInt(4));
+        }
+        if (roll < 70) {
+            return new ItemStack(Items.EGG, 6 + ThreadLocalRandom.current().nextInt(6));
+        }
+        return new ItemStack(Items.GOLD_NUGGET, 8);
     }
 
     private static void measureToCursor(Player player) {

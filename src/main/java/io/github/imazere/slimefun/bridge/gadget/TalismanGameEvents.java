@@ -29,7 +29,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerDestroyItemEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEnchantItemEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -60,7 +62,6 @@ public final class TalismanGameEvents {
         }
         List<SlimefunItemId> carried = CombatGameEvents.collectTalismanIds(player);
         if (trigger == TalismanSpec.Trigger.BLOCK_BREAK) {
-            tryAnvilRepair(player, carried, player.getMainHandItem());
             if (tryProcId(player, "miner_talisman", trigger)) {
                 duplicateBlockDrops(event, player);
             } else {
@@ -91,11 +92,37 @@ public final class TalismanGameEvents {
         if (attacker == null || attacker.level().isClientSide()) {
             return;
         }
-        if (tryProcId(attacker, "wise_talisman", TalismanSpec.Trigger.EXP_GAIN)) {
-            int bonus = Math.max(1, event.getDroppedExperience() / 2);
-            event.setDroppedExperience(event.getDroppedExperience() + bonus);
-        } else {
-            tryProc(attacker, TalismanSpec.Trigger.EXP_GAIN);
+        tryProc(attacker, TalismanSpec.Trigger.EXP_GAIN);
+    }
+
+    @SubscribeEvent
+    public static void onXpChange(PlayerXpEvent.XpChange event) {
+        Player player = event.getEntity();
+        if (player.level().isClientSide() || event.getAmount() <= 0) {
+            return;
+        }
+        if (tryProcId(player, "wise_talisman", TalismanSpec.Trigger.EXP_GAIN)) {
+            event.setAmount(event.getAmount() * 2);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onItemBreak(PlayerDestroyItemEvent event) {
+        Player player = event.getEntity();
+        if (player.level().isClientSide()) {
+            return;
+        }
+        ItemStack broken = event.getOriginal();
+        if (broken.isEmpty() || broken.getMaxDamage() <= 0) {
+            return;
+        }
+        if (!tryProcId(player, "anvil_talisman", TalismanSpec.Trigger.BLOCK_BREAK)) {
+            return;
+        }
+        ItemStack repaired = broken.copy();
+        repaired.setDamageValue(0);
+        if (!player.getInventory().add(repaired)) {
+            player.drop(repaired, false, net.minecraft.util.Prediction.PREDICTED);
         }
     }
 
@@ -261,33 +288,6 @@ public final class TalismanGameEvents {
             CombatGameEvents.consumeTalisman(player, activation.get().talismanId());
         }
         return true;
-    }
-
-    private static void tryAnvilRepair(Player player, List<SlimefunItemId> carried, ItemStack tool) {
-        if (tool.isEmpty()) {
-            return;
-        }
-        if (!carried.stream().anyMatch(id -> "anvil_talisman".equals(id.path()))) {
-            return;
-        }
-        Optional<TalismanProc.Activation> activation = TalismanProc.tryActivate(
-                TalismanSpec.Trigger.BLOCK_BREAK,
-                carried.stream().filter(id -> "anvil_talisman".equals(id.path())).toList());
-        if (activation.isEmpty()) {
-            return;
-        }
-        int max = tool.getMaxDamage();
-        if (max <= 0) {
-            return;
-        }
-        int damage = tool.getDamageValue();
-        if (damage < max - 2) {
-            return;
-        }
-        tool.setDamageValue(Math.max(0, damage - max / 4));
-        if (activation.get().consumable()) {
-            CombatGameEvents.consumeTalisman(player, activation.get().talismanId());
-        }
     }
 
     private static void duplicateBlockDrops(BreakBlockEvent event, Player player) {

@@ -35,7 +35,6 @@ public final class PlaceableBlockBindings {
                 return;
             }
             registerElevator(api);
-            registerSpawner(api, "broken_spawner");
             registerSpawner(api, "reinforced_spawner");
             registerWitherProof(api, "wither_proof_glass");
             registerWitherProof(api, "wither_proof_obsidian");

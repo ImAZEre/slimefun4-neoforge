@@ -193,8 +193,15 @@ public final class CoreGameplayBindings {
         SlimefunItem item = api.items()
                 .get(id)
                 .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindEquippable: " + id));
-        bridge.bindArmor(item, slot);
+        bridge.bindArmor(item, slot, canGlideChest(id));
         boundItems.add(id);
+    }
+
+    private static boolean canGlideChest(SlimefunItemId id) {
+        String path = id.path();
+        return "bee_wings".equals(path)
+                || "infused_elytra".equals(path)
+                || "soulbound_elytra".equals(path);
     }
 
     private static EquipmentSlot equippableSlot(SlimefunItemId id) {

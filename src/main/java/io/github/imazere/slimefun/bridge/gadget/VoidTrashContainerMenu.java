@@ -13,7 +13,7 @@ public final class VoidTrashContainerMenu extends ChestMenu {
     private final Runnable onClose;
 
     public VoidTrashContainerMenu(int containerId, Inventory playerInventory, SimpleContainer trash, Runnable onClose) {
-        super(MenuType.GENERIC_9x6, containerId, playerInventory, trash, 6);
+        super(MenuType.GENERIC_9x3, containerId, playerInventory, trash, 3);
         this.onClose = onClose;
     }
 

@@ -48,6 +48,11 @@ public final class CombatGameEvents {
         if (!(event.getTarget() instanceof LivingEntity target)) {
             return;
         }
+        String weaponPath =
+                slimefunIdFromStack(attacker.getMainHandItem()).map(SlimefunItemId::path).orElse("");
+        if ("staff_elemental_fire".equals(weaponPath)) {
+            target.setRemainingFireTicks(200);
+        }
         DamageContext context = new DamageContext(
                 attacker.getUUID(),
                 target.getUUID(),
@@ -110,15 +115,18 @@ public final class CombatGameEvents {
                 event.getAmount());
 
         if (direct instanceof Projectile projectile
-                && projectile.getPersistentData().getBooleanOr("slimefun_icy", false)
-                && target instanceof net.minecraft.world.entity.LivingEntity living) {
-            BuiltInRegistries.MOB_EFFECT
-                    .get(Identifier.parse("minecraft:slowness"))
-                    .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 100, 2)));
-            BuiltInRegistries.MOB_EFFECT
-                    .get(Identifier.parse("minecraft:jump_boost"))
-                    .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 100, 128)));
-            living.setTicksFrozen(Math.min(living.getTicksRequiredToFreeze() + 40, 200));
+                && projectile.getPersistentData().getBooleanOr("slimefun_icy", false)) {
+            if (target instanceof net.minecraft.world.entity.LivingEntity living) {
+                BuiltInRegistries.MOB_EFFECT
+                        .get(Identifier.parse("minecraft:slowness"))
+                        .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 100, 10)));
+                BuiltInRegistries.MOB_EFFECT
+                        .get(Identifier.parse("minecraft:jump_boost"))
+                        .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 100, 250)));
+            }
+            if (causing instanceof Player shooter) {
+                shooter.setTicksFrozen(Math.min(shooter.getTicksRequiredToFreeze() + 80, 200));
+            }
         }
 
         if (target instanceof Player player) {

@@ -15,7 +15,7 @@ import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
 import io.github.imazere.slimefun.registry.ModDataComponents;
 
 /** Juice-only 9-slot cooler storage (upstream portable beverage backpack). */
-final class CoolerBackpack {
+public final class CoolerBackpack {
     private static final SlimefunItemId COOLER = SlimefunItemId.parse("slimefun:cooler");
 
     private CoolerBackpack() {}
@@ -26,11 +26,20 @@ final class CoolerBackpack {
         MachineInventory inventory = new MachineInventory(menu);
         player.openMenu(new SimpleMenuProvider(
                 (containerId, playerInventory, p) -> new MachineChestMenu(
-                        MenuType.GENERIC_9x1, containerId, playerInventory, inventory, 1),
+                        MenuType.GENERIC_9x3, containerId, playerInventory, inventory, 3),
                 Component.literal("Cooler")));
     }
 
     static boolean isJuiceOnly(SlimefunItemId id) {
-        return id.path().endsWith("_juice");
+        return isBeveragePath(id.path());
+    }
+
+    static boolean isBeveragePath(String path) {
+        return path.endsWith("_juice")
+                || "christmas_milk".equals(path)
+                || "christmas_chocolate_milk".equals(path)
+                || "christmas_egg_nog".equals(path)
+                || "christmas_apple_cider".equals(path)
+                || "christmas_hot_chocolate".equals(path);
     }
 }

@@ -21,8 +21,6 @@ import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.catalog.gameplay.MultiToolGadgetModes;
 import io.github.imazere.slimefun.api.catalog.gameplay.MultiToolSpec;
-import io.github.imazere.slimefun.api.geo.ChunkGeoSupplies;
-import io.github.imazere.slimefun.api.geo.GeoResource;
 import io.github.imazere.slimefun.api.item.ItemCharge;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
@@ -149,23 +147,7 @@ public final class MultiToolGameEvents {
                 player.fallDistance = 0f;
                 yield true;
             }
-            case "magic_eye_of_ender" -> {
-                if (event instanceof PlayerInteractEvent.RightClickBlock block) {
-                    int x = block.getPos().getX();
-                    int z = block.getPos().getZ();
-                    ChunkGeoSupplies.ChunkKey chunk =
-                            new ChunkGeoSupplies.ChunkKey(
-                                    player.level().dimension().identifier().toString(), x >> 4, z >> 4);
-                    Slimefun.api()
-                            .geoSupplies()
-                            .markScanned(
-                                    chunk,
-                                    Slimefun.api().geo(),
-                                    GeoResource.Dimension.OVERWORLD);
-                    yield Slimefun.api().geoSupplies().isScanned(chunk);
-                }
-                yield false;
-            }
+            case "magic_eye_of_ender" -> MagicEyeEnderArmor.tryLaunchPearl(player);
             default -> false;
         };
     }

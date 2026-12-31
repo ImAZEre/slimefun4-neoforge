@@ -59,6 +59,7 @@ public final class CoreMaterialBindings {
             "blistering_ingot_2",
             "blistering_ingot_3",
             "boosted_uranium",
+            "broken_spawner",
             "brass_ingot",
             "bronze_ingot",
             "bucket_of_fuel",

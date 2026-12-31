@@ -19,7 +19,9 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -163,12 +165,6 @@ public final class RemainingMechanicsGameEvents {
         if (player.level().isClientSide() || player.tickCount % 40 != 0) {
             return;
         }
-        if (wearing(player, "glowstone_helmet", "glowstone_chestplate", "glowstone_leggings", "glowstone_boots")) {
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 220, 0, true, false));
-        }
-        if (wearing(player, "rainbow_helmet", "rainbow_chestplate", "rainbow_leggings", "rainbow_boots")) {
-            cycleRainbowArmor(player);
-        }
         // Infused magnet
         ItemStack off = player.getOffhandItem();
         ItemStack main = player.getMainHandItem();
@@ -240,15 +236,24 @@ public final class RemainingMechanicsGameEvents {
         Optional<SlimefunItemId> blockId = slimefunBlockId(state);
         if (blockId.filter(id -> "reinforced_spawner".equals(id.path())).isPresent()) {
             Player player = event.getEntity();
-            if (level instanceof ServerLevel serverLevel) {
-                var zombieType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("minecraft:zombie"));
-                var zombie = zombieType == null
-                        ? null
-                        : zombieType.create(serverLevel, net.minecraft.world.entity.EntitySpawnReason.SPAWNER);
-                if (zombie != null) {
-                    zombie.setPos(event.getPos().getX() + 0.5, event.getPos().getY() + 1, event.getPos().getZ() + 0.5);
-                    serverLevel.addFreshEntity(zombie);
+            ItemStack held = event.getItemStack();
+            Optional<SlimefunItemId> heldId = LogicalItemStackBridge.fromItemStack(held).slimefunId();
+            if (heldId.filter(id -> "broken_spawner".equals(id.path())).isPresent()
+                    && level instanceof ServerLevel serverLevel) {
+                String mobId = held.get(io.github.imazere.slimefun.registry.ModDataComponents.BROKEN_SPAWNER_ENTITY.get());
+                if (mobId == null || mobId.isBlank()) {
+                    mobId = "minecraft:zombie";
                 }
+                BlockPos pos = event.getPos();
+                serverLevel.setBlock(pos, Blocks.SPAWNER.defaultBlockState(), 3);
+                if (serverLevel.getBlockEntity(pos)
+                        instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity spawner) {
+                    EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(mobId));
+                    if (type != null) {
+                        spawner.setEntityId(type, serverLevel.getRandom());
+                    }
+                }
+                held.shrink(1);
             }
             event.setCanceled(true);
             return;
@@ -280,6 +285,19 @@ public final class RemainingMechanicsGameEvents {
             if (climber.horizontalCollision && climber.getDeltaMovement().y < 0.4) {
                 climber.setDeltaMovement(climber.getDeltaMovement().x, 0.25, climber.getDeltaMovement().z);
             }
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onWitherDestroyBlock(
+            net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.boss.wither.WitherBoss)) {
+            return;
+        }
+        BlockState state = event.getState();
+        Optional<SlimefunItemId> id = slimefunBlockId(state);
+        if (id.filter(sf -> WITHER_PROOF.contains(sf.path())).isPresent()) {
             event.setCanceled(true);
         }
     }
@@ -450,23 +468,6 @@ public final class RemainingMechanicsGameEvents {
             // tests
         }
         return Optional.empty();
-    }
-
-    private static void cycleRainbowArmor(Player player) {
-        float hue = (player.tickCount % 160) / 160.0f;
-        int color = hsvToRgb(hue, 0.9f, 1.0f);
-        for (EquipmentSlot slot :
-                new EquipmentSlot[] {
-                    EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
-                }) {
-            ItemStack piece = player.getItemBySlot(slot);
-            if (piece.isEmpty()) {
-                continue;
-            }
-            piece.set(
-                    net.minecraft.core.component.DataComponents.DYED_COLOR,
-                    new net.minecraft.world.item.component.DyedItemColor(color));
-        }
     }
 
     private static SlimefunItemId id(String path) {

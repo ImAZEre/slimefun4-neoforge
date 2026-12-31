@@ -81,48 +81,44 @@ public final class MedicalGameEvents {
             }
             return;
         }
-        if ("magical_zombie_pills".equals(path.get())) {
-            var hit = event.getLevel().getEntities(
-                            player,
-                            player.getBoundingBox().inflate(4),
-                            e -> e instanceof ZombieVillager
-                                    || e instanceof Zombie
-                                    || isEntityPath(e, "zombified_piglin"))
-                    .stream()
-                    .findFirst();
-            if (hit.isPresent() && isEntityPath(hit.get(), "zombified_piglin")) {
-                var zp = hit.get();
-                if (!(event.getLevel() instanceof ServerLevel level)) {
-                    return;
-                }
-                var piglin = BuiltInRegistries.ENTITY_TYPE
-                        .getValue(Identifier.parse("minecraft:piglin"))
-                        .create(level, EntitySpawnReason.SPAWNER);
-                if (piglin != null) {
-                    piglin.setPos(zp.getX(), zp.getY(), zp.getZ());
-                    zp.discard();
-                    level.addFreshEntity(piglin);
-                    stack.shrink(1);
-                    player.sendSystemMessage(Component.literal("§aThe piglin has been cured!"));
-                    event.setCanceled(true);
-                }
-            } else if (hit.isPresent() && hit.get() instanceof ZombieVillager zv) {
-                if (!(event.getLevel() instanceof ServerLevel level)) {
-                    return;
-                }
-                var cured = BuiltInRegistries.ENTITY_TYPE
-                        .getValue(Identifier.parse("minecraft:villager"))
-                        .create(level, EntitySpawnReason.SPAWNER);
-                if (cured != null) {
-                    cured.setPos(zv.getX(), zv.getY(), zv.getZ());
-                    cured.setYRot(zv.getYRot());
-                    cured.setXRot(zv.getXRot());
-                    zv.discard();
-                    level.addFreshEntity(cured);
-                    stack.shrink(1);
-                    player.sendSystemMessage(Component.literal("§aThe villager has been cured!"));
-                    event.setCanceled(true);
-                }
+    }
+
+    @SubscribeEvent
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        if (!"magical_zombie_pills".equals(slimefunPath(event.getItemStack()).orElse(""))) {
+            return;
+        }
+        Player player = event.getEntity();
+        ItemStack stack = event.getItemStack();
+        var target = event.getTarget();
+        if (target instanceof ZombieVillager zv && event.getLevel() instanceof ServerLevel level) {
+            var cured = BuiltInRegistries.ENTITY_TYPE
+                    .getValue(Identifier.parse("minecraft:villager"))
+                    .create(level, EntitySpawnReason.SPAWNER);
+            if (cured != null) {
+                cured.setPos(zv.getX(), zv.getY(), zv.getZ());
+                cured.setYRot(zv.getYRot());
+                cured.setXRot(zv.getXRot());
+                zv.discard();
+                level.addFreshEntity(cured);
+                stack.shrink(1);
+                player.sendSystemMessage(Component.literal("§aThe villager has been cured!"));
+                event.setCanceled(true);
+            }
+        } else if (isEntityPath(target, "zombified_piglin") && event.getLevel() instanceof ServerLevel level) {
+            var piglin = BuiltInRegistries.ENTITY_TYPE
+                    .getValue(Identifier.parse("minecraft:piglin"))
+                    .create(level, EntitySpawnReason.SPAWNER);
+            if (piglin != null) {
+                piglin.setPos(target.getX(), target.getY(), target.getZ());
+                target.discard();
+                level.addFreshEntity(piglin);
+                stack.shrink(1);
+                player.sendSystemMessage(Component.literal("§aThe piglin has been cured!"));
+                event.setCanceled(true);
             }
         }
     }

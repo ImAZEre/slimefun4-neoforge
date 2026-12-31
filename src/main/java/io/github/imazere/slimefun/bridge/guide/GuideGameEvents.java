@@ -1,5 +1,9 @@
 package io.github.imazere.slimefun.bridge.guide;
 
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,8 +14,6 @@ import net.minecraft.server.permissions.Permissions;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-
-import java.util.Set;
 
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.guide.GuideBookSession;
@@ -31,28 +33,57 @@ public final class GuideGameEvents {
     private GuideGameEvents() {}
 
     @SubscribeEvent
-    public static void onTomeShare(PlayerInteractEvent.EntityInteract event) {
-        if (!(event.getEntity() instanceof ServerPlayer sharer)) {
+    public static void onTomeBind(PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
         ItemStack stack = event.getItemStack();
-        if (!LogicalItemStackBridge.fromItemStack(stack)
-                .slimefunId()
-                .filter(id -> "tome_of_knowledge_sharing".equals(id.path()))
-                .isPresent()) {
+        if (!isTome(stack)) {
+            return;
+        }
+        String owner = stack.get(ModDataComponents.TOME_OWNER.get());
+        if (owner == null || owner.isBlank()) {
+            stack.set(ModDataComponents.TOME_OWNER.get(), player.getUUID().toString());
+            player.sendSystemMessage(Component.literal("§aTome bound to your research profile."));
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTomeShare(PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getEntity() instanceof ServerPlayer user)) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        if (!isTome(stack)) {
+            return;
+        }
+        String ownerRaw = stack.get(ModDataComponents.TOME_OWNER.get());
+        if (ownerRaw == null || ownerRaw.isBlank()) {
+            return;
+        }
+        UUID ownerId;
+        try {
+            ownerId = UUID.fromString(ownerRaw);
+        } catch (IllegalArgumentException ex) {
+            return;
+        }
+        if (ownerId.equals(user.getUUID())) {
+            user.sendSystemMessage(Component.literal("§cYou cannot share the tome with yourself."));
+            event.setCanceled(true);
             return;
         }
         if (!(event.getTarget() instanceof ServerPlayer target)) {
             return;
         }
         var store = Slimefun.api().guide().progress();
-        Set<SlimefunItemId> unlocked = store.of(sharer.getUUID()).unlockedResearches();
+        Set<SlimefunItemId> unlocked = store.of(ownerId).unlockedResearches();
         for (SlimefunItemId research : unlocked) {
             store.of(target.getUUID()).grant(research);
         }
         stack.shrink(1);
-        sharer.sendSystemMessage(Component.literal("§aShared your Slimefun research with " + target.getGameProfile().name()));
-        target.sendSystemMessage(Component.literal("§aYou received research from " + sharer.getGameProfile().name()));
+        user.sendSystemMessage(Component.literal("§aShared bound research with " + target.getGameProfile().name()));
+        target.sendSystemMessage(Component.literal("§aYou received research from a Knowledge Sharing Tome."));
         event.setCanceled(true);
     }
 
@@ -112,6 +143,13 @@ public final class GuideGameEvents {
         GuideChestMenu.open(player, session);
     }
 
+    private static boolean isTome(ItemStack stack) {
+        return LogicalItemStackBridge.fromItemStack(stack)
+                .slimefunId()
+                .filter(id -> "tome_of_knowledge_sharing".equals(id.path()))
+                .isPresent();
+    }
+
     public static boolean isGuide(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
@@ -126,20 +164,20 @@ public final class GuideGameEvents {
 
     public static GuideMode modeOf(ItemStack stack) {
         String token = stack.get(ModDataComponents.GUIDE_MODE.get());
-        return GuideMode.fromToken(token);
+        if (token != null) {
+            return GuideMode.fromToken(token);
+        }
+        return GuideMode.SURVIVAL;
     }
 
     public static ItemStack createGuideItem(GuideMode mode) {
-        ItemStack stack = LogicalItemStackBridge.toItemStack(LogicalItemStack.ofSlimefun(GUIDE_ID, 1));
+        ItemStack stack =
+                LogicalItemStackBridge.toItemStack(LogicalItemStack.ofSlimefun(GUIDE_ID, 1));
         if (stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        GuideMode resolved = mode == null ? GuideMode.SURVIVAL : mode;
-        stack.set(ModDataComponents.GUIDE_MODE.get(), resolved.token());
-        String title = resolved.isCheat()
-                ? "§cSlimefun Guide §4(Cheat Sheet)"
-                : "§aSlimefun Guide §7(Chest GUI)";
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(title));
+        stack.set(ModDataComponents.GUIDE_MODE.get(), mode.token());
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Slimefun Guide"));
         return stack;
     }
 

@@ -959,7 +959,7 @@ public final class CoreFeatureSeeds {
                         .saturation(0.1f)
                         .alwaysEdible(true)
                         .effect(io.github.imazere.slimefun.api.food.FoodEffect.of(
-                                "minecraft:levitation", 60, 0))
+                                "minecraft:levitation", 60, 1))
                         .build());
     }
 
