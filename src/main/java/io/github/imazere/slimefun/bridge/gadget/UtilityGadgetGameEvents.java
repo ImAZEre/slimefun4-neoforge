@@ -1,5 +1,6 @@
 package io.github.imazere.slimefun.bridge.gadget;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -33,6 +34,21 @@ import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 /** Portable dustbin, tape measure, pickaxe of containment, seasonal gifts. */
 @EventBusSubscriber(modid = io.github.imazere.slimefun.Slimefun.MOD_ID)
 public final class UtilityGadgetGameEvents {
+    private record GiftRoll(String slimefunPath, int count) {}
+
+    private static final List<GiftRoll> CHRISTMAS_GIFTS = List.of(
+            new GiftRoll("christmas_hot_chocolate", 1),
+            new GiftRoll("christmas_chocolate_apple", 4),
+            new GiftRoll("christmas_caramel_apple", 4),
+            new GiftRoll("christmas_cake", 4),
+            new GiftRoll("christmas_cookie", 8),
+            new GiftRoll("christmas_present", 1),
+            new GiftRoll("christmas_egg_nog", 1),
+            new GiftRoll("christmas_milk", 1),
+            new GiftRoll("christmas_apple_cider", 1),
+            new GiftRoll("christmas_fruit_cake", 4),
+            new GiftRoll("christmas_apple_pie", 4));
+
     private UtilityGadgetGameEvents() {}
 
     @SubscribeEvent
@@ -55,6 +71,11 @@ public final class UtilityGadgetGameEvents {
             }
             case "tape_measure" -> {
                 measureToCursor(player);
+                event.setCanceled(true);
+            }
+            case "easter_egg" -> {
+                openGift(player, "easter_egg");
+                consumeOne(player, stack, event.getHand());
                 event.setCanceled(true);
             }
             default -> {}
@@ -134,28 +155,29 @@ public final class UtilityGadgetGameEvents {
     }
 
     private static ItemStack rollChristmasGift() {
-        int roll = ThreadLocalRandom.current().nextInt(100);
-        if (roll < 25) {
-            return new ItemStack(Items.DIAMOND, 1 + ThreadLocalRandom.current().nextInt(2));
+        int idx = ThreadLocalRandom.current().nextInt(CHRISTMAS_GIFTS.size() + 1);
+        if (idx == CHRISTMAS_GIFTS.size()) {
+            return new ItemStack(Items.EMERALD);
         }
-        if (roll < 50) {
-            return new ItemStack(Items.EMERALD, 2 + ThreadLocalRandom.current().nextInt(4));
-        }
-        if (roll < 70) {
-            return new ItemStack(Items.GOLD_INGOT, 4 + ThreadLocalRandom.current().nextInt(4));
-        }
-        return new ItemStack(Items.COOKIE, 8);
+        GiftRoll roll = CHRISTMAS_GIFTS.get(idx);
+        return slimeStack(roll.slimefunPath(), roll.count());
     }
 
     private static ItemStack rollEasterGift() {
-        int roll = ThreadLocalRandom.current().nextInt(100);
-        if (roll < 40) {
-            return new ItemStack(Items.CARROT, 4 + ThreadLocalRandom.current().nextInt(4));
-        }
-        if (roll < 70) {
-            return new ItemStack(Items.EGG, 6 + ThreadLocalRandom.current().nextInt(6));
-        }
-        return new ItemStack(Items.GOLD_NUGGET, 8);
+        return switch (ThreadLocalRandom.current().nextInt(6)) {
+            case 0 -> slimeStack("easter_carrot_pie", 4);
+            case 1 -> slimeStack("carrot_juice", 1);
+            case 2 -> new ItemStack(Items.EMERALD);
+            case 3 -> new ItemStack(Items.CAKE);
+            case 4 -> new ItemStack(Items.RABBIT_FOOT);
+            default -> new ItemStack(Items.GOLDEN_CARROT, 4);
+        };
+    }
+
+    private static ItemStack slimeStack(String path, int count) {
+        ItemStack stack = LogicalItemStackBridge.toItemStack(
+                LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:" + path), count));
+        return stack.isEmpty() ? ItemStack.EMPTY : stack;
     }
 
     private static void measureToCursor(Player player) {

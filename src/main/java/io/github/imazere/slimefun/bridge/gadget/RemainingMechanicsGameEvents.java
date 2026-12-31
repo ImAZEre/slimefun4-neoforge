@@ -51,7 +51,9 @@ import io.github.imazere.slimefun.bridge.machine.MachineBlock;
 public final class RemainingMechanicsGameEvents {
     private static final SlimefunItemId EXPLOSIVE_BOW = SlimefunItemId.parse("slimefun:explosive_bow");
     private static final SlimefunItemId ICY_BOW = SlimefunItemId.parse("slimefun:icy_bow");
-    private static final Set<String> WITHER_PROOF =
+    private static final Set<String> WITHER_BREAK_CANCEL =
+            Set.of("wither_proof_glass", "wither_proof_obsidian");
+    private static final Set<String> EXPLOSION_SKIP =
             Set.of("wither_proof_glass", "wither_proof_obsidian", "hardened_glass");
     private static boolean projectilesRegistered;
 
@@ -246,13 +248,15 @@ public final class RemainingMechanicsGameEvents {
                 }
                 BlockPos pos = event.getPos();
                 serverLevel.setBlock(pos, Blocks.SPAWNER.defaultBlockState(), 3);
-                if (serverLevel.getBlockEntity(pos)
-                        instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity spawner) {
-                    EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(mobId));
-                    if (type != null) {
-                        spawner.setEntityId(type, serverLevel.getRandom());
-                    }
-                }
+                SpawnerGadgetGameEvents.applySpawnerMob(serverLevel, pos, mobId);
+                String key = serverLevel.dimension().identifier()
+                        + "@"
+                        + pos.getX()
+                        + ","
+                        + pos.getY()
+                        + ","
+                        + pos.getZ();
+                Slimefun.api().namedStorage().saveMachineOwner(key + ":mob", mobId);
                 held.shrink(1);
             }
             event.setCanceled(true);
@@ -280,13 +284,6 @@ public final class RemainingMechanicsGameEvents {
         }
         ItemStack held = event.getItemStack();
         Optional<SlimefunItemId> tool = LogicalItemStackBridge.fromItemStack(held).slimefunId();
-        if (tool.filter(t -> "climbing_pick".equals(t.path())).isPresent()) {
-            Player climber = event.getEntity();
-            if (climber.horizontalCollision && climber.getDeltaMovement().y < 0.4) {
-                climber.setDeltaMovement(climber.getDeltaMovement().x, 0.25, climber.getDeltaMovement().z);
-            }
-            event.setCanceled(true);
-        }
     }
 
     @SubscribeEvent
@@ -297,7 +294,7 @@ public final class RemainingMechanicsGameEvents {
         }
         BlockState state = event.getState();
         Optional<SlimefunItemId> id = slimefunBlockId(state);
-        if (id.filter(sf -> WITHER_PROOF.contains(sf.path())).isPresent()) {
+        if (id.filter(sf -> WITHER_BREAK_CANCEL.contains(sf.path())).isPresent()) {
             event.setCanceled(true);
         }
     }
@@ -308,7 +305,7 @@ public final class RemainingMechanicsGameEvents {
                 .removeIf(pos -> {
                     BlockState state = event.getLevel().getBlockState(pos);
                     Optional<SlimefunItemId> id = slimefunBlockId(state);
-                    return id.filter(sf -> WITHER_PROOF.contains(sf.path())).isPresent();
+                    return id.filter(sf -> EXPLOSION_SKIP.contains(sf.path())).isPresent();
                 });
     }
 

@@ -51,7 +51,7 @@ public final class CombatGameEvents {
         String weaponPath =
                 slimefunIdFromStack(attacker.getMainHandItem()).map(SlimefunItemId::path).orElse("");
         if ("staff_elemental_fire".equals(weaponPath)) {
-            target.setRemainingFireTicks(200);
+            target.setRemainingFireTicks(400);
         }
         DamageContext context = new DamageContext(
                 attacker.getUUID(),
@@ -122,7 +122,7 @@ public final class CombatGameEvents {
                         .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 100, 10)));
                 BuiltInRegistries.MOB_EFFECT
                         .get(Identifier.parse("minecraft:jump_boost"))
-                        .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 100, 250)));
+                        .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 40, -10)));
             }
             if (causing instanceof Player shooter) {
                 shooter.setTicksFrozen(Math.min(shooter.getTicksRequiredToFreeze() + 80, 200));

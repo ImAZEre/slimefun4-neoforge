@@ -1,7 +1,10 @@
 package io.github.imazere.slimefun.bridge.gadget;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.core.BlockPos;
@@ -42,6 +45,7 @@ import io.github.imazere.slimefun.api.machine.PlacedMachine;
 import io.github.imazere.slimefun.api.catalog.gameplay.JetpackSpec;
 import io.github.imazere.slimefun.api.item.ItemCharge;
 import io.github.imazere.slimefun.bridge.combat.ProjectileSpawner;
+import io.github.imazere.slimefun.bridge.food.FoodGameEvents;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.api.combat.ProjectileDefinition;
 import io.github.imazere.slimefun.api.combat.DamageType;
@@ -52,6 +56,7 @@ import io.github.imazere.slimefun.api.combat.DamageType;
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class SpecialtyToolGameEvents {
+    private static final Map<UUID, Integer> LAST_FOOD = new ConcurrentHashMap<>();
     private static final int VEIN_CAP = 24;
     private static final int VEIN_SPREAD = 8;
 
@@ -147,9 +152,7 @@ public final class SpecialtyToolGameEvents {
             useStaff(player, path, event.getItemStack());
             event.setCanceled(true);
         } else if ("magic_eye_of_ender".equals(path)) {
-            if (MagicEyeEnderArmor.tryLaunchPearl(player)) {
-                event.getItemStack().shrink(1);
-            }
+            MagicEyeEnderArmor.tryLaunchPearl(player);
             event.setCanceled(true);
         } else if ("cooler".equals(path) && player instanceof ServerPlayer serverPlayer) {
             CoolerBackpack.open(serverPlayer, event.getItemStack());
@@ -198,10 +201,12 @@ public final class SpecialtyToolGameEvents {
         if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "scuba_helmet")) {
             player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 240, 0, true, false));
         }
-        if (player.getFoodData().getFoodLevel() < 18
-                && (carriesItem(player, "cooler") || pathEquals(player.getOffhandItem(), "cooler"))) {
+        int food = player.getFoodData().getFoodLevel();
+        int last = LAST_FOOD.getOrDefault(player.getUUID(), food);
+        if (food < last && (carriesItem(player, "cooler") || pathEquals(player.getOffhandItem(), "cooler"))) {
             feedJuiceFromCooler(player);
         }
+        LAST_FOOD.put(player.getUUID(), food);
         if (pathEquals(player.getMainHandItem(), "grandmas_walking_stick")
                 || pathEquals(player.getMainHandItem(), "grandpas_walking_stick")) {
             player.addEffect(new MobEffectInstance(MobEffects.SPEED, 10, 0, true, false));
@@ -209,9 +214,9 @@ public final class SpecialtyToolGameEvents {
     }
 
     private static void feedJuiceFromCooler(Player player) {
-        Optional<java.util.UUID> coolerId = coolerBackpackId(player);
+        Optional<UUID> coolerId = coolerBackpackId(player);
         if (coolerId.isPresent()) {
-            var menu = Slimefun.api().backpacks().openOrCreate(coolerId.get(), SlimefunItemId.parse("slimefun:cooler"));
+            var menu = CoolerBackpack.store().openOrCreate(coolerId.get());
             for (int i = 0; i < menu.size(); i++) {
                 var logical = menu.get(i);
                 if (logical.isEmpty()) {
@@ -222,8 +227,8 @@ public final class SpecialtyToolGameEvents {
                     continue;
                 }
                 menu.set(i, io.github.imazere.slimefun.api.inventory.LogicalItemStack.EMPTY);
-                player.getFoodData().eat(4, 0.4f);
-                Slimefun.api().backpacks().saveAll();
+                FoodGameEvents.finishJuice(player, path);
+                CoolerBackpack.store().save(coolerId.get());
                 return;
             }
         }
@@ -233,8 +238,9 @@ public final class SpecialtyToolGameEvents {
             if (id.isEmpty() || !CoolerBackpack.isBeveragePath(id.get().path())) {
                 continue;
             }
+            String path = id.get().path();
             stack.shrink(1);
-            player.getFoodData().eat(4, 0.4f);
+            FoodGameEvents.finishJuice(player, path);
             return;
         }
     }
@@ -265,22 +271,32 @@ public final class SpecialtyToolGameEvents {
             return;
         }
         if (path.contains("storm")) {
+            if (player.getFoodData().getFoodLevel() < 4) {
+                return;
+            }
             int uses = staff.getOrDefault(io.github.imazere.slimefun.registry.ModDataComponents.LIMITED_USES.get(), 8);
             if (uses <= 0) {
                 return;
             }
-            staff.set(io.github.imazere.slimefun.registry.ModDataComponents.LIMITED_USES.get(), uses - 1);
-            var pos = player.getEyePosition().add(player.getLookAngle().scale(8));
+            var hit = player.level().clip(new net.minecraft.world.level.ClipContext(
+                    player.getEyePosition(),
+                    player.getEyePosition().add(player.getLookAngle().scale(30)),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    player));
+            var strikePos = hit.getLocation();
             var boltType =
                     net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(
                             Identifier.parse("minecraft:lightning_bolt"));
             if (boltType != null) {
                 var bolt = boltType.create(serverLevel, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
                 if (bolt != null) {
-                    bolt.setPos(pos);
+                    bolt.setPos(strikePos.x, strikePos.y, strikePos.z);
                     serverLevel.addFreshEntity(bolt);
                 }
             }
+            player.getFoodData().eat(-4, 0f);
+            staff.set(io.github.imazere.slimefun.registry.ModDataComponents.LIMITED_USES.get(), uses - 1);
             return;
         }
         if (path.contains("water")) {
@@ -309,7 +325,8 @@ public final class SpecialtyToolGameEvents {
         }
         return switch (key.getPath()) {
             case "wither_skeleton" -> 0.25;
-            case "piglin" -> 0.70;
+            case "piglin" -> 0.40;
+            case "player" -> 0.70;
             default -> 0.40;
         };
     }

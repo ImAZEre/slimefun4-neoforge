@@ -142,6 +142,9 @@ public final class MultiToolGameEvents {
                 yield true;
             }
             case "staff_elemental_wind" -> {
+                if (player.getFoodData().getFoodLevel() < 2) {
+                    yield true;
+                }
                 player.setDeltaMovement(
                         player.getDeltaMovement().add(0, 1.2, 0).scale(1.1));
                 player.fallDistance = 0f;

@@ -33,7 +33,7 @@ public final class GuideGameEvents {
     private GuideGameEvents() {}
 
     @SubscribeEvent
-    public static void onTomeBind(PlayerInteractEvent.RightClickItem event) {
+    public static void onTomeUse(PlayerInteractEvent.RightClickItem event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
@@ -41,25 +41,11 @@ public final class GuideGameEvents {
         if (!isTome(stack)) {
             return;
         }
-        String owner = stack.get(ModDataComponents.TOME_OWNER.get());
-        if (owner == null || owner.isBlank()) {
-            stack.set(ModDataComponents.TOME_OWNER.get(), player.getUUID().toString());
-            player.sendSystemMessage(Component.literal("§aTome bound to your research profile."));
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onTomeShare(PlayerInteractEvent.EntityInteract event) {
-        if (!(event.getEntity() instanceof ServerPlayer user)) {
-            return;
-        }
-        ItemStack stack = event.getItemStack();
-        if (!isTome(stack)) {
-            return;
-        }
+        event.setCanceled(true);
         String ownerRaw = stack.get(ModDataComponents.TOME_OWNER.get());
         if (ownerRaw == null || ownerRaw.isBlank()) {
+            stack.set(ModDataComponents.TOME_OWNER.get(), player.getUUID().toString());
+            player.sendSystemMessage(Component.literal("§aTome bound to your research profile."));
             return;
         }
         UUID ownerId;
@@ -68,23 +54,17 @@ public final class GuideGameEvents {
         } catch (IllegalArgumentException ex) {
             return;
         }
-        if (ownerId.equals(user.getUUID())) {
-            user.sendSystemMessage(Component.literal("§cYou cannot share the tome with yourself."));
-            event.setCanceled(true);
-            return;
-        }
-        if (!(event.getTarget() instanceof ServerPlayer target)) {
+        if (ownerId.equals(player.getUUID())) {
+            player.sendSystemMessage(Component.literal("§cYou cannot use the tome on yourself."));
             return;
         }
         var store = Slimefun.api().guide().progress();
         Set<SlimefunItemId> unlocked = store.of(ownerId).unlockedResearches();
         for (SlimefunItemId research : unlocked) {
-            store.of(target.getUUID()).grant(research);
+            store.of(player.getUUID()).grant(research);
         }
         stack.shrink(1);
-        user.sendSystemMessage(Component.literal("§aShared bound research with " + target.getGameProfile().name()));
-        target.sendSystemMessage(Component.literal("§aYou received research from a Knowledge Sharing Tome."));
-        event.setCanceled(true);
+        player.sendSystemMessage(Component.literal("§aYou received research from the bound Tome owner."));
     }
 
     @SubscribeEvent

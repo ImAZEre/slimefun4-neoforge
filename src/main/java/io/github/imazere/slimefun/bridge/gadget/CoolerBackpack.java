@@ -8,25 +8,30 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
-import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.MachineChestMenu;
 import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
 import io.github.imazere.slimefun.registry.ModDataComponents;
 
-/** Juice-only 9-slot cooler storage (upstream portable beverage backpack). */
+/** Juice-only 27-slot cooler storage (upstream portable beverage backpack). */
 public final class CoolerBackpack {
     private static final SlimefunItemId COOLER = SlimefunItemId.parse("slimefun:cooler");
+    private static final CoolerInventoryStore STORE = new CoolerInventoryStore();
 
     private CoolerBackpack() {}
 
     static void open(ServerPlayer player, ItemStack coolerStack) {
-        UUID backpackId = BackpackGameEvents.ensureBackpackId(coolerStack);
-        var menu = Slimefun.api().backpacks().openOrCreate(backpackId, COOLER);
+        UUID coolerId = BackpackGameEvents.ensureBackpackId(coolerStack);
+        var menu = STORE.openOrCreate(coolerId);
         MachineInventory inventory = new MachineInventory(menu);
         player.openMenu(new SimpleMenuProvider(
                 (containerId, playerInventory, p) -> new MachineChestMenu(
-                        MenuType.GENERIC_9x3, containerId, playerInventory, inventory, 3),
+                        MenuType.GENERIC_9x3,
+                        containerId,
+                        playerInventory,
+                        inventory,
+                        3,
+                        () -> STORE.save(coolerId)),
                 Component.literal("Cooler")));
     }
 
@@ -41,5 +46,9 @@ public final class CoolerBackpack {
                 || "christmas_egg_nog".equals(path)
                 || "christmas_apple_cider".equals(path)
                 || "christmas_hot_chocolate".equals(path);
+    }
+
+    static CoolerInventoryStore store() {
+        return STORE;
     }
 }

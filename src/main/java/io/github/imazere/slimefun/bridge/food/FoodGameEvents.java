@@ -82,6 +82,12 @@ public final class FoodGameEvents {
         }
 
         String path = id.get().path();
+
+        if (JUICE_POTIONS.contains(path)) {
+            finishJuice(entity, path);
+            return;
+        }
+
         Optional<FoodComponent> food = Slimefun.api().foods().get(id.get());
         if (food.isEmpty()) {
             return;
@@ -102,10 +108,7 @@ public final class FoodGameEvents {
             applyEffect(entity, effect.potionId(), effect.durationTicks(), effect.amplifier());
         }
 
-        if (JUICE_POTIONS.contains(path)) {
-            applyJuiceEffects(entity, path);
-            returnBottle(entity);
-        } else if (MEAT_JERKY.contains(path) && entity instanceof Player player) {
+        if (MEAT_JERKY.contains(path) && entity instanceof Player player) {
             player.getFoodData().eat(0, 6.0f);
         } else if ("fortune_cookie".equals(path) && entity instanceof Player player) {
             String fortune = FORTUNES.get(ThreadLocalRandom.current().nextInt(FORTUNES.size()));
@@ -119,12 +122,28 @@ public final class FoodGameEvents {
         }
     }
 
+    /** Upstream {@code Juice} saturation/absorption potions (amp 0) plus glass bottle return. */
+    public static void finishJuice(LivingEntity entity, String path) {
+        applyJuiceEffects(entity, path);
+        returnBottle(entity);
+    }
+
     private static void applyJuiceEffects(LivingEntity entity, String path) {
         if ("golden_apple_juice".equals(path)) {
-            applyEffect(entity, "minecraft:absorption", 2400, 0);
+            applyEffect(entity, "minecraft:absorption", 400, 0);
         } else {
-            applyEffect(entity, "minecraft:saturation", 1, 1);
+            applyEffect(entity, "minecraft:saturation", juiceSaturationDuration(path), 0);
         }
+    }
+
+    private static int juiceSaturationDuration(String path) {
+        return switch (path) {
+            case "christmas_milk" -> 4;
+            case "christmas_egg_nog" -> 6;
+            case "christmas_chocolate_milk" -> 11;
+            case "christmas_apple_cider", "christmas_hot_chocolate" -> 13;
+            default -> 5;
+        };
     }
 
     private static void returnBottle(LivingEntity entity) {

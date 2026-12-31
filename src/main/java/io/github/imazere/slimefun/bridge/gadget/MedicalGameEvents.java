@@ -95,19 +95,10 @@ public final class MedicalGameEvents {
         ItemStack stack = event.getItemStack();
         var target = event.getTarget();
         if (target instanceof ZombieVillager zv && event.getLevel() instanceof ServerLevel level) {
-            var cured = BuiltInRegistries.ENTITY_TYPE
-                    .getValue(Identifier.parse("minecraft:villager"))
-                    .create(level, EntitySpawnReason.SPAWNER);
-            if (cured != null) {
-                cured.setPos(zv.getX(), zv.getY(), zv.getZ());
-                cured.setYRot(zv.getYRot());
-                cured.setXRot(zv.getXRot());
-                zv.discard();
-                level.addFreshEntity(cured);
-                stack.shrink(1);
-                player.sendSystemMessage(Component.literal("§aThe villager has been cured!"));
-                event.setCanceled(true);
-            }
+            startZombieVillagerConversion(zv, player);
+            stack.shrink(1);
+            player.sendSystemMessage(Component.literal("§aThe villager has been cured!"));
+            event.setCanceled(true);
         } else if (isEntityPath(target, "zombified_piglin") && event.getLevel() instanceof ServerLevel level) {
             var piglin = BuiltInRegistries.ENTITY_TYPE
                     .getValue(Identifier.parse("minecraft:piglin"))
@@ -161,6 +152,16 @@ public final class MedicalGameEvents {
             living.removeEffect(MobEffects.WITHER);
         }
         stack.shrink(1);
+    }
+
+    private static void startZombieVillagerConversion(ZombieVillager zv, Player player) {
+        try {
+            var method = ZombieVillager.class.getDeclaredMethod("startConverting", java.util.UUID.class, int.class);
+            method.setAccessible(true);
+            method.invoke(zv, player.getUUID(), 1);
+        } catch (ReflectiveOperationException ex) {
+            zv.setVillagerConversionTime(1);
+        }
     }
 
     private static boolean isEntityPath(net.minecraft.world.entity.Entity entity, String path) {

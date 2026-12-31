@@ -32,6 +32,7 @@ public final class RecipeRegistry {
         registerType(RecipeType.ANCIENT_ALTAR);
         registerType(RecipeType.MAGIC_WORKBENCH);
         registerType(RecipeType.ARMOR_FORGE);
+        registerType(RecipeType.PICKAXE_OF_CONTAINMENT);
         registerType(RecipeType.NULL);
     }
 

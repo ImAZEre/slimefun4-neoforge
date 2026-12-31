@@ -1309,8 +1309,16 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofSlimefun(id("synthetic_sapphire")),
                 RecipeIngredient.ofSlimefun(id("small_capacitor")),
                 RecipeIngredient.ofSlimefun(id("synthetic_sapphire"))));
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("broken_spawner"), RecipeType.ENHANCED_CRAFTING_TABLE,
-                RecipeIngredient.ofVanilla("minecraft:spawner")));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("broken_spawner"), RecipeType.PICKAXE_OF_CONTAINMENT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:spawner"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("butter"), RecipeType.ENHANCED_CRAFTING_TABLE,
                 RecipeIngredient.ofSlimefun(id("heavy_cream")),
                 RecipeIngredient.ofSlimefun(id("salt"))));
