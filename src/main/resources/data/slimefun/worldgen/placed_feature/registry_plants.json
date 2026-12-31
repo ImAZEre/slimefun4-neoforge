@@ -6,7 +6,7 @@
     },
     {
       "type": "minecraft:heightmap",
-      "heightmap": "motion_blocking_no_leaves"
+      "heightmap": "MOTION_BLOCKING_NO_LEAVES"
     },
     {
       "type": "minecraft:biome"
