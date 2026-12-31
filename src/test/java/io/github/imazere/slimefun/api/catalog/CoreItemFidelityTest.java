@@ -12,6 +12,7 @@ import io.github.imazere.slimefun.api.catalog.CoreItemFidelity.Status;
 class CoreItemFidelityTest {
     @Test
     void upstreamRecipeGraphAndStrictItemBar() {
+        CoreWorldEffectProofRegistry.clearCachesForTests();
         SlimefunApi api = SlimefunApi.createDefault();
         CoreItemFidelity.Snapshot probe = CoreItemFidelity.analyzeProbe(api);
         CoreItemFidelity.Snapshot strict = CoreItemFidelity.analyzeIndependentStrict(api);

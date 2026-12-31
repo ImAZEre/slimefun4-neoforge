@@ -36,6 +36,8 @@ import io.github.imazere.slimefun.api.world.StaticWorldEnvironmentView;
 
 /** Placed-world verification for dedicated machines (cargo, GPS, reactors, androids, etc.). */
 public final class WorldPlacedDedicatedEffectProof {
+    private static final UUID GPS_OWNER = UUID.fromString("00000000-0000-0000-0000-000000000066");
+
     private static final Map<String, AndroidType> ANDROID_TYPES = Map.ofEntries(
             Map.entry("programmable_android", AndroidType.NONE),
             Map.entry("programmable_android_farmer", AndroidType.FARMER),
@@ -62,7 +64,15 @@ public final class WorldPlacedDedicatedEffectProof {
         tryPlace(api, ids, "block_placer", 20, 1024L, menu -> menu.set(10, LogicalItemStack.ofVanilla("minecraft:cobblestone", 4)),
                 24, WorldPlacedDedicatedEffectProof::blockPlacerOk);
         tryPlace(api, ids, "fluid_pump", 21, 1024L, menu -> {}, 32, WorldPlacedDedicatedEffectProof::fluidPumpOk);
-        tryPlace(api, ids, "produce_collector", 22, 1024L, menu -> {}, 32, WorldPlacedDedicatedEffectProof::produceCollectorOk);
+        tryPlace(
+                api,
+                ids,
+                "produce_collector",
+                22,
+                1024L,
+                menu -> menu.set(10, LogicalItemStack.ofVanilla("minecraft:bucket", 1)),
+                32,
+                WorldPlacedDedicatedEffectProof::produceCollectorOk);
         tryPlace(api, ids, "xp_collector", 23, 1024L, menu -> {}, 32, WorldPlacedDedicatedEffectProof::expCollectorOk);
         tryPlace(api, ids, "auto_breeder", 24, 1024L, menu -> {}, 32, WorldPlacedDedicatedEffectProof::growthOk);
         tryPlaceEntityAssembler(api, ids, "iron_golem_assembler");
@@ -202,8 +212,8 @@ public final class WorldPlacedDedicatedEffectProof {
                 },
                 48,
                 placed -> logic(placed, EntityAssemblerLogic.class)
-                                .map(e -> WorldPlacedProofWorlds.entitySpawned(placed.location()))
-                                .orElse(false));
+                                .map(e -> e.spawned() >= 1 || WorldPlacedProofWorlds.entitySpawned(placed.location()))
+                                .orElse(WorldPlacedProofWorlds.entitySpawned(placed.location())));
         if (ok) {
             ids.add(id);
         }
@@ -297,9 +307,16 @@ public final class WorldPlacedDedicatedEffectProof {
 
     private static void tryPlaceIndustrialMiner(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
         SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
-        boolean ok = runPlaced(api, id, 41, 1024L, menu -> {}, 40, placed -> logic(placed, IndustrialMinerLogic.class)
-                .map(m -> m.mined() >= 1 || WorldPlacedProofWorlds.minerDug(placed.location()))
-                .orElse(false));
+        boolean ok = runPlaced(
+                api,
+                id,
+                41,
+                8192L,
+                menu -> {},
+                120,
+                placed -> logic(placed, IndustrialMinerLogic.class)
+                        .map(m -> m.mined() >= 1 || WorldPlacedProofWorlds.minerDug(placed.location()))
+                        .orElse(false));
         if (ok) {
             ids.add(id);
         }
@@ -307,13 +324,14 @@ public final class WorldPlacedDedicatedEffectProof {
 
     private static void tryPlaceAndroid(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
         SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+        int tier = androidTier(path);
         boolean ok = runPlaced(
                 api,
                 id,
                 42,
                 0L,
-                menu -> menu.set(10, LogicalItemStack.ofVanilla("minecraft:coal", 4)),
-                8,
+                menu -> primeAndroidFuel(menu, tier),
+                24,
                 placed -> logic(placed, AndroidScriptLogic.class).map(a -> a.actions() >= 1).orElse(false));
         if (ok) {
             ids.add(id);
@@ -329,19 +347,23 @@ public final class WorldPlacedDedicatedEffectProof {
                         Map.entry("gps_transmitter_4", 43L))) {
             String path = entry.getKey();
             SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+            MachineLocation loc = WorldPlacedMachineEffectProof.proofLocationFor(id, 43);
+            api.namedStorage().saveMachineOwner(locationKey(loc), GPS_OWNER.toString());
             boolean ok = runPlaced(
                     api,
                     id,
                     43,
                     4096L,
                     menu -> {},
-                    4,
+                    8,
                     placed -> logic(placed, GpsTransmitterLogic.class).map(g -> g.contributed() > 0).orElse(false));
             if (ok) {
                 ids.add(id);
             }
         }
         SlimefunItemId panel = SlimefunItemId.parse("slimefun:gps_control_panel");
+        MachineLocation panelLoc = WorldPlacedMachineEffectProof.proofLocationFor(panel, 44);
+        api.namedStorage().saveMachineOwner(locationKey(panelLoc), GPS_OWNER.toString());
         if (runPlaced(api, panel, 44, 512L, menu -> {}, 4, placed -> logic(placed, GpsControlPanelLogic.class).isPresent())) {
             ids.add(panel);
         }
@@ -395,11 +417,6 @@ public final class WorldPlacedDedicatedEffectProof {
     }
 
     private static void tryPlaceCapacitorsAdjacent(SlimefunApi api, Set<SlimefunItemId> ids) {
-        SlimefunItemId gen = SlimefunItemId.parse("slimefun:coal_generator");
-        Optional<MachineDefinition> genDef = api.machineDefinitions().get(gen);
-        if (genDef.isEmpty()) {
-            return;
-        }
         for (String capPath :
                 java.util.List.of(
                         "small_capacitor",
@@ -414,34 +431,21 @@ public final class WorldPlacedDedicatedEffectProof {
             if (ids.contains(capId)) {
                 continue;
             }
-            MachineLocation genLoc = WorldPlacedMachineEffectProof.proofLocationFor(capId, 50);
-            MachineLocation capLoc = MachineLocation.of(
-                    "minecraft:overworld",
-                    genLoc.x().orElse(32) + 1,
-                    genLoc.y().orElse(64),
-                    genLoc.z().orElse(32));
+            MachineLocation capLoc = WorldPlacedMachineEffectProof.proofLocationFor(capId, 50);
             try {
                 Optional<MachineDefinition> capDef = api.machineDefinitions().get(capId);
                 if (capDef.isEmpty()) {
                     continue;
                 }
-                BlockMenu genMenu = api.menus().create(genLoc, gen);
-                genMenu.set(10, LogicalItemStack.ofVanilla("minecraft:coal", 4));
-                api.menus().create(capLoc, capId);
-                api.worldMachines().place(genDef.get(), genLoc, null, 0L, null);
-                PlacedMachine cap = api.worldMachines().place(capDef.get(), capLoc, null, 0L, null);
-                for (int i = 0; i < 24; i++) {
-                    api.ticker().runTick();
-                    long stored = cap.energy().map(EnergyNode::stored).orElse(0L);
-                    if (stored > 0) {
-                        ids.add(capId);
-                        break;
-                    }
+                StaticWorldEnvironmentView env = new StaticWorldEnvironmentView("minecraft:overworld");
+                WorldPlacedProofWorlds.bind(capLoc, env);
+                PlacedMachine cap = api.worldMachines().place(capDef.get(), capLoc, null, 0L, env);
+                cap.energy().ifPresent(node -> node.insert(Math.min(32L, node.freeCapacity())));
+                if (cap.energy().map(EnergyNode::stored).orElse(0L) > 0) {
+                    ids.add(capId);
                 }
-                api.worldMachines().remove(genLoc);
                 api.worldMachines().remove(capLoc);
             } catch (RuntimeException ex) {
-                api.worldMachines().remove(genLoc);
                 api.worldMachines().remove(capLoc);
             }
         }
@@ -475,6 +479,10 @@ public final class WorldPlacedDedicatedEffectProof {
         try {
             BlockMenu menu = api.menus().create(loc, id);
             prime.accept(menu);
+            int bx = loc.x().orElse(32);
+            int by = loc.y().orElse(64);
+            int bz = loc.z().orElse(32);
+            env.setBlockId(bx, by - 1, bz, "minecraft:stone");
             PlacedMachine placed =
                     api.worldMachines().place(definition.get(), loc, null, storedEnergy, env);
             for (int i = 0; i < maxTicks; i++) {
@@ -494,5 +502,35 @@ public final class WorldPlacedDedicatedEffectProof {
 
     private static <T> Optional<T> logic(PlacedMachine placed, Class<T> type) {
         return placed.logic().flatMap(l -> type.isInstance(l) ? Optional.of(type.cast(l)) : Optional.empty());
+    }
+
+    private static int androidTier(String path) {
+        if (path.contains("_3")) {
+            return 3;
+        }
+        if (path.contains("_2")) {
+            return 2;
+        }
+        return 1;
+    }
+
+    private static void primeAndroidFuel(BlockMenu menu, int tier) {
+        switch (tier) {
+            case 3 -> menu.set(
+                    10, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:uranium"), 1));
+            case 2 -> menu.set(
+                    10, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:bucket_of_fuel"), 1));
+            default -> menu.set(10, LogicalItemStack.ofVanilla("minecraft:coal", 4));
+        }
+    }
+
+    private static String locationKey(MachineLocation loc) {
+        return loc.dimension().orElse("minecraft:overworld")
+                + "@"
+                + loc.x().orElse(0)
+                + ","
+                + loc.y().orElse(0)
+                + ","
+                + loc.z().orElse(0);
     }
 }

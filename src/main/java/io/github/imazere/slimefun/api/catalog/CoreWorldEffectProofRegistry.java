@@ -11,7 +11,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
  *
  * <p>Excludes logical harness verifiers ({@link MachineEffectProofVerifier}, {@link CapacitorEffectProofVerifier},
  * {@link ComponentEffectProofVerifier}, {@link RuneEffectProofVerifier}, bind-only armor/jetpack lists). Only ids
- * verified through {@link WorldPlacedMachineEffectProof} and future world/combat integration tests qualify.
+ * verified through placed-world and item-use/combat integration proofs qualify.
  */
 public final class CoreWorldEffectProofRegistry {
     private CoreWorldEffectProofRegistry() {}
@@ -22,9 +22,22 @@ public final class CoreWorldEffectProofRegistry {
         ids.addAll(WorldGadgetEffectProof.verified(api));
         ids.addAll(WorldMultiblockEffectProof.verified(api));
         ids.addAll(WorldToolEffectProof.verified(api));
+        ids.addAll(WorldWearableEffectProof.verified(api));
         ids.addAll(WorldArmorCombatProof.verified(api));
         ids.addAll(WorldTalismanEffectProof.verified(api));
         ids.addAll(WorldRuneItemEffectProof.verified(api));
         return ids;
+    }
+
+    /** Test-only: world proof caches are JVM-global; clear before scoring when definitions change. */
+    public static void clearCachesForTests() {
+        WorldPlacedMachineEffectProof.clearCacheForTests();
+        WorldGadgetEffectProof.clearCacheForTests();
+        WorldMultiblockEffectProof.clearCacheForTests();
+        WorldToolEffectProof.clearCacheForTests();
+        WorldWearableEffectProof.clearCacheForTests();
+        WorldArmorCombatProof.clearCacheForTests();
+        WorldTalismanEffectProof.clearCacheForTests();
+        WorldRuneItemEffectProof.clearCacheForTests();
     }
 }

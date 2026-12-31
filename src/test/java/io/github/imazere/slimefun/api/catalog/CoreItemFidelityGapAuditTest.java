@@ -7,6 +7,7 @@ import io.github.imazere.slimefun.api.SlimefunApi;
 class CoreItemFidelityGapAuditTest {
     @Test
     void logStrictPartialGaps() {
+        CoreWorldEffectProofRegistry.clearCachesForTests();
         SlimefunApi api = SlimefunApi.createDefault();
         CoreItemFidelity.GapReport report = CoreItemFidelity.gapReport(api);
         System.out.printf(

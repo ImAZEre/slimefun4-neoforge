@@ -373,14 +373,10 @@ public final class WorldPlacedMachineEffectProof {
         try {
             BlockMenu menu = api.menus().create(loc, pumpId);
             menu.set(10, LogicalItemStack.ofVanilla("minecraft:bucket", 1));
-            PlacedMachine placed = api.worldMachines()
-                    .place(
-                            definition.get(),
-                            loc,
-                            null,
-                            1024L,
-                            new StaticWorldEnvironmentView("minecraft:overworld"));
-            for (int i = 0; i < OilPumpLogic.PROCESSING_TIME + 8; i++) {
+            StaticWorldEnvironmentView env = new StaticWorldEnvironmentView("minecraft:overworld");
+            WorldPlacedProofWorlds.bind(loc, env);
+            PlacedMachine placed = api.worldMachines().place(definition.get(), loc, null, 1024L, env);
+            for (int i = 0; i < OilPumpLogic.PROCESSING_TIME + 32; i++) {
                 api.ticker().runTick();
                 Optional<OilPumpLogic> pump = placed.logic()
                         .flatMap(l -> l instanceof OilPumpLogic o ? Optional.of(o) : Optional.empty());
