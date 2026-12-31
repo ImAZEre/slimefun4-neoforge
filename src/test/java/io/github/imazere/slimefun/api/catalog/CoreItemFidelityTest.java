@@ -33,7 +33,7 @@ class CoreItemFidelityTest {
         assertTrue(snap.obtainable() >= 175, "survival BFS baseline with geo + vanilla crafts");
     }
 
-    @Disabled("Manual audit export — removes 534-line CI stdout spam")
+    @Disabled("Manual audit export")
     @Test
     void printPartialGapReasons() {
         SlimefunApi api = SlimefunApi.createDefault();
