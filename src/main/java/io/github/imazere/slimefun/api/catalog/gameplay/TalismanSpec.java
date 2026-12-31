@@ -207,6 +207,10 @@ public final class TalismanSpec {
     }
 
     /** Combat-facing subset (damage-related triggers). */
+    public static java.util.Set<SlimefunItemId> allIds() {
+        return java.util.Collections.unmodifiableSet(BY_ID.keySet());
+    }
+
     public static Map<SlimefunItemId, TalismanSpec> combatAll() {
         Map<SlimefunItemId, TalismanSpec> out = new LinkedHashMap<>();
         for (Map.Entry<SlimefunItemId, TalismanSpec> entry : BY_ID.entrySet()) {

@@ -39,6 +39,8 @@ public final class CoreMachineBehaviors {
     private final Map<String, GeneratorLogic> generators = new LinkedHashMap<>();
     private final Map<String, IdleMachineLogic> idle = new LinkedHashMap<>();
     private final Map<String, EnhancedFurnaceLogic> furnaces = new LinkedHashMap<>();
+    private final Map<SlimefunItemId, RecipeType> processingByMachine = new LinkedHashMap<>();
+    private final Map<SlimefunItemId, String> furnaceByMachine = new LinkedHashMap<>();
     private final List<SlimefunItemId> machineIds = new ArrayList<>();
 
     public List<Object> behaviors() {
@@ -63,6 +65,14 @@ public final class CoreMachineBehaviors {
 
     public List<SlimefunItemId> machineIds() {
         return Collections.unmodifiableList(machineIds);
+    }
+
+    public Map<SlimefunItemId, RecipeType> processingByMachine() {
+        return Collections.unmodifiableMap(processingByMachine);
+    }
+
+    public Map<SlimefunItemId, String> furnaceByMachine() {
+        return Collections.unmodifiableMap(furnaceByMachine);
     }
 
     public ElectricConsumerLogic consumer(String name) {
@@ -917,6 +927,7 @@ public final class CoreMachineBehaviors {
         consumers.put(key, prototype);
         behaviors.add(prototype);
         machineIds.add(id);
+        processingByMachine.put(id, recipeType);
 
         final long ept = perTick;
         final int tpc = ticksPerCycle;
@@ -944,6 +955,7 @@ public final class CoreMachineBehaviors {
         furnaces.put(key, logic);
         behaviors.add(logic);
         machineIds.add(id);
+        furnaceByMachine.put(id, key);
 
         final int spd = speed;
         final int eff = efficiency;

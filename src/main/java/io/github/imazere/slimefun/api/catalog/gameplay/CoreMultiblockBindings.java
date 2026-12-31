@@ -21,9 +21,14 @@ import io.github.imazere.slimefun.api.recipe.RecipeType;
  */
 public final class CoreMultiblockBindings {
     private final List<SlimefunItemId> boundIds = new ArrayList<>();
+    private final java.util.Map<SlimefunItemId, RecipeType> recipeTypes = new java.util.LinkedHashMap<>();
 
     public List<SlimefunItemId> boundIds() {
         return Collections.unmodifiableList(boundIds);
+    }
+
+    public java.util.Map<SlimefunItemId, RecipeType> recipeTypes() {
+        return java.util.Collections.unmodifiableMap(recipeTypes);
     }
 
     public static CoreMultiblockBindings register(SlimefunApi api) {
@@ -145,6 +150,7 @@ public final class CoreMultiblockBindings {
                         .handler(MultiblockCraftLogic.handler(api.recipes(), type))
                         .build());
         boundIds.add(originId);
+        recipeTypes.put(originId, type);
     }
 
     private static RecipeType ensureType(SlimefunApi api, String id) {

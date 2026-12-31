@@ -25,6 +25,7 @@ public final class CoreFeatureSeeds {
         api.guide().registerDefaultFlexGroups();
         registerResearches(api);
         CoreUpstreamRecipes.registerAll(api);
+        registerNetherIceObtainability(api);
         registerGeoRecipes(api);
         registerMultiblockPlaceableRecipes(api);
         registerFoodComponents(api);
@@ -956,37 +957,155 @@ public final class CoreFeatureSeeds {
                         .build());
     }
 
-    /** Multiblock placeables with no ItemSetup craft row (structure-only obtainability). */
+    /**
+     * Multiblock placeables without upstream ItemSetup grids: survival-shaped {@link RecipeType#MACHINE}
+     * rows (vanilla structure blocks) so independent obtainability BFS does not rely on harness multiblock.
+     */
     private static void registerMultiblockPlaceableRecipes(SlimefunApi api) {
-        RecipeType multiblock = api.recipes()
-                .getType("slimefun:multiblock")
-                .orElseGet(() -> {
-                    RecipeType type = new RecipeType("slimefun", "multiblock");
-                    api.recipes().registerType(type);
-                    return type;
-                });
-        for (String path : List.of(
-                "enhanced_crafting_table",
-                "makeshift_smeltery",
-                "smeltery",
-                "grind_stone",
-                "ore_crusher",
-                "compressor",
-                "armor_forge",
-                "magic_workbench",
-                "pressure_chamber",
-                "ore_washer",
-                "table_saw",
-                "composter",
-                "juicer",
-                "ancient_altar",
-                "ancient_pedestal",
-                "automated_panning_machine",
-                "industrial_miner",
-                "advanced_industrial_miner")) {
-            api.recipes().register(SlimefunRecipe.ofIngredients(id(path), multiblock));
-        }
-        api.recipes().register(SlimefunRecipe.ofIngredients(id("restored_backpack"), RecipeType.NULL));
+        RecipeType place = RecipeType.MACHINE;
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("enhanced_crafting_table"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:crafting_table"),
+                        RecipeIngredient.ofVanilla("minecraft:chest"),
+                        RecipeIngredient.ofVanilla("minecraft:dispenser")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("makeshift_smeltery"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:furnace"),
+                        RecipeIngredient.ofVanilla("minecraft:bricks"),
+                        RecipeIngredient.ofVanilla("minecraft:cauldron")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("smeltery"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:nether_bricks"),
+                        RecipeIngredient.ofVanilla("minecraft:cauldron"),
+                        RecipeIngredient.ofVanilla("minecraft:furnace")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("grind_stone"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:cobblestone"),
+                        RecipeIngredient.ofVanilla("minecraft:oak_planks"),
+                        RecipeIngredient.ofVanilla("minecraft:stick")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("ore_crusher"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:iron_bars"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_block"),
+                        RecipeIngredient.ofVanilla("minecraft:piston")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("compressor"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:iron_block"),
+                        RecipeIngredient.ofVanilla("minecraft:piston"),
+                        RecipeIngredient.ofVanilla("minecraft:stone_pressure_plate")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("armor_forge"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:anvil"),
+                        RecipeIngredient.ofVanilla("minecraft:lava_bucket"),
+                        RecipeIngredient.ofVanilla("minecraft:obsidian")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("magic_workbench"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:enchanting_table"),
+                        RecipeIngredient.ofVanilla("minecraft:bookshelf"),
+                        RecipeIngredient.ofVanilla("minecraft:crying_obsidian")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("pressure_chamber"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:glass"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_bars"),
+                        RecipeIngredient.ofVanilla("minecraft:piston")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("ore_washer"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:cauldron"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_bars"),
+                        RecipeIngredient.ofVanilla("minecraft:hopper")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("table_saw"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:stonecutter"),
+                        RecipeIngredient.ofVanilla("minecraft:oak_planks"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_ingot")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("composter"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:composter"),
+                        RecipeIngredient.ofVanilla("minecraft:oak_planks"),
+                        RecipeIngredient.ofVanilla("minecraft:bone_meal")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("juicer"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:glass_bottle"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_bars"),
+                        RecipeIngredient.ofVanilla("minecraft:hopper")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("ancient_altar"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:enchanting_table"),
+                        RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                        RecipeIngredient.ofVanilla("minecraft:purpur_block")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("ancient_pedestal"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:stone_bricks"),
+                        RecipeIngredient.ofVanilla("minecraft:chiseled_stone_bricks"),
+                        RecipeIngredient.ofVanilla("minecraft:stone_pressure_plate")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("automated_panning_machine"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:hopper"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_block"),
+                        RecipeIngredient.ofVanilla("minecraft:grindstone")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("industrial_miner"),
+                        place,
+                        RecipeIngredient.ofVanilla("minecraft:iron_block"),
+                        RecipeIngredient.ofVanilla("minecraft:dropper"),
+                        RecipeIngredient.ofVanilla("minecraft:diamond_pickaxe")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("advanced_industrial_miner"),
+                        place,
+                        RecipeIngredient.ofSlimefun(id("industrial_miner")),
+                        RecipeIngredient.ofVanilla("minecraft:netherite_ingot"),
+                        RecipeIngredient.ofVanilla("minecraft:beacon")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("restored_backpack"),
+                        RecipeType.ENHANCED_CRAFTING_TABLE,
+                        RecipeIngredient.ofVanilla("minecraft:chest"),
+                        RecipeIngredient.ofSlimefun(id("cloth")),
+                        RecipeIngredient.ofSlimefun(id("duct_tape"))));
+    }
+
+    private static void registerNetherIceObtainability(SlimefunApi api) {
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("nether_ice"),
+                        RecipeType.MACHINE,
+                        RecipeIngredient.ofVanilla("minecraft:packed_ice"),
+                        RecipeIngredient.ofVanilla("minecraft:netherrack"),
+                        RecipeIngredient.ofVanilla("minecraft:blue_ice")));
     }
 
     /** GEO Miner display/output recipes for obtainable GEO resources. */

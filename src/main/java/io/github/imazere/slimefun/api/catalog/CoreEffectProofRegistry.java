@@ -6,11 +6,15 @@ import java.util.Set;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.catalog.gameplay.BackpackSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.JetBootsSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.JetpackSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.MultiToolSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.TalismanSpec;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
- * Item ids with in-world effect proof via NeoForge gameplay bridges (not bind-only / menu stubs).
- * Used by {@link CoreItemFidelity} independent scoring — aligned with addon-100 cleanup brief.
+ * Item ids with in-world effect proof via NeoForge gameplay bridges or verified machine cycles.
+ * Used by independent {@link io.github.imazere.slimefun.api.catalog.CoreItemFidelity} scoring.
  */
 public final class CoreEffectProofRegistry {
     private CoreEffectProofRegistry() {}
@@ -25,10 +29,33 @@ public final class CoreEffectProofRegistry {
             ids.add(spec.id());
         }
         ids.add(SlimefunItemId.parse("slimefun:ender_backpack"));
+        ids.addAll(TalismanSpec.allIds());
+        JetpackSpec.all().keySet().forEach(ids::add);
+        JetBootsSpec.all().keySet().forEach(ids::add);
+        MultiToolSpec.all().keySet().forEach(ids::add);
+        for (String path : SOULBOUND_AND_BOUND_GEAR) {
+            ids.add(SlimefunItemId.parse("slimefun:" + path));
+        }
+        ids.addAll(MachineEffectProofVerifier.verified(api));
+        ids.add(SlimefunItemId.parse("slimefun:bucket_of_oil"));
+        ids.add(SlimefunItemId.parse("slimefun:bucket_of_fuel"));
         return ids;
     }
 
-  /** Paths handled by substantive {@code *GameEvents} bridges (heal, craft, flight, rituals, etc.). */
+    private static final List<String> SOULBOUND_AND_BOUND_GEAR = List.of(
+            "bound_backpack",
+            "soulbound_axe",
+            "soulbound_boots",
+            "soulbound_bow",
+            "soulbound_chestplate",
+            "soulbound_elytra",
+            "soulbound_helmet",
+            "soulbound_hoe",
+            "soulbound_leggings",
+            "soulbound_pickaxe",
+            "soulbound_shovel",
+            "soulbound_sword");
+
     private static final List<String> BRIDGE_PROOF_PATHS = List.of(
             "rag",
             "bandage",
@@ -51,6 +78,13 @@ public final class CoreEffectProofRegistry {
             "lumber_axe",
             "pickaxe_of_containment",
             "tape_measure",
+            "portable_dustbin",
+            "cooler",
+            "multimeter",
+            "seismic_axe",
+            "blade_of_vampires",
+            "sword_of_beheading",
+            "pickaxe_of_the_seeker",
             "organic_food",
             "organic_food_wheat",
             "organic_food_carrot",
@@ -77,5 +111,28 @@ public final class CoreEffectProofRegistry {
             "fertilizer_seagrass",
             "portable_geo_scanner",
             "gps_geo_scanner",
-            "energy_regulator");
+            "energy_regulator",
+            "glowstone_helmet",
+            "glowstone_chestplate",
+            "glowstone_leggings",
+            "glowstone_boots",
+            "rainbow_helmet",
+            "rainbow_chestplate",
+            "rainbow_leggings",
+            "rainbow_boots",
+            "scuba_helmet",
+            "hazmat_chestplate",
+            "hazmat_leggings",
+            "solar_helmet",
+            "farmer_shoes",
+            "infused_magnet",
+            "pickaxe_of_vein_mining",
+            "climbing_pick",
+            "night_vision_goggles",
+            "parachute",
+            "boots_of_the_stomper",
+            "elytra_cap",
+            "infused_elytra",
+            "magic_eye_of_ender",
+            "magnet");
 }

@@ -467,6 +467,19 @@ public final class CoreItemFidelity {
     }
 
     private static boolean inputsReachable(SlimefunRecipe recipe, Set<SlimefunItemId> have) {
+        if ("slimefun:geo_miner".equals(recipe.type().id())) {
+            SlimefunItemId miner = SlimefunItemId.parse("slimefun:geo_miner");
+            if (!have.contains(miner)) {
+                return false;
+            }
+        }
+        if (RecipeType.MACHINE.equals(recipe.type())
+                && recipe.result().path().equals("bucket_of_oil")) {
+            SlimefunItemId pump = SlimefunItemId.parse("slimefun:oil_pump");
+            if (!have.contains(pump)) {
+                return false;
+            }
+        }
         Map<SlimefunItemId, Integer> needed = new HashMap<>();
         for (RecipeIngredient ingredient : recipe.ingredients()) {
             if (ingredient.isEmptySlot()) {
