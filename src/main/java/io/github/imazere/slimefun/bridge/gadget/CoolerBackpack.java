@@ -9,6 +9,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.bridge.inventory.MachineChestMenu;
 import io.github.imazere.slimefun.bridge.inventory.MachineInventory;
 import io.github.imazere.slimefun.registry.ModDataComponents;
@@ -31,12 +32,23 @@ public final class CoolerBackpack {
                         playerInventory,
                         inventory,
                         3,
-                        () -> STORE.save(coolerId)),
+                        () -> STORE.save(coolerId),
+                        CoolerBackpack::isJuiceStack),
                 Component.literal("Cooler")));
     }
 
     static boolean isJuiceOnly(SlimefunItemId id) {
         return isBeveragePath(id.path());
+    }
+
+    static boolean isJuiceStack(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return true;
+        }
+        return LogicalItemStackBridge.fromItemStack(stack)
+                .slimefunId()
+                .filter(id -> isBeveragePath(id.path()))
+                .isPresent();
     }
 
     static boolean isBeveragePath(String path) {
