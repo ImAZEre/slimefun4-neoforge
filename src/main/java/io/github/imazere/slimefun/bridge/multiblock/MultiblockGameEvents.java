@@ -23,6 +23,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.multiblock.MatchedMultiblock;
 import io.github.imazere.slimefun.api.multiblock.MultiblockInteraction;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.registry.ModDataComponents;
 
 /**
  * Right-click → multiblock structure detection, craft dispatch, and inventory apply.
@@ -87,6 +88,10 @@ public final class MultiblockGameEvents {
             Level level,
             BlockPos support,
             MultiblockInteraction.CraftOutcome outcome) {
+        String brokenSpawnerMob = null;
+        if ("reinforced_spawner".equals(outcome.result().path())) {
+            brokenSpawnerMob = readBrokenSpawnerMob(level, support, held, outcome);
+        }
         if (outcome.fromInventory()) {
             consumeFromContainer(level, support, outcome.inventoryConsumptions());
         } else {
@@ -100,9 +105,42 @@ public final class MultiblockGameEvents {
         if (result.isEmpty()) {
             return;
         }
+        if (brokenSpawnerMob != null) {
+            result.set(ModDataComponents.BROKEN_SPAWNER_ENTITY.get(), brokenSpawnerMob);
+        }
         if (!player.getInventory().add(result)) {
             player.drop(result, false, Prediction.PREDICTED);
         }
+    }
+
+    private static String readBrokenSpawnerMob(
+            Level level, BlockPos support, ItemStack held, MultiblockInteraction.CraftOutcome outcome) {
+        if (held != null && !held.isEmpty()) {
+            Optional<SlimefunItemId> heldId = LogicalItemStackBridge.fromItemStack(held).slimefunId();
+            if (heldId.filter(id -> "broken_spawner".equals(id.path())).isPresent()) {
+                String mob = held.get(ModDataComponents.BROKEN_SPAWNER_ENTITY.get());
+                if (mob != null && !mob.isBlank()) {
+                    return mob;
+                }
+            }
+        }
+        BlockEntity be = level.getBlockEntity(support);
+        if (!(be instanceof Container container)) {
+            return "minecraft:zombie";
+        }
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack stack = container.getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+            if (id.filter(sf -> "broken_spawner".equals(sf.path())).isEmpty()) {
+                continue;
+            }
+            String mob = stack.get(ModDataComponents.BROKEN_SPAWNER_ENTITY.get());
+            return mob != null && !mob.isBlank() ? mob : "minecraft:zombie";
+        }
+        return "minecraft:zombie";
     }
 
     private static List<LogicalItemStack> readContainerOffer(Level level, BlockPos pos) {

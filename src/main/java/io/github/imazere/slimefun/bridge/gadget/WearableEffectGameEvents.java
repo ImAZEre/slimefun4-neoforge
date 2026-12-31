@@ -68,7 +68,7 @@ public final class WearableEffectGameEvents {
             }
         }
         if (pathEquals(player.getItemBySlot(EquipmentSlot.CHEST), "parachute") && player.isShiftKeyDown()) {
-            player.setDeltaMovement(player.getDeltaMovement().x, -0.1, player.getDeltaMovement().z);
+            player.setDeltaMovement(0, -0.1, 0);
             player.fallDistance = 0f;
         }
         if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "solar_helmet")

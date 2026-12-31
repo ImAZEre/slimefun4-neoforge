@@ -191,15 +191,17 @@ public final class SpecialtyToolGameEvents {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide() || player.tickCount % 20 != 0) {
+        if (player.level().isClientSide()) {
             return;
         }
         Level level = player.level();
-        if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "night_vision_goggles")) {
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false));
-        }
-        if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "scuba_helmet")) {
-            player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 240, 0, true, false));
+        if (player.tickCount % 20 == 0) {
+            if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "night_vision_goggles")) {
+                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false));
+            }
+            if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "scuba_helmet")) {
+                player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 240, 0, true, false));
+            }
         }
         int food = player.getFoodData().getFoodLevel();
         int last = LAST_FOOD.getOrDefault(player.getUUID(), food);
@@ -207,8 +209,9 @@ public final class SpecialtyToolGameEvents {
             feedJuiceFromCooler(player);
         }
         LAST_FOOD.put(player.getUUID(), food);
-        if (pathEquals(player.getMainHandItem(), "grandmas_walking_stick")
-                || pathEquals(player.getMainHandItem(), "grandpas_walking_stick")) {
+        if (player.tickCount % 20 == 0
+                && (pathEquals(player.getMainHandItem(), "grandmas_walking_stick")
+                        || pathEquals(player.getMainHandItem(), "grandpas_walking_stick"))) {
             player.addEffect(new MobEffectInstance(MobEffects.SPEED, 10, 0, true, false));
         }
     }
@@ -231,17 +234,6 @@ public final class SpecialtyToolGameEvents {
                 CoolerBackpack.store().save(coolerId.get());
                 return;
             }
-        }
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
-            if (id.isEmpty() || !CoolerBackpack.isBeveragePath(id.get().path())) {
-                continue;
-            }
-            String path = id.get().path();
-            stack.shrink(1);
-            FoodGameEvents.finishJuice(player, path);
-            return;
         }
     }
 

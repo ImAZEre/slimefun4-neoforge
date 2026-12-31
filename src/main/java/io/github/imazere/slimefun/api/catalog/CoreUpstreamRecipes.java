@@ -3719,7 +3719,7 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofSlimefun(id("magic_lump_2")),
                 RecipeIngredient.ofVanilla("minecraft:gold_ingot"),
                 RecipeIngredient.ofVanilla("minecraft:apple"),
-                RecipeIngredient.ofVanilla("minecraft:potion"),
+                RecipeIngredient.ofWeaknessPotion(),
                 RecipeIngredient.ofVanilla("minecraft:apple"),
                 RecipeIngredient.ofVanilla("minecraft:gold_ingot"),
                 RecipeIngredient.ofSlimefun(id("magic_lump_2")),

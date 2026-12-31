@@ -75,6 +75,12 @@ public final class MachineChestMenu extends ChestMenu {
 
     @Override
     public void clicked(int slotId, int button, ContainerInput containerInput, Player player) {
+        if (insertFilter != null && slotId >= 0 && slotId < machineSlots && button >= 40 && button < 49) {
+            ItemStack hotbar = player.getInventory().getItem(button - 40);
+            if (!hotbar.isEmpty() && !allowsMachineInsert(hotbar)) {
+                return;
+            }
+        }
         if (slotId >= 0 && slotId < machineSlots) {
             MenuSlotSpec spec = machineInventory.menu().preset().slot(slotId).orElse(null);
             if (spec == null || spec.isClickLocked()) {

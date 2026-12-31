@@ -18,18 +18,31 @@ public final class RecipeIngredient {
     private final LogicalItemStack required;
     private final List<String> alternatives;
     private final boolean emptySlot;
+    private final boolean weaknessPotion;
 
     private RecipeIngredient(LogicalItemStack required, List<String> alternatives) {
-        this(required, alternatives, false);
+        this(required, alternatives, false, false);
     }
 
     private RecipeIngredient(LogicalItemStack required, List<String> alternatives, boolean emptySlot) {
+        this(required, alternatives, emptySlot, false);
+    }
+
+    private RecipeIngredient(
+            LogicalItemStack required, List<String> alternatives, boolean emptySlot, boolean weaknessPotion) {
         this.required = Objects.requireNonNull(required, "required");
         if (!emptySlot && required.isEmpty()) {
             throw new IllegalArgumentException("ingredient must not be empty");
         }
         this.alternatives = List.copyOf(Objects.requireNonNull(alternatives, "alternatives"));
         this.emptySlot = emptySlot;
+        this.weaknessPotion = weaknessPotion;
+    }
+
+    /** Center slot of the magical zombie pills magic-workbench recipe (upstream weakness potion). */
+    public static RecipeIngredient ofWeaknessPotion() {
+        return new RecipeIngredient(
+                LogicalItemStack.ofVanilla("minecraft:potion", 1).withWeaknessPotion(), List.of(), false, true);
     }
 
     public boolean isEmptySlot() {
@@ -121,6 +134,14 @@ public final class RecipeIngredient {
         }
         if (offered.count() < required.count()) {
             return false;
+        }
+        if (weaknessPotion) {
+            if (offered.equals(required)) {
+                return true;
+            }
+            if (!offered.weaknessPotion()) {
+                return false;
+            }
         }
         if (!alternatives.isEmpty()) {
             Optional<String> offeredVanilla = offered.vanillaItemId();

@@ -14,19 +14,21 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
  * charging-bench / jetpack bridging.
  */
 public final class LogicalItemStack {
-    public static final LogicalItemStack EMPTY = new LogicalItemStack(null, null, 0, null);
+    public static final LogicalItemStack EMPTY = new LogicalItemStack(null, null, 0, null, false);
 
     private final SlimefunItemId slimefunId;
     private final String vanillaItemId;
     private final int count;
     private final Float itemCharge;
+    private final boolean weaknessPotion;
 
     private LogicalItemStack(
-            SlimefunItemId slimefunId, String vanillaItemId, int count, Float itemCharge) {
+            SlimefunItemId slimefunId, String vanillaItemId, int count, Float itemCharge, boolean weaknessPotion) {
         this.slimefunId = slimefunId;
         this.vanillaItemId = vanillaItemId;
         this.count = count;
         this.itemCharge = itemCharge;
+        this.weaknessPotion = weaknessPotion;
         if (count < 0) {
             throw new IllegalArgumentException("count must be >= 0");
         }
@@ -46,7 +48,7 @@ public final class LogicalItemStack {
         if (count <= 0) {
             return EMPTY;
         }
-        return new LogicalItemStack(id, null, count, null);
+        return new LogicalItemStack(id, null, count, null, false);
     }
 
     public static LogicalItemStack ofVanilla(String itemId, int count) {
@@ -58,7 +60,7 @@ public final class LogicalItemStack {
         if (count <= 0) {
             return EMPTY;
         }
-        return new LogicalItemStack(null, trimmed, count, null);
+        return new LogicalItemStack(null, trimmed, count, null, false);
     }
 
     public static LogicalItemStack of(SlimefunItemId slimefunId, String vanillaItemId, int count) {
@@ -69,7 +71,18 @@ public final class LogicalItemStack {
             throw new IllegalArgumentException("need slimefunId and/or vanillaItemId");
         }
         return new LogicalItemStack(
-                slimefunId, vanillaItemId == null ? null : vanillaItemId.trim(), count, null);
+                slimefunId, vanillaItemId == null ? null : vanillaItemId.trim(), count, null, false);
+    }
+
+    public boolean weaknessPotion() {
+        return weaknessPotion;
+    }
+
+    public LogicalItemStack withWeaknessPotion() {
+        if (isEmpty()) {
+            throw new IllegalStateException("cannot set weakness on EMPTY");
+        }
+        return new LogicalItemStack(slimefunId, vanillaItemId, count, itemCharge, true);
     }
 
     public boolean isEmpty() {
@@ -100,7 +113,7 @@ public final class LogicalItemStack {
         if (isEmpty()) {
             throw new IllegalStateException("cannot set count on EMPTY");
         }
-        return new LogicalItemStack(slimefunId, vanillaItemId, newCount, itemCharge);
+        return new LogicalItemStack(slimefunId, vanillaItemId, newCount, itemCharge, weaknessPotion);
     }
 
     public LogicalItemStack withCharge(float charge) {
@@ -110,14 +123,14 @@ public final class LogicalItemStack {
         if (charge < 0f) {
             throw new IllegalArgumentException("charge must be >= 0");
         }
-        return new LogicalItemStack(slimefunId, vanillaItemId, count, charge);
+        return new LogicalItemStack(slimefunId, vanillaItemId, count, charge, weaknessPotion);
     }
 
     public LogicalItemStack withoutCharge() {
         if (isEmpty() || itemCharge == null) {
             return this;
         }
-        return new LogicalItemStack(slimefunId, vanillaItemId, count, null);
+        return new LogicalItemStack(slimefunId, vanillaItemId, count, null, weaknessPotion);
     }
 
     /**
@@ -147,6 +160,7 @@ public final class LogicalItemStack {
             return false;
         }
         return count == other.count
+                && weaknessPotion == other.weaknessPotion
                 && Objects.equals(slimefunId, other.slimefunId)
                 && Objects.equals(vanillaItemId, other.vanillaItemId)
                 && Objects.equals(itemCharge, other.itemCharge);
@@ -154,7 +168,7 @@ public final class LogicalItemStack {
 
     @Override
     public int hashCode() {
-        return Objects.hash(slimefunId, vanillaItemId, count, itemCharge);
+        return Objects.hash(slimefunId, vanillaItemId, count, itemCharge, weaknessPotion);
     }
 
     @Override

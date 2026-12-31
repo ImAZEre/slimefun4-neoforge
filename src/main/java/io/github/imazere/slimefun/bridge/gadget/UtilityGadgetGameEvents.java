@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,11 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import io.github.imazere.slimefun.registry.ModDataComponents;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -115,21 +111,8 @@ public final class UtilityGadgetGameEvents {
         }
         event.setCanceled(true);
         if (event.getLevel() instanceof ServerLevel level) {
-            BlockPos breakPos = event.getPos();
-            String mobId = "minecraft:zombie";
-            if (level.getBlockEntity(breakPos) instanceof SpawnerBlockEntity spawner) {
-                var display = spawner.getSpawner().getOrCreateDisplayEntity(level, breakPos);
-                if (display != null) {
-                    mobId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
-                            .getKey(display.getType())
-                            .toString();
-                }
-            }
-            level.setBlock(breakPos, Blocks.AIR.defaultBlockState(), 3);
-            ItemStack broken = LogicalItemStackBridge.toItemStack(
-                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:broken_spawner"), 1));
-            broken.set(ModDataComponents.BROKEN_SPAWNER_ENTITY.get(), mobId);
-            Block.popResource(level, breakPos, broken);
+            SpawnerGadgetGameEvents.dropSpawnerPick(
+                    level, event.getPos(), state, "minecraft:zombie", false);
         }
     }
 
@@ -165,7 +148,7 @@ public final class UtilityGadgetGameEvents {
 
     private static ItemStack rollEasterGift() {
         return switch (ThreadLocalRandom.current().nextInt(6)) {
-            case 0 -> slimeStack("easter_carrot_pie", 4);
+            case 0 -> slimeStack("carrot_pie", 4);
             case 1 -> slimeStack("carrot_juice", 1);
             case 2 -> new ItemStack(Items.EMERALD);
             case 3 -> new ItemStack(Items.CAKE);

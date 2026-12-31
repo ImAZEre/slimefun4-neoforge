@@ -7,14 +7,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -27,28 +28,19 @@ import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 /** Upstream climbing pick: tagged surfaces, dual wield, cooldown, efficiency boost. */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class ClimbingPickGameEvents {
+    private static final Identifier STRONG_TAG =
+            Identifier.fromNamespaceAndPath(Slimefun.MOD_ID, "climbing_pick_strong_surfaces");
+    private static final Identifier WEAK_TAG =
+            Identifier.fromNamespaceAndPath(Slimefun.MOD_ID, "climbing_pick_weak_surfaces");
+    private static final TagKey<Block> STRONG_SURFACES = TagKey.create(Registries.BLOCK, STRONG_TAG);
+    private static final TagKey<Block> WEAK_SURFACES = TagKey.create(Registries.BLOCK, WEAK_TAG);
+
     private static final long COOLDOWN_TICKS = 4L;
     private static final double MAX_DISTANCE_SQ = 4.4 * 4.4;
+    private static final double STRONG_SURFACE_DEFAULT = 1.0;
+    private static final double WEAK_SURFACE_DEFAULT = 0.6;
     private static final double EFFICIENCY_MODIFIER = 0.125;
     private static final Map<UUID, Long> COOLDOWN_UNTIL = new ConcurrentHashMap<>();
-
-    private static final Map<Block, Double> SURFACES = Map.ofEntries(
-            Map.entry(Blocks.ICE, 1.0),
-            Map.entry(Blocks.PACKED_ICE, 1.0),
-            Map.entry(Blocks.BLUE_ICE, 1.0),
-            Map.entry(Blocks.STONE, 0.6),
-            Map.entry(Blocks.COBBLESTONE, 0.6),
-            Map.entry(Blocks.DEEPSLATE, 0.6),
-            Map.entry(Blocks.COBBLED_DEEPSLATE, 0.6),
-            Map.entry(Blocks.GRANITE, 0.6),
-            Map.entry(Blocks.DIORITE, 0.6),
-            Map.entry(Blocks.ANDESITE, 0.6),
-            Map.entry(Blocks.TUFF, 0.6),
-            Map.entry(Blocks.CALCITE, 0.6),
-            Map.entry(Blocks.DRIPSTONE_BLOCK, 0.6),
-            Map.entry(Blocks.SNOW_BLOCK, 0.6),
-            Map.entry(Blocks.SANDSTONE, 0.6),
-            Map.entry(Blocks.RED_SANDSTONE, 0.6));
 
     private ClimbingPickGameEvents() {}
 
@@ -76,7 +68,7 @@ public final class ClimbingPickGameEvents {
             return;
         }
         BlockState state = event.getLevel().getBlockState(clicked);
-        double power = climbingPower(player, main, state.getBlock());
+        double power = climbingPower(player, main, state);
         if (power <= 0.05) {
             return;
         }
@@ -88,15 +80,19 @@ public final class ClimbingPickGameEvents {
             }
             COOLDOWN_UNTIL.put(player.getUUID(), now + COOLDOWN_TICKS);
         }
-        player.setDeltaMovement(player.getDeltaMovement().x, power, player.getDeltaMovement().z);
+        player.setDeltaMovement(0, power, 0);
         player.fallDistance = 0f;
         player.swing(hand, SwingAnimation.DEFAULT, true);
         event.setCanceled(true);
     }
 
-    private static double climbingPower(Player player, ItemStack pick, Block block) {
-        Double base = SURFACES.get(block);
-        if (base == null) {
+    private static double climbingPower(Player player, ItemStack pick, BlockState state) {
+        double base;
+        if (state.is(STRONG_SURFACES)) {
+            base = STRONG_SURFACE_DEFAULT;
+        } else if (state.is(WEAK_SURFACES)) {
+            base = WEAK_SURFACE_DEFAULT;
+        } else {
             return 0;
         }
         var enchantments = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);

@@ -160,7 +160,20 @@ public final class MedicalGameEvents {
             method.setAccessible(true);
             method.invoke(zv, player.getUUID(), 1);
         } catch (ReflectiveOperationException ex) {
-            zv.setVillagerConversionTime(1);
+            try {
+                var starter = ZombieVillager.class.getDeclaredField("conversionStarter");
+                starter.setAccessible(true);
+                starter.set(zv, player.getUUID());
+                var convertingId = ZombieVillager.class.getDeclaredField("DATA_CONVERTING_ID");
+                convertingId.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                net.minecraft.network.syncher.EntityDataAccessor<Boolean> accessor =
+                        (net.minecraft.network.syncher.EntityDataAccessor<Boolean>) convertingId.get(null);
+                zv.getEntityData().set(accessor, true);
+                zv.setVillagerConversionTime(1);
+            } catch (ReflectiveOperationException ignored) {
+                // conversion could not start
+            }
         }
     }
 
