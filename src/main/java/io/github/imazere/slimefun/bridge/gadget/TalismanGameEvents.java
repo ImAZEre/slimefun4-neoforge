@@ -20,10 +20,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEnchantItemEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
@@ -54,7 +58,19 @@ public final class TalismanGameEvents {
         if (state.is(BlockTags.CROPS) || isFarmCrop(state)) {
             trigger = TalismanSpec.Trigger.CROP_HARVEST;
         }
-        tryProc(player, trigger);
+        List<SlimefunItemId> carried = CombatGameEvents.collectTalismanIds(player);
+        if (trigger == TalismanSpec.Trigger.BLOCK_BREAK) {
+            tryAnvilRepair(player, carried, player.getMainHandItem());
+            if (tryProcId(player, "miner_talisman", trigger)) {
+                duplicateBlockDrops(event, player);
+            } else {
+                tryProc(player, trigger);
+            }
+        } else if (tryProcId(player, "farmer_talisman", trigger)) {
+            duplicateBlockDrops(event, player);
+        } else {
+            tryProc(player, trigger);
+        }
     }
 
     @SubscribeEvent
@@ -75,7 +91,12 @@ public final class TalismanGameEvents {
         if (attacker == null || attacker.level().isClientSide()) {
             return;
         }
-        tryProc(attacker, TalismanSpec.Trigger.EXP_GAIN);
+        if (tryProcId(attacker, "wise_talisman", TalismanSpec.Trigger.EXP_GAIN)) {
+            int bonus = Math.max(1, event.getDroppedExperience() / 2);
+            event.setDroppedExperience(event.getDroppedExperience() + bonus);
+        } else {
+            tryProc(attacker, TalismanSpec.Trigger.EXP_GAIN);
+        }
     }
 
     @SubscribeEvent
@@ -126,6 +147,25 @@ public final class TalismanGameEvents {
             return;
         }
         tryProc(player, TalismanSpec.Trigger.ENTITY_KILL);
+    }
+
+    @SubscribeEvent
+    public static void onLivingDrops(LivingDropsEvent event) {
+        if (event.getEntity().level().isClientSide()) {
+            return;
+        }
+        if (!(event.getSource().getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (!tryProcId(player, "hunter_talisman", TalismanSpec.Trigger.ENTITY_KILL)) {
+            return;
+        }
+        List<net.minecraft.world.entity.item.ItemEntity> extra = new ArrayList<>();
+        for (var drop : event.getDrops()) {
+            extra.add(new net.minecraft.world.entity.item.ItemEntity(
+                    drop.level(), drop.getX(), drop.getY(), drop.getZ(), drop.getItem().copy()));
+        }
+        event.getDrops().addAll(extra);
     }
 
     private static void applyMagicianExtra(Player player, ItemStack enchanted) {
@@ -201,6 +241,65 @@ public final class TalismanGameEvents {
         CombatGameEvents.applyEffects(player, activation.get().effects());
         if (activation.get().consumable()) {
             CombatGameEvents.consumeTalisman(player, activation.get().talismanId());
+        }
+    }
+
+    private static boolean tryProcId(Player player, String path, TalismanSpec.Trigger trigger) {
+        List<SlimefunItemId> carried = CombatGameEvents.collectTalismanIds(player);
+        List<SlimefunItemId> single = carried.stream()
+                .filter(id -> path.equals(id.path()))
+                .toList();
+        if (single.isEmpty()) {
+            return false;
+        }
+        Optional<TalismanProc.Activation> activation = TalismanProc.tryActivate(trigger, single);
+        if (activation.isEmpty()) {
+            return false;
+        }
+        CombatGameEvents.applyEffects(player, activation.get().effects());
+        if (activation.get().consumable()) {
+            CombatGameEvents.consumeTalisman(player, activation.get().talismanId());
+        }
+        return true;
+    }
+
+    private static void tryAnvilRepair(Player player, List<SlimefunItemId> carried, ItemStack tool) {
+        if (tool.isEmpty()) {
+            return;
+        }
+        if (!carried.stream().anyMatch(id -> "anvil_talisman".equals(id.path()))) {
+            return;
+        }
+        Optional<TalismanProc.Activation> activation = TalismanProc.tryActivate(
+                TalismanSpec.Trigger.BLOCK_BREAK,
+                carried.stream().filter(id -> "anvil_talisman".equals(id.path())).toList());
+        if (activation.isEmpty()) {
+            return;
+        }
+        int max = tool.getMaxDamage();
+        if (max <= 0) {
+            return;
+        }
+        int damage = tool.getDamageValue();
+        if (damage < max - 2) {
+            return;
+        }
+        tool.setDamageValue(Math.max(0, damage - max / 4));
+        if (activation.get().consumable()) {
+            CombatGameEvents.consumeTalisman(player, activation.get().talismanId());
+        }
+    }
+
+    private static void duplicateBlockDrops(BreakBlockEvent event, Player player) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        BlockState state = event.getState();
+        BlockPos pos = event.getPos();
+        ItemStack tool = player.getMainHandItem();
+        for (ItemStack drop :
+                Block.getDrops(state, level, pos, null, player, tool)) {
+            Block.popResource(level, pos, drop.copy());
         }
     }
 

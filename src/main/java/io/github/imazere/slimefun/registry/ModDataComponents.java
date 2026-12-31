@@ -56,5 +56,13 @@ public final class ModDataComponents {
                             .persistent(Codec.STRING)
                             .networkSynchronized(ByteBufCodecs.STRING_UTF8));
 
+    /** Applied by {@link io.github.imazere.slimefun.bridge.gadget.RuneGameEvents} ancient soulbound rune. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> RUNE_SOULBOUND =
+            DATA_COMPONENTS.registerComponentType(
+                    "rune_soulbound",
+                    builder -> builder
+                            .persistent(Codec.BOOL)
+                            .networkSynchronized(ByteBufCodecs.BOOL));
+
     private ModDataComponents() {}
 }

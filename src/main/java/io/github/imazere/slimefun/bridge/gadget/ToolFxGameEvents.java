@@ -49,14 +49,22 @@ public final class ToolFxGameEvents {
         if (!GOLD_PAN.equals(id.get()) && !nether) {
             return;
         }
+        if (tryPanAtBlock(event, nether)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Used by {@link MultiToolGameEvents} when mimicking gold / nether gold pan. */
+    public static boolean tryPanAtBlock(PlayerInteractEvent.RightClickBlock event, boolean nether) {
+        Level level = event.getLevel();
         BlockState state = level.getBlockState(event.getPos());
         boolean gravel = state.is(Blocks.GRAVEL);
         boolean soul = state.is(Blocks.SOUL_SAND) || state.is(Blocks.SOUL_SOIL);
         if (nether ? !soul : !gravel) {
-            return;
+            return false;
         }
         if (!(level instanceof ServerLevel serverLevel)) {
-            return;
+            return false;
         }
         serverLevel.destroyBlock(event.getPos(), false);
         ItemStack loot = panLoot(nether);
@@ -64,7 +72,7 @@ public final class ToolFxGameEvents {
         if (!player.getInventory().add(loot)) {
             player.drop(loot, false, Prediction.PREDICTED);
         }
-        event.setCanceled(true);
+        return true;
     }
 
     @SubscribeEvent

@@ -85,10 +85,28 @@ public final class MedicalGameEvents {
             var hit = event.getLevel().getEntities(
                             player,
                             player.getBoundingBox().inflate(4),
-                            e -> e instanceof ZombieVillager || e instanceof Zombie)
+                            e -> e instanceof ZombieVillager
+                                    || e instanceof Zombie
+                                    || isEntityPath(e, "zombified_piglin"))
                     .stream()
                     .findFirst();
-            if (hit.isPresent() && hit.get() instanceof ZombieVillager zv) {
+            if (hit.isPresent() && isEntityPath(hit.get(), "zombified_piglin")) {
+                var zp = hit.get();
+                if (!(event.getLevel() instanceof ServerLevel level)) {
+                    return;
+                }
+                var piglin = BuiltInRegistries.ENTITY_TYPE
+                        .getValue(Identifier.parse("minecraft:piglin"))
+                        .create(level, EntitySpawnReason.SPAWNER);
+                if (piglin != null) {
+                    piglin.setPos(zp.getX(), zp.getY(), zp.getZ());
+                    zp.discard();
+                    level.addFreshEntity(piglin);
+                    stack.shrink(1);
+                    player.sendSystemMessage(Component.literal("§aThe piglin has been cured!"));
+                    event.setCanceled(true);
+                }
+            } else if (hit.isPresent() && hit.get() instanceof ZombieVillager zv) {
                 if (!(event.getLevel() instanceof ServerLevel level)) {
                     return;
                 }
@@ -147,6 +165,11 @@ public final class MedicalGameEvents {
             living.removeEffect(MobEffects.WITHER);
         }
         stack.shrink(1);
+    }
+
+    private static boolean isEntityPath(net.minecraft.world.entity.Entity entity, String path) {
+        Identifier key = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        return key != null && path.equals(key.getPath());
     }
 
     private static Optional<String> slimefunPath(ItemStack stack) {

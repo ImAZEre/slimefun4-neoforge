@@ -11,6 +11,8 @@ import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
+import java.util.Set;
+
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.guide.GuideBookSession;
 import io.github.imazere.slimefun.api.guide.GuideMode;
@@ -27,6 +29,32 @@ public final class GuideGameEvents {
     public static final SlimefunItemId GUIDE_ID = SlimefunItemId.parse("slimefun:slimefun_guide");
 
     private GuideGameEvents() {}
+
+    @SubscribeEvent
+    public static void onTomeShare(PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getEntity() instanceof ServerPlayer sharer)) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        if (!LogicalItemStackBridge.fromItemStack(stack)
+                .slimefunId()
+                .filter(id -> "tome_of_knowledge_sharing".equals(id.path()))
+                .isPresent()) {
+            return;
+        }
+        if (!(event.getTarget() instanceof ServerPlayer target)) {
+            return;
+        }
+        var store = Slimefun.api().guide().progress();
+        Set<SlimefunItemId> unlocked = store.of(sharer.getUUID()).unlockedResearches();
+        for (SlimefunItemId research : unlocked) {
+            store.of(target.getUUID()).grant(research);
+        }
+        stack.shrink(1);
+        sharer.sendSystemMessage(Component.literal("§aShared your Slimefun research with " + target.getGameProfile().name()));
+        target.sendSystemMessage(Component.literal("§aYou received research from " + sharer.getGameProfile().name()));
+        event.setCanceled(true);
+    }
 
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {

@@ -1,26 +1,34 @@
 package io.github.imazere.slimefun.bridge.gadget;
 
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 
-import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
-import net.minecraft.util.Prediction;
 
-/** Portable dustbin, tape measure, pickaxe of containment (upstream gadget behaviours). */
-@EventBusSubscriber(modid = Slimefun.MOD_ID)
+/** Portable dustbin, tape measure, pickaxe of containment, seasonal gifts. */
+@EventBusSubscriber(modid = io.github.imazere.slimefun.Slimefun.MOD_ID)
 public final class UtilityGadgetGameEvents {
     private UtilityGadgetGameEvents() {}
 
@@ -37,16 +45,17 @@ public final class UtilityGadgetGameEvents {
         }
         switch (path.get()) {
             case "portable_dustbin" -> {
-                discardInventoryTrash(player);
-                consumeOne(player, stack, event.getHand());
+                if (player instanceof ServerPlayer serverPlayer) {
+                    openVoidTrash(serverPlayer);
+                }
                 event.setCanceled(true);
             }
             case "tape_measure" -> {
                 measureToCursor(player);
                 event.setCanceled(true);
             }
-            case "pickaxe_of_containment" -> {
-                vacuumNearbyItems(player);
+            case "christmas_present", "easter_egg" -> {
+                openGift(player, path.get());
                 consumeOne(player, stack, event.getHand());
                 event.setCanceled(true);
             }
@@ -54,32 +63,49 @@ public final class UtilityGadgetGameEvents {
         }
     }
 
-    private static void discardInventoryTrash(Player player) {
-        int removed = 0;
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack slot = player.getInventory().getItem(i);
-            if (slot.isEmpty()) {
-                continue;
-            }
-            if (isJunk(slot)) {
-                player.getInventory().setItem(i, ItemStack.EMPTY);
-                removed++;
-            }
+    @SubscribeEvent
+    public static void onBreakSpawner(BreakBlockEvent event) {
+        if (event.getLevel().isClientSide()) {
+            return;
         }
-        player.sendSystemMessage(Component.literal("§7Dustbin: discarded §f" + removed + "§7 junk stacks."));
+        Player player = event.getPlayer();
+        Optional<String> tool = slimefunPath(player.getMainHandItem());
+        if (tool.filter("pickaxe_of_containment"::equals).isEmpty()) {
+            return;
+        }
+        BlockState state = event.getState();
+        if (!state.is(Blocks.SPAWNER)) {
+            return;
+        }
+        event.setCanceled(true);
+        if (event.getLevel() instanceof ServerLevel level) {
+            level.setBlock(event.getPos(), Blocks.AIR.defaultBlockState(), 3);
+            ItemStack broken = LogicalItemStackBridge.toItemStack(
+                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:broken_spawner"), 1));
+            Block.popResource(level, event.getPos(), broken);
+        }
     }
 
-    private static boolean isJunk(ItemStack stack) {
-        return stack.is(net.minecraft.world.item.Items.ROTTEN_FLESH)
-                || stack.is(net.minecraft.world.item.Items.POISONOUS_POTATO)
-                || stack.is(net.minecraft.world.item.Items.SPIDER_EYE)
-                || stack.is(net.minecraft.world.item.Items.BONE)
-                || stack.is(net.minecraft.world.item.Items.STRING)
-                || LogicalItemStackBridge.fromItemStack(stack)
-                        .slimefunId()
-                        .map(SlimefunItemId::path)
-                        .filter(p -> p.endsWith("_dust") && stack.getCount() == 1)
-                        .isPresent();
+    private static void openVoidTrash(ServerPlayer player) {
+        SimpleContainer trash = new SimpleContainer(54);
+        player.openMenu(new SimpleMenuProvider(
+                (id, inv, p) -> new VoidTrashContainerMenu(id, inv, trash, () -> {}),
+                Component.translatable("container.chest")));
+    }
+
+    private static void openGift(Player player, String path) {
+        ItemStack reward =
+                switch (path) {
+                    case "christmas_present" ->
+                        new ItemStack(
+                                ThreadLocalRandom.current().nextBoolean() ? Items.DIAMOND : Items.EMERALD,
+                                1 + ThreadLocalRandom.current().nextInt(3));
+                    default -> new ItemStack(Items.CARROT, 2);
+                };
+        if (!player.getInventory().add(reward)) {
+            player.drop(reward, false, Prediction.PREDICTED);
+        }
+        player.sendSystemMessage(Component.literal("§aYou opened a gift!"));
     }
 
     private static void measureToCursor(Player player) {
@@ -90,26 +116,6 @@ public final class UtilityGadgetGameEvents {
                 eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         double dist = hit.getLocation().distanceTo(eye);
         player.sendSystemMessage(Component.literal("§eTape: §f" + String.format("%.1f", dist) + " §7blocks"));
-    }
-
-    private static void vacuumNearbyItems(Player player) {
-        AABB box = player.getBoundingBox().inflate(6);
-        int picked = 0;
-        for (ItemEntity entity : player.level().getEntitiesOfClass(ItemEntity.class, box)) {
-            if (!entity.isAlive()) {
-                continue;
-            }
-            ItemStack remain = entity.getItem();
-            if (remain.isEmpty()) {
-                continue;
-            }
-            if (!player.getInventory().add(remain)) {
-                player.drop(remain, false, Prediction.PREDICTED);
-            }
-            entity.discard();
-            picked++;
-        }
-        player.sendSystemMessage(Component.literal("§aContainment: vacuumed §f" + picked + "§a item entities."));
     }
 
     private static void consumeOne(Player player, ItemStack stack, InteractionHand hand) {

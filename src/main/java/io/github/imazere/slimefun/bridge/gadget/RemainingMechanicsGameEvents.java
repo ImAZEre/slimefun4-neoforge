@@ -49,7 +49,8 @@ import io.github.imazere.slimefun.bridge.machine.MachineBlock;
 public final class RemainingMechanicsGameEvents {
     private static final SlimefunItemId EXPLOSIVE_BOW = SlimefunItemId.parse("slimefun:explosive_bow");
     private static final SlimefunItemId ICY_BOW = SlimefunItemId.parse("slimefun:icy_bow");
-    private static final Set<String> WITHER_PROOF = Set.of("wither_proof_glass", "wither_proof_obsidian");
+    private static final Set<String> WITHER_PROOF =
+            Set.of("wither_proof_glass", "wither_proof_obsidian", "hardened_glass");
     private static boolean projectilesRegistered;
 
     private RemainingMechanicsGameEvents() {}
@@ -105,7 +106,10 @@ public final class RemainingMechanicsGameEvents {
             event.setCanceled(true);
         } else if (ICY_BOW.equals(bowId.get())) {
             var def = Slimefun.api().combat().getProjectile(id("icy_arrow"));
-            def.ifPresent(d -> ProjectileSpawner.spawnFromShooter(serverLevel, player, d));
+            def.ifPresent(d -> {
+                var arrow = ProjectileSpawner.spawnFromShooter(serverLevel, player, d);
+                arrow.getPersistentData().putBoolean("slimefun_icy", true);
+            });
             event.setCanceled(true);
         }
     }
@@ -127,6 +131,7 @@ public final class RemainingMechanicsGameEvents {
                     false,
                     Level.ExplosionInteraction.TNT);
             projectile.discard();
+            return;
         }
     }
 
@@ -162,10 +167,7 @@ public final class RemainingMechanicsGameEvents {
             player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 220, 0, true, false));
         }
         if (wearing(player, "rainbow_helmet", "rainbow_chestplate", "rainbow_leggings", "rainbow_boots")) {
-            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 0, true, false));
-        }
-        if (wearing(player, "farmer_shoes") || pathEquals(player.getItemBySlot(EquipmentSlot.FEET), "farmer_shoes")) {
-            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 80, 0, true, false));
+            cycleRainbowArmor(player);
         }
         // Infused magnet
         ItemStack off = player.getOffhandItem();
@@ -236,6 +238,21 @@ public final class RemainingMechanicsGameEvents {
         // Claim GPS transmitter ownership when a player interacts while sneaking with empty hand.
         BlockState state = level.getBlockState(event.getPos());
         Optional<SlimefunItemId> blockId = slimefunBlockId(state);
+        if (blockId.filter(id -> "reinforced_spawner".equals(id.path())).isPresent()) {
+            Player player = event.getEntity();
+            if (level instanceof ServerLevel serverLevel) {
+                var zombieType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("minecraft:zombie"));
+                var zombie = zombieType == null
+                        ? null
+                        : zombieType.create(serverLevel, net.minecraft.world.entity.EntitySpawnReason.SPAWNER);
+                if (zombie != null) {
+                    zombie.setPos(event.getPos().getX() + 0.5, event.getPos().getY() + 1, event.getPos().getZ() + 0.5);
+                    serverLevel.addFreshEntity(zombie);
+                }
+            }
+            event.setCanceled(true);
+            return;
+        }
         if (blockId.isPresent() && blockId.get().path().startsWith("gps_transmitter")) {
             Player player = event.getEntity();
             if (player.isShiftKeyDown()) {
@@ -259,8 +276,11 @@ public final class RemainingMechanicsGameEvents {
         ItemStack held = event.getItemStack();
         Optional<SlimefunItemId> tool = LogicalItemStackBridge.fromItemStack(held).slimefunId();
         if (tool.filter(t -> "climbing_pick".equals(t.path())).isPresent()) {
-            // Allow brief levitation to climb walls.
-            event.getEntity().addEffect(new MobEffectInstance(MobEffects.LEVITATION, 15, 0, true, false));
+            Player climber = event.getEntity();
+            if (climber.horizontalCollision && climber.getDeltaMovement().y < 0.4) {
+                climber.setDeltaMovement(climber.getDeltaMovement().x, 0.25, climber.getDeltaMovement().z);
+            }
+            event.setCanceled(true);
         }
     }
 
@@ -379,6 +399,9 @@ public final class RemainingMechanicsGameEvents {
     }
 
     private static boolean isSoulbound(ItemStack stack) {
+        if (Boolean.TRUE.equals(stack.get(io.github.imazere.slimefun.registry.ModDataComponents.RUNE_SOULBOUND.get()))) {
+            return true;
+        }
         Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
         return id.filter(sf -> sf.path().startsWith("soulbound_") || "bound_backpack".equals(sf.path()))
                 .isPresent();
@@ -427,6 +450,23 @@ public final class RemainingMechanicsGameEvents {
             // tests
         }
         return Optional.empty();
+    }
+
+    private static void cycleRainbowArmor(Player player) {
+        float hue = (player.tickCount % 160) / 160.0f;
+        int color = hsvToRgb(hue, 0.9f, 1.0f);
+        for (EquipmentSlot slot :
+                new EquipmentSlot[] {
+                    EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+                }) {
+            ItemStack piece = player.getItemBySlot(slot);
+            if (piece.isEmpty()) {
+                continue;
+            }
+            piece.set(
+                    net.minecraft.core.component.DataComponents.DYED_COLOR,
+                    new net.minecraft.world.item.component.DyedItemColor(color));
+        }
     }
 
     private static SlimefunItemId id(String path) {

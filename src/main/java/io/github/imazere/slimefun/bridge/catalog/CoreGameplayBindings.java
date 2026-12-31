@@ -2,12 +2,16 @@ package io.github.imazere.slimefun.bridge.catalog;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.JetBootsSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.JetpackSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMachineBehaviors;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMachineMenus;
 import io.github.imazere.slimefun.api.catalog.gameplay.CoreMaterialBindings;
@@ -70,6 +74,14 @@ public final class CoreGameplayBindings {
         CoreMaterialBindings materials = CoreMaterialBindings.create();
 
         CoreGameplayBindings pack = new CoreGameplayBindings();
+        Set<SlimefunItemId> equippableFirst = new HashSet<>();
+        equippableFirst.addAll(ArmorSetSpec.effectProofIds(api));
+        JetpackSpec.all().keySet().forEach(equippableFirst::add);
+        JetBootsSpec.all().keySet().forEach(equippableFirst::add);
+
+        for (SlimefunItemId id : equippableFirst) {
+            pack.bindEquippable(api, bridge, id);
+        }
 
         for (SlimefunItemId id : behaviors.machineIds()) {
             pack.bindMachine(api, bridge, id);
@@ -81,13 +93,24 @@ public final class CoreGameplayBindings {
             pack.bindBlock(api, bridge, SlimefunItemId.parse("slimefun:" + path));
         }
         for (SlimefunItemId id : tools.toolIds()) {
-            pack.bindItem(api, bridge, id);
+            if (equippableFirst.contains(id)) {
+                continue;
+            }
+            if (api.foods().get(id).isPresent()) {
+                pack.bindFood(api, bridge, id);
+            } else {
+                pack.bindItem(api, bridge, id);
+            }
         }
         for (SlimefunItemId id : materials.materialIds()) {
-            pack.bindItem(api, bridge, id);
-        }
-        for (SlimefunItemId id : ArmorSetSpec.effectProofIds(api)) {
-            pack.bindArmor(api, bridge, id);
+            if (equippableFirst.contains(id)) {
+                continue;
+            }
+            if (api.foods().get(id).isPresent()) {
+                pack.bindFood(api, bridge, id);
+            } else {
+                pack.bindItem(api, bridge, id);
+            }
         }
 
         return pack;
@@ -98,7 +121,6 @@ public final class CoreGameplayBindings {
             "wither_proof_glass",
             "wither_proof_obsidian",
             "elevator_plate",
-            "broken_spawner",
             "reinforced_spawner",
             "ancient_pedestal",
             "gold_24k_block",
@@ -163,22 +185,45 @@ public final class CoreGameplayBindings {
         boundItems.add(id);
     }
 
-    private void bindArmor(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+    private void bindEquippable(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
         if (bridge.isBound(id)) {
             return;
         }
-        ArmorSetSpec spec = ArmorSetSpec.get(id).orElseThrow();
+        EquipmentSlot slot = equippableSlot(id);
         SlimefunItem item = api.items()
                 .get(id)
-                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindArmor: " + id));
-        EquipmentSlot slot =
-                switch (spec.slot()) {
-                    case HEAD -> EquipmentSlot.HEAD;
-                    case CHEST -> EquipmentSlot.CHEST;
-                    case LEGS -> EquipmentSlot.LEGS;
-                    case FEET -> EquipmentSlot.FEET;
-                };
-        bridge.registerBoundArmor(api.items(), item, slot);
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindEquippable: " + id));
+        bridge.bindArmor(item, slot);
+        boundItems.add(id);
+    }
+
+    private static EquipmentSlot equippableSlot(SlimefunItemId id) {
+        if (JetBootsSpec.isJetBoots(id)) {
+            return EquipmentSlot.FEET;
+        }
+        if (JetpackSpec.isJetpack(id)) {
+            return EquipmentSlot.CHEST;
+        }
+        ArmorSetSpec spec = ArmorSetSpec.get(id).orElseThrow();
+        return switch (spec.slot()) {
+            case HEAD -> EquipmentSlot.HEAD;
+            case CHEST -> EquipmentSlot.CHEST;
+            case LEGS -> EquipmentSlot.LEGS;
+            case FEET -> EquipmentSlot.FEET;
+        };
+    }
+
+    private void bindFood(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+        if (bridge.isBound(id)) {
+            return;
+        }
+        SlimefunItem item = api.items()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindFood: " + id));
+        io.github.imazere.slimefun.api.food.FoodComponent food = api.foods()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing food component: " + id));
+        bridge.bindFood(item, food);
         boundItems.add(id);
     }
 }

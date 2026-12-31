@@ -18,6 +18,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 import io.github.imazere.slimefun.Slimefun;
@@ -37,6 +38,40 @@ import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class CombatGameEvents {
     private CombatGameEvents() {}
+
+    @SubscribeEvent
+    public static void onAttackEntity(AttackEntityEvent event) {
+        Player attacker = event.getEntity();
+        if (attacker.level().isClientSide()) {
+            return;
+        }
+        if (!(event.getTarget() instanceof LivingEntity target)) {
+            return;
+        }
+        DamageContext context = new DamageContext(
+                attacker.getUUID(),
+                target.getUUID(),
+                slimefunIdFromStack(attacker.getMainHandItem()).orElse(null),
+                null,
+                DamageType.MELEE,
+                1.0f);
+        Optional<io.github.imazere.slimefun.api.catalog.gameplay.TalismanCombat.Activation> activation =
+                TalismanCombat.tryActivate(
+                        context, collectTalismanIds(attacker), false, true);
+        activation.ifPresent(act -> {
+            if ("ender_talisman".equals(act.talismanId().path())) {
+                for (TalismanEffect effect : act.effects()) {
+                    Optional<Holder.Reference<MobEffect>> holder =
+                            BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(effect.effectId()));
+                    holder.ifPresent(h -> target.addEffect(new MobEffectInstance(
+                            h, effect.durationTicks(), effect.amplifier(), false, true, true)));
+                }
+                if (act.consumable()) {
+                    consumeTalisman(attacker, act.talismanId());
+                }
+            }
+        });
+    }
 
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
@@ -73,6 +108,18 @@ public final class CombatGameEvents {
                 projectileId.orElse(null),
                 type,
                 event.getAmount());
+
+        if (direct instanceof Projectile projectile
+                && projectile.getPersistentData().getBooleanOr("slimefun_icy", false)
+                && target instanceof net.minecraft.world.entity.LivingEntity living) {
+            BuiltInRegistries.MOB_EFFECT
+                    .get(Identifier.parse("minecraft:slowness"))
+                    .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 100, 2)));
+            BuiltInRegistries.MOB_EFFECT
+                    .get(Identifier.parse("minecraft:jump_boost"))
+                    .ifPresent(h -> living.addEffect(new MobEffectInstance(h, 100, 128)));
+            living.setTicksFrozen(Math.min(living.getTicksRequiredToFreeze() + 40, 200));
+        }
 
         if (target instanceof Player player) {
             collectWornArmor(player).forEach(context::addWornArmor);

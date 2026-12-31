@@ -3,6 +3,9 @@ package io.github.imazere.slimefun.bridge.gadget;
 import java.util.Optional;
 
 import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Prediction;
@@ -11,6 +14,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
@@ -73,5 +77,38 @@ public final class PiglinBarterGameEvents {
             player.drop(goo, false, Prediction.PREDICTED);
         }
         event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onGooEntity(PlayerInteractEvent.EntityInteract event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(event.getItemStack()).slimefunId();
+        if (id.filter(i -> "strange_nether_goo".equals(i.path())).isEmpty()) {
+            return;
+        }
+        Identifier entityKey = BuiltInRegistries.ENTITY_TYPE.getKey(event.getTarget().getType());
+        if (entityKey != null
+                && "minecraft:sheep".equals(entityKey.toString())
+                && event.getTarget() instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep) {
+            sheep.setColor(DyeColor.byId(event.getEntity().getRandom().nextInt(16)));
+            event.getItemStack().shrink(1);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onGooSign(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(event.getItemStack()).slimefunId();
+        if (id.filter(i -> "strange_nether_goo".equals(i.path())).isEmpty()) {
+            return;
+        }
+        if (event.getLevel().getBlockEntity(event.getPos()) instanceof SignBlockEntity) {
+            event.setCanceled(true);
+        }
     }
 }

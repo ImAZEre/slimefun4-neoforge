@@ -946,6 +946,21 @@ public final class CoreFeatureSeeds {
         food(api, "fortune_cookie", 2, 0.2f);
         food(api, "beef_jerky", 6, 0.6f);
         food(api, "fish_jerky", 5, 0.5f);
+        food(api, "chicken_jerky", 6, 0.6f);
+        food(api, "pork_jerky", 6, 0.6f);
+        food(api, "rabbit_jerky", 5, 0.5f);
+        food(api, "mutton_jerky", 6, 0.6f);
+        food(api, "monster_jerky", 4, 0.4f);
+        food(api, "kelp_cookie", 2, 0.2f);
+        food(api, "easter_apple_pie", 5, 0.45f);
+        api.foods()
+                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id("diet_cookie"))
+                        .nutrition(2)
+                        .saturation(0.1f)
+                        .alwaysEdible(true)
+                        .effect(io.github.imazere.slimefun.api.food.FoodEffect.of(
+                                "minecraft:levitation", 60, 0))
+                        .build());
     }
 
     private static void food(SlimefunApi api, String path, int nutrition, float saturation) {

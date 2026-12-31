@@ -10,8 +10,10 @@ import java.util.function.Consumer;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -21,6 +23,7 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import io.github.imazere.slimefun.api.food.FoodComponent;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
@@ -106,6 +109,29 @@ public final class MinecraftItemBridge {
         SlimefunItemId id = requireBindable(item);
         ensureUnbound(id);
         DeferredItem<Item> deferred = items.registerSimpleItem(id.path());
+        MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
+        bindings.put(id, binding);
+        return binding;
+    }
+
+    /** Binds a Slimefun food with vanilla {@link FoodProperties} / {@link Consumable} so eating works. */
+    public synchronized MinecraftItemBinding bindFood(SlimefunItem item, FoodComponent food) {
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        FoodProperties.Builder props =
+                new FoodProperties.Builder()
+                        .nutrition(food.nutrition())
+                        .saturationModifier(food.saturation());
+        if (food.alwaysEdible()) {
+            props.alwaysEdible();
+        }
+        int eatTicks = Math.max(1, food.eatSeconds()) * 20;
+        Consumable consumable = Consumable.builder().consumeSeconds(eatTicks / 20f).build();
+        DeferredItem<Item> deferred = items.registerItem(
+                id.path(),
+                Item::new,
+                p -> p.component(DataComponents.FOOD, props.build())
+                        .component(DataComponents.CONSUMABLE, consumable));
         MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
         bindings.put(id, binding);
         return binding;
