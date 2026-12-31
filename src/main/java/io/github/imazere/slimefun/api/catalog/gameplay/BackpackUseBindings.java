@@ -51,7 +51,7 @@ public final class BackpackUseBindings {
         return true;
     }
 
-    static void clearProofStateForTests() {
+    public static void clearProofStateForTests() {
         INSTANCE_IDS.clear();
     }
 }

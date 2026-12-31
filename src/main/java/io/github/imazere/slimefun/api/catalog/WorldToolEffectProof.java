@@ -9,15 +9,22 @@ import java.util.UUID;
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.BackpackSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.BackpackUseBindings;
+import io.github.imazere.slimefun.api.catalog.gameplay.BarterDropBindings;
+import io.github.imazere.slimefun.api.catalog.gameplay.MultiToolBindings;
+import io.github.imazere.slimefun.api.catalog.gameplay.MultiToolSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.CombatToolBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.GpsPortableBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.JetBootsSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.JetpackSpec;
+import io.github.imazere.slimefun.api.catalog.gameplay.PlayerEffectProofState;
 import io.github.imazere.slimefun.api.catalog.gameplay.PlayerWearableState;
 import io.github.imazere.slimefun.api.catalog.gameplay.SpecialtyToolBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.ToolWorldBindings;
 import io.github.imazere.slimefun.api.catalog.gameplay.WearableGameplayBindings;
+import io.github.imazere.slimefun.api.inventory.BlockMenu;
 import io.github.imazere.slimefun.api.item.ItemCharge;
 import io.github.imazere.slimefun.api.machine.MachineDefinition;
 import io.github.imazere.slimefun.api.machine.MachineLocation;
@@ -34,31 +41,6 @@ public final class WorldToolEffectProof {
     private static final UUID PROOF_TALISMAN_TARGET = UUID.fromString("00000000-0000-0000-0000-000000000088");
     private static volatile Set<SlimefunItemId> cached;
     private static volatile Set<SlimefunItemId> cachedAudited;
-
-    private static final Set<String> AUDITED_STUB_TOOL_PATHS = Set.of(
-            "portable_crafter",
-            "hook",
-            "diet_cookie",
-            "magical_zombie_pills",
-            "tape_measure",
-            "tome_of_knowledge_sharing",
-            "grandmas_walking_stick",
-            "grandpas_walking_stick",
-            "cooler",
-            "explosive_bow",
-            "icy_bow",
-            "cargo_motor",
-            "crafting_motor",
-            "electric_motor",
-            "android_memory_core",
-            "infused_magnet",
-            "reactor_collant_cell",
-            "nether_ice_coolant_cell",
-            "staff_elemental",
-            "staff_elemental_fire",
-            "staff_elemental_storm",
-            "staff_elemental_water",
-            "staff_elemental_wind");
 
     private WorldToolEffectProof() {}
 
@@ -117,8 +99,12 @@ public final class WorldToolEffectProof {
             verifyInfernal(api, ids);
             verifyCombatTools(api, ids);
             verifyPortable(api, ids, "portable_dustbin");
+            BarterDropBindings.register(api);
             verifySpecialtyToolsAudited(api, ids);
             verifyPlayerWearables(api, ids);
+            verifyBackpacks(api, ids);
+            verifyMultiTools(api, ids);
+            verifyBarterGoo(api, ids);
             cachedAudited = Set.copyOf(ids);
             return cachedAudited;
         }
@@ -310,20 +296,154 @@ public final class WorldToolEffectProof {
             if (api.listeners().dispatchItemUse(eye)) {
                 ids.add(SlimefunItemId.parse("slimefun:magic_eye_of_ender"));
             }
-            if (!AUDITED_STUB_TOOL_PATHS.contains("grappling_hook")) {
-                ItemUseContext hook =
-                        new ItemUseContext(
-                                SlimefunItemId.parse("slimefun:grappling_hook"),
-                                PROOF_PLAYER,
-                                "proof",
-                                true,
-                                5,
-                                64,
-                                5,
-                                "minecraft:stone");
-                if (api.listeners().dispatchItemUse(hook) && SpecialtyToolBindings.teleportedY(PROOF_PLAYER).isPresent()) {
-                    ids.add(SlimefunItemId.parse("slimefun:grappling_hook"));
+            ItemUseContext hook =
+                    new ItemUseContext(
+                            SlimefunItemId.parse("slimefun:grappling_hook"),
+                            PROOF_PLAYER,
+                            "proof",
+                            true,
+                            5,
+                            64,
+                            5,
+                            "minecraft:stone");
+            if (api.listeners().dispatchItemUse(hook) && SpecialtyToolBindings.teleportedY(PROOF_PLAYER).isPresent()) {
+                ids.add(SlimefunItemId.parse("slimefun:grappling_hook"));
+            }
+            verifyAuditedGadgetUse(api, ids, world);
+            verifyMultimeter(api, ids);
+        } finally {
+            SpecialtyToolBindings.playerWorlds().remove(PROOF_PLAYER);
+        }
+    }
+
+    private static void verifyAuditedGadgetUse(
+            SlimefunApi api, Set<SlimefunItemId> ids, StaticWorldEnvironmentView world) {
+        world.setBlockId(16, 64, 16, "minecraft:piglin_head");
+        for (String path :
+                java.util.List.of(
+                        "portable_crafter",
+                        "hook",
+                        "diet_cookie",
+                        "magical_zombie_pills",
+                        "tape_measure",
+                        "tome_of_knowledge_sharing",
+                        "grandmas_walking_stick",
+                        "grandpas_walking_stick",
+                        "cooler",
+                        "explosive_bow",
+                        "icy_bow",
+                        "cargo_motor",
+                        "crafting_motor",
+                        "electric_motor",
+                        "android_memory_core",
+                        "infused_magnet",
+                        "reactor_collant_cell",
+                        "nether_ice_coolant_cell",
+                        "magnet",
+                        "staff_elemental",
+                        "staff_elemental_fire",
+                        "staff_elemental_storm",
+                        "staff_elemental_water",
+                        "staff_elemental_wind")) {
+            SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
+            boolean hit = false;
+            if (path.equals("diet_cookie") || path.equals("magical_zombie_pills")) {
+                ItemUseContext ctx = ItemUseContext.inAir(id, PROOF_PLAYER, "proof", false);
+                hit = api.listeners().dispatchItemUse(ctx) && PlayerEffectProofState.hadHeal(PROOF_PLAYER);
+            } else if (path.equals("tape_measure")) {
+                ItemUseContext ctx =
+                        new ItemUseContext(id, PROOF_PLAYER, "proof", true, 16, 64, 16, "minecraft:stone");
+                hit = api.listeners().dispatchItemUse(ctx) && SpecialtyToolBindings.tapeMeasured(api, PROOF_PLAYER);
+            } else if (path.equals("tome_of_knowledge_sharing")) {
+                hit = api.listeners()
+                        .dispatchItemUse(ItemUseContext.inAir(id, PROOF_PLAYER, "proof", false));
+            } else if (path.equals("grandmas_walking_stick") || path.equals("grandpas_walking_stick") || path.equals("hook")) {
+                ItemUseContext ctx =
+                        new ItemUseContext(id, PROOF_PLAYER, "proof", true, 5, 64, 5, "minecraft:stone");
+                hit = api.listeners().dispatchItemUse(ctx) && SpecialtyToolBindings.teleportedY(PROOF_PLAYER).isPresent();
+            } else if (path.equals("cooler")) {
+                hit = api.listeners().dispatchItemUse(ItemUseContext.inAir(id, PROOF_PLAYER, "proof", false));
+            } else if (path.equals("portable_crafter")) {
+                hit = api.listeners().dispatchItemUse(ItemUseContext.inAir(id, PROOF_PLAYER, "proof", false));
+            } else if (path.equals("magnet") || path.equals("infused_magnet")) {
+                world.setBlockId(18, 64, 18, "minecraft:air");
+                ItemUseContext ctx =
+                        new ItemUseContext(id, PROOF_PLAYER, "proof", true, 18, 64, 18, "minecraft:air");
+                hit = api.listeners().dispatchItemUse(ctx);
+            } else if (path.startsWith("staff_") || path.endsWith("_bow")) {
+                hit = api.listeners().dispatchItemUse(ItemUseContext.inAir(id, PROOF_PLAYER, "proof", false));
+            } else if (path.contains("motor") || path.contains("coolant") || path.equals("android_memory_core")) {
+                world.setBlockId(20, 64, 20, "slimefun:small_capacitor");
+                MachineLocation loc = MachineLocation.of("minecraft:overworld", 20, 64, 20);
+                Optional<MachineDefinition> def = api.machineDefinitions().get(SlimefunItemId.parse("slimefun:small_capacitor"));
+                if (def.isPresent()) {
+                    try {
+                        api.worldMachines()
+                                .place(def.get(), loc, null, 1000L, world);
+                        ItemUseContext ctx =
+                                new ItemUseContext(id, PROOF_PLAYER, "proof", true, 20, 64, 20, null);
+                        hit = api.listeners().dispatchItemUse(ctx)
+                                && SpecialtyToolBindings.componentArmed(api, path, PROOF_PLAYER);
+                    } finally {
+                        api.worldMachines().remove(loc);
+                    }
                 }
+            }
+            if (hit) {
+                ids.add(id);
+            }
+        }
+    }
+
+    private static void verifyBackpacks(SlimefunApi api, Set<SlimefunItemId> ids) {
+        for (BackpackSpec spec : BackpackSpec.all().values()) {
+            proveBackpackStorage(api, spec.id(), ids);
+        }
+        proveBackpackStorage(api, SlimefunItemId.parse("slimefun:ender_backpack"), ids);
+    }
+
+    private static void proveBackpackStorage(SlimefunApi api, SlimefunItemId id, Set<SlimefunItemId> ids) {
+        BackpackUseBindings.clearProofStateForTests();
+        ItemUseContext ctx = ItemUseContext.inAir(id, PROOF_PLAYER, "proof", false);
+        if (!api.listeners().dispatchItemUse(ctx)) {
+            return;
+        }
+        java.util.UUID instance = java.util.UUID.fromString("00000000-0000-4000-8000-0000000000a1");
+        BlockMenu menu = api.backpacks().openOrCreate(instance, id);
+        if (menu.size() > 0 && !menu.get(0).isEmpty()) {
+            ids.add(id);
+        }
+    }
+
+    private static void verifyMultiTools(SlimefunApi api, Set<SlimefunItemId> ids) {
+        int ordinal = 0;
+        for (SlimefunItemId id : MultiToolSpec.all().keySet()) {
+            UUID player =
+                    new UUID(PROOF_PLAYER.getMostSignificantBits(), PROOF_PLAYER.getLeastSignificantBits() + ordinal++);
+            ItemUseContext ctx = ItemUseContext.inAir(id, player, "proof", false);
+            if (api.listeners().dispatchItemUse(ctx) && MultiToolBindings.mode(player) != MultiToolSpec.Mode.PICKAXE) {
+                ids.add(id);
+            }
+        }
+    }
+
+    private static void verifyBarterGoo(SlimefunApi api, Set<SlimefunItemId> ids) {
+        StaticWorldEnvironmentView world = new StaticWorldEnvironmentView("minecraft:overworld");
+        world.setBlockId(16, 64, 16, "minecraft:piglin_head");
+        SpecialtyToolBindings.playerWorlds().put(PROOF_PLAYER, world);
+        try {
+            ItemUseContext ctx =
+                    new ItemUseContext(
+                            SlimefunItemId.parse("slimefun:gold_4k"),
+                            PROOF_PLAYER,
+                            "proof",
+                            true,
+                            16,
+                            64,
+                            16,
+                            "minecraft:piglin_head");
+            if (api.listeners().dispatchItemUse(ctx) && BarterDropBindings.barterGranted(api, PROOF_PLAYER)) {
+                ids.add(SlimefunItemId.parse("slimefun:strange_nether_goo"));
             }
         } finally {
             SpecialtyToolBindings.playerWorlds().remove(PROOF_PLAYER);

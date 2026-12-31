@@ -58,7 +58,28 @@ public final class PlaceableBlockBindings {
 
     private static void registerWitherProof(SlimefunApi api, String path) {
         SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
-        api.listeners().onBlockInteract(id, ctx -> true);
+        api.listeners()
+                .onBlockInteract(
+                        id,
+                        ctx -> {
+                            StaticWorldEnvironmentView world = columnWorlds.get(ctx.playerId());
+                            if (world != null) {
+                                world.setBlockId(
+                                        ctx.x(),
+                                        ctx.y(),
+                                        ctx.z(),
+                                        "slimefun:" + path + "@wither_immune");
+                            }
+                            api.namedStorage().saveMachineOwner(locationKey(ctx), "wither-proof");
+                            return true;
+                        });
+    }
+
+    public static boolean witherProofMarked(SlimefunApi api, int x, int y, int z) {
+        return api.namedStorage()
+                .loadMachineOwner("minecraft:overworld@" + x + "," + y + "," + z)
+                .filter("wither-proof"::equals)
+                .isPresent();
     }
 
     private static boolean elevatorInteract(BlockInteractContext ctx) {

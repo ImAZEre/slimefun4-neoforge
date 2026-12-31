@@ -28,7 +28,7 @@ public final class RuneItemEffects {
         return LAST_BUFF.get(playerId);
     }
 
-    static void clearBuffsForTests() {
+    public static void clearBuffsForTests() {
         LAST_BUFF.clear();
     }
 

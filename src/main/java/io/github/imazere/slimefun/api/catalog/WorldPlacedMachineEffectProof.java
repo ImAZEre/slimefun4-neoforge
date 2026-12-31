@@ -66,7 +66,7 @@ public final class WorldPlacedMachineEffectProof {
                     if (params == null) {
                         continue;
                     }
-                    if (verifyProcessingPlaced(api, entry.getKey(), entry.getValue(), params, ids)) {
+                    if (verifyProcessingPlaced(api, entry.getKey(), entry.getValue(), params, ids, null)) {
                         ids.add(entry.getKey());
                     }
                 }
@@ -153,12 +153,39 @@ public final class WorldPlacedMachineEffectProof {
         return false;
     }
 
+    /**
+     * Slimefun ids touched as inputs/outputs of placed processing cycles that actually crafted (one
+     * recipe per successful cycle — not full-graph ingredient closure).
+     */
+    public static Set<SlimefunItemId> honestProcessingTouches(SlimefunApi api) {
+        Set<SlimefunItemId> touches = new HashSet<>();
+        WorldPlacedProofHooks.Scope proofHooks = WorldPlacedProofHooks.install();
+        try {
+            CoreMachineMenus.register(api);
+            CoreMachineBehaviors behaviors = CoreMachineBehaviors.register(api);
+            for (var entry : behaviors.processingByMachine().entrySet()) {
+                CoreMachineBehaviors.ProcessingParams params =
+                        behaviors.processingParams().get(entry.getKey());
+                if (params == null) {
+                    continue;
+                }
+                Set<SlimefunItemId> machines = new HashSet<>();
+                verifyProcessingPlaced(api, entry.getKey(), entry.getValue(), params, machines, touches);
+            }
+            return Set.copyOf(touches);
+        } finally {
+            proofHooks.run();
+            WorldPlacedProofWorlds.clear();
+        }
+    }
+
     private static boolean verifyProcessingPlaced(
             SlimefunApi api,
             SlimefunItemId machineId,
             RecipeType recipeType,
             CoreMachineBehaviors.ProcessingParams params,
-            Set<SlimefunItemId> ids) {
+            Set<SlimefunItemId> ids,
+            Set<SlimefunItemId> recipeCredits) {
         Optional<MachineDefinition> definition = api.machineDefinitions().get(machineId);
         if (definition.isEmpty()) {
             return false;
@@ -195,6 +222,14 @@ public final class WorldPlacedMachineEffectProof {
                             .flatMap(logic -> logic instanceof ProcessingConsumerLogic pcl ? Optional.of(pcl) : Optional.empty());
                     if (proc.isPresent() && proc.get().crafted() >= 1) {
                         ids.add(machineId);
+                        if (recipeCredits != null) {
+                            recipeCredits.add(recipe.result());
+                            for (RecipeIngredient ing : recipe.ingredients()) {
+                                if (!ing.isEmptySlot()) {
+                                    ing.slimefunId().ifPresent(recipeCredits::add);
+                                }
+                            }
+                        }
                         any = true;
                         break;
                     }

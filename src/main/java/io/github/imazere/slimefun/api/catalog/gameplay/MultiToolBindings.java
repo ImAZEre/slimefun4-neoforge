@@ -50,7 +50,7 @@ public final class MultiToolBindings {
         return MODES.getOrDefault(playerId, MultiToolSpec.Mode.PICKAXE);
     }
 
-    static void clearProofStateForTests() {
+    public static void clearProofStateForTests() {
         MODES.clear();
     }
 }

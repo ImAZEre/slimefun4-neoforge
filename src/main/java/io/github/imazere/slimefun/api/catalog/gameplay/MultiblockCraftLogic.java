@@ -10,6 +10,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.multiblock.MultiblockHandler;
 import io.github.imazere.slimefun.api.multiblock.MultiblockInteraction;
 import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
+import io.github.imazere.slimefun.api.recipe.RecipeMatcher;
 import io.github.imazere.slimefun.api.recipe.RecipeRegistry;
 import io.github.imazere.slimefun.api.recipe.RecipeType;
 import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
@@ -53,6 +54,22 @@ public final class MultiblockCraftLogic {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(offered, "offered");
+        if (type.equals(RecipeType.ANCIENT_ALTAR)
+                && offered.size() == 9
+                && offered.stream().noneMatch(stack -> stack == null)) {
+            Optional<SlimefunRecipe> shaped =
+                    RecipeMatcher.findCrafting(recipes.recipes(), RecipeType.ANCIENT_ALTAR, offered);
+            if (shaped.isPresent()) {
+                List<LogicalItemStack> consumptions = new ArrayList<>();
+                for (RecipeIngredient ingredient : shaped.get().ingredients()) {
+                    if (!ingredient.isEmptySlot()) {
+                        consumptions.add(ingredient.required());
+                    }
+                }
+                return Optional.of(new MultiblockInteraction.CraftOutcome(
+                        shaped.get().result(), 0, 1, consumptions));
+            }
+        }
         List<LogicalItemStack> nonEmpty = new ArrayList<>();
         for (LogicalItemStack stack : offered) {
             if (stack != null && !stack.isEmpty()) {

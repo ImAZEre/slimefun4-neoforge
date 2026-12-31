@@ -18,10 +18,13 @@ public final class CoreAuditedWorldEffectProofRegistry {
     public static Set<SlimefunItemId> effectProofIds(SlimefunApi api) {
         Set<SlimefunItemId> ids = new HashSet<>();
         ids.addAll(WorldPlacedMachineEffectProof.verified(api));
+        ids.addAll(WorldPlacedMachineEffectProof.honestProcessingTouches(api));
         ids.addAll(WorldMultiblockEffectProof.verifiedStructureIds(api));
+        ids.addAll(WorldMultiblockEffectProof.verifiedCraftResults(api));
         ids.addAll(WorldGadgetEffectProof.verifiedCropEffects(api));
+        ids.addAll(WorldRuneItemEffectProof.verified(api));
         ids.addAll(WorldToolEffectProof.verifiedAudited(api));
-        ids.addAll(WorldPlaceableBlockEffectProof.verifiedElevatorOnly(api));
+        ids.addAll(WorldPlaceableBlockEffectProof.verifiedAuditedPlaceables(api));
         return ids;
     }
 
@@ -31,7 +34,10 @@ public final class CoreAuditedWorldEffectProofRegistry {
         WorldGadgetEffectProof.clearCacheForTests();
         WorldToolEffectProof.clearCacheForTests();
         WorldPlaceableBlockEffectProof.clearCacheForTests();
+        WorldRuneItemEffectProof.clearCacheForTests();
         io.github.imazere.slimefun.api.catalog.gameplay.SpecialtyToolBindings.clearProofStateForTests();
         io.github.imazere.slimefun.api.catalog.gameplay.WearableGameplayBindings.clearProofStateForTests();
+        io.github.imazere.slimefun.api.catalog.gameplay.BackpackUseBindings.clearProofStateForTests();
+        io.github.imazere.slimefun.api.catalog.gameplay.RuneItemEffects.clearBuffsForTests();
     }
 }

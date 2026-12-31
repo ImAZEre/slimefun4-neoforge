@@ -41,6 +41,46 @@ public final class WorldPlaceableBlockEffectProof {
         return ids;
     }
 
+    /** Elevator column move plus spawner / wither-proof interact effects. */
+    public static Set<SlimefunItemId> verifiedAuditedPlaceables(SlimefunApi api) {
+        PlaceableBlockBindings.register(api);
+        Set<SlimefunItemId> ids = new HashSet<>();
+        verifyElevator(api, ids);
+        verifySpawnerInteract(api, ids, "broken_spawner");
+        verifySpawnerInteract(api, ids, "reinforced_spawner");
+        verifyWitherProof(api, ids, "wither_proof_glass");
+        verifyWitherProof(api, ids, "wither_proof_obsidian");
+        verifyWitherProof(api, ids, "hardened_glass");
+        return ids;
+    }
+
+    private static void verifySpawnerInteract(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId blockId = SlimefunItemId.parse("slimefun:" + path);
+        BlockInteractContext ctx = new BlockInteractContext(blockId, PROOF_PLAYER, "proof", 2, 64, 2, true, null);
+        if (api.listeners().dispatchBlockInteract(ctx)
+                && api.namedStorage()
+                        .loadMachineOwner("minecraft:overworld@2,64,2")
+                        .filter("spawner-proof"::equals)
+                        .isPresent()) {
+            ids.add(blockId);
+        }
+    }
+
+    private static void verifyWitherProof(SlimefunApi api, Set<SlimefunItemId> ids, String path) {
+        SlimefunItemId blockId = SlimefunItemId.parse("slimefun:" + path);
+        StaticWorldEnvironmentView world = new StaticWorldEnvironmentView("minecraft:overworld");
+        PlaceableBlockBindings.columnWorlds().put(PROOF_PLAYER, world);
+        try {
+            BlockInteractContext ctx = new BlockInteractContext(blockId, PROOF_PLAYER, "proof", 2, 64, 2, true, null);
+            if (api.listeners().dispatchBlockInteract(ctx)
+                    && PlaceableBlockBindings.witherProofMarked(api, 2, 64, 2)) {
+                ids.add(blockId);
+            }
+        } finally {
+            PlaceableBlockBindings.columnWorlds().remove(PROOF_PLAYER);
+        }
+    }
+
     private static void verifyElevator(SlimefunApi api, Set<SlimefunItemId> ids) {
         StaticWorldEnvironmentView world = new StaticWorldEnvironmentView("minecraft:overworld");
         world.setBlockId(4, 64, 4, "slimefun:elevator_plate");
