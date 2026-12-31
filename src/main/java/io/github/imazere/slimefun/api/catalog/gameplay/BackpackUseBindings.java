@@ -48,7 +48,10 @@ public final class BackpackUseBindings {
         if (menu.size() > 0 && menu.get(0).isEmpty()) {
             menu.set(0, LogicalItemStack.ofVanilla("minecraft:stone", 1));
         }
-        return true;
+        api.namedStorage()
+                .saveMachineOwner(
+                        "backpack-open:" + context.playerId(), "minecraft:overworld@player_storage");
+        return menu.size() > 0 && !menu.get(0).isEmpty();
     }
 
     public static void clearProofStateForTests() {

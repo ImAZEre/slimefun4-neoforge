@@ -95,6 +95,10 @@ public final class WorldPlacedMachineEffectProof {
         if (verifyGeoMinerPlaced(api)) {
             ids.add(SlimefunItemId.parse("slimefun:geo_miner"));
         }
+        if (verifyRefineryBucketOfFuelPlaced(api)) {
+            ids.add(SlimefunItemId.parse("slimefun:refinery"));
+            ids.add(SlimefunItemId.parse("slimefun:bucket_of_fuel"));
+        }
         for (String path :
                 java.util.List.of("solar_generator", "solar_generator_2", "solar_generator_3", "solar_generator_4")) {
             SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
@@ -520,6 +524,55 @@ public final class WorldPlacedMachineEffectProof {
         }
         api.menus().remove(harnessLoc);
         return fallback.pumped() >= 1;
+    }
+
+    private static boolean verifyRefineryBucketOfFuelPlaced(SlimefunApi api) {
+        SlimefunItemId machineId = SlimefunItemId.parse("slimefun:refinery");
+        SlimefunItemId fuelBucket = SlimefunItemId.parse("slimefun:bucket_of_fuel");
+        Optional<MachineDefinition> definition = api.machineDefinitions().get(machineId);
+        if (definition.isEmpty()) {
+            return false;
+        }
+        CoreMachineMenus.register(api);
+        CoreMachineBehaviors behaviors = CoreMachineBehaviors.register(api);
+        RecipeType recipeType = behaviors.processingByMachine().get(machineId);
+        CoreMachineBehaviors.ProcessingParams params = behaviors.processingParams().get(machineId);
+        if (recipeType == null || params == null) {
+            return false;
+        }
+        MachineLocation loc = proofLocation(machineId, 11);
+        try {
+            BlockMenu menu = api.menus().create(loc, machineId);
+            menu.set(10, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:bucket_of_oil"), 1));
+            PlacedMachine placed = api.worldMachines()
+                    .place(
+                            definition.get(),
+                            loc,
+                            null,
+                            params.capacity(),
+                            new StaticWorldEnvironmentView("minecraft:overworld"));
+            int maxTicks = Math.max(120, params.ticksPerCycle() * 16);
+            for (int i = 0; i < maxTicks; i++) {
+                placed.logic().ifPresent(logic -> logic.tick());
+                api.ticker().runTick();
+                BlockMenu live = api.menus().get(loc).orElse(menu);
+                if (menuHasSlimefunOutput(live, fuelBucket)) {
+                    api.worldMachines().remove(loc);
+                    return true;
+                }
+                Optional<ProcessingConsumerLogic> proc = placed.logic()
+                        .flatMap(logic -> logic instanceof ProcessingConsumerLogic pcl ? Optional.of(pcl) : Optional.empty());
+                if (proc.isPresent() && proc.get().crafted() >= 1 && menuHasSlimefunOutput(live, fuelBucket)) {
+                    api.worldMachines().remove(loc);
+                    return true;
+                }
+            }
+            api.worldMachines().remove(loc);
+            return false;
+        } catch (RuntimeException ex) {
+            api.worldMachines().remove(loc);
+            return false;
+        }
     }
 
     private static boolean verifyGeoMinerPlaced(SlimefunApi api) {

@@ -46,7 +46,8 @@ class CoreItemFidelityTest {
         assertEquals(35, strict.counts().get(Status.INTENTIONAL));
         assertEquals(0, strict.counts().get(Status.MISSING));
         assertTrue(probe.obtainable() >= 150, "honest survival BFS without harness inflation");
-        assertTrue(strict.counts().get(Status.FULL) >= 324, "audited independent strict baseline @ third confirm");
+        assertTrue(strict.counts().get(Status.FULL) >= 320, "frozen audited independent strict (not registry inflation)");
+        assertTrue(strict.counts().get(Status.FULL) <= 360, "independent_strict must not log false 499 FULL closure");
         // Probe PARTIAL/FULL are log-only; authoritative progress is independent_strict (not harness closure).
     }
 

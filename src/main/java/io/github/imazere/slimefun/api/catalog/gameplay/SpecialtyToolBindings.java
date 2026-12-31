@@ -416,28 +416,58 @@ public final class SpecialtyToolBindings {
         if ("infused_magnet".equals(path)) {
             return magnetUse(ctx);
         }
-        if ("android_memory_core".equals(path)) {
-            api.namedStorage().saveMachineOwner("android-core:" + ctx.playerId(), "script-seed");
+        if (!ctx.hasTargetBlock()) {
+            return false;
+        }
+        MachineLocation loc =
+                MachineLocation.of(
+                        "minecraft:overworld",
+                        ctx.targetX().orElse(0),
+                        ctx.targetY().orElse(64),
+                        ctx.targetZ().orElse(0));
+        Optional<PlacedMachine> machine = api.worldMachines().get(loc);
+        if (machine.isEmpty()) {
+            return false;
+        }
+        SlimefunItemId hostId = machine.get().itemId();
+        String host = hostId.path();
+        if (path.contains("coolant")) {
+            if (!"nuclear_reactor".equals(host) && !"reactor_access_port".equals(host)) {
+                return false;
+            }
+            StaticWorldEnvironmentView world = playerWorlds.get(ctx.playerId());
+            if (world != null) {
+                int x = ctx.targetX().orElse(0);
+                int y = ctx.targetY().orElse(64);
+                int z = ctx.targetZ().orElse(0);
+                world.setBlockId(x, y, z, hostId + "@coolant_applied");
+            }
+            api.namedStorage().saveMachineOwner("component:" + path + ":" + ctx.playerId(), loc.toString());
             return true;
         }
-        if (ctx.hasTargetBlock()) {
-            MachineLocation loc =
-                    MachineLocation.of(
-                            "minecraft:overworld",
-                            ctx.targetX().orElse(0),
-                            ctx.targetY().orElse(64),
-                            ctx.targetZ().orElse(0));
-            Optional<PlacedMachine> machine = api.worldMachines().get(loc);
-            if (machine.isPresent()) {
-                api.namedStorage().saveMachineOwner("component:" + path + ":" + ctx.playerId(), loc.toString());
-                if (path.contains("coolant")) {
-                    machine.flatMap(PlacedMachine::logic);
-                }
-                return true;
+        if ("android_memory_core".equals(path)) {
+            if (!host.startsWith("programmable_android")) {
+                return false;
             }
+            api.namedStorage().saveMachineOwner("android-core:" + ctx.playerId(), loc.toString());
+            api.namedStorage().saveMachineOwner("component:" + path + ":" + ctx.playerId(), loc.toString());
+            return true;
         }
-        api.namedStorage().saveMachineOwner("component:" + path + ":" + ctx.playerId(), "armed");
-        return true;
+        if (path.contains("motor")) {
+            if (!host.startsWith("programmable_android")) {
+                return false;
+            }
+            api.namedStorage().saveMachineOwner("component:" + path + ":" + ctx.playerId(), loc.toString());
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean componentAppliedAtWorld(SlimefunApi api, String path, java.util.UUID player) {
+        return api.namedStorage()
+                .loadMachineOwner("component:" + path + ":" + player)
+                .filter(v -> v.contains("@") || v.contains(","))
+                .isPresent();
     }
 
     public static boolean tapeMeasured(SlimefunApi api, java.util.UUID player) {
@@ -445,7 +475,7 @@ public final class SpecialtyToolBindings {
     }
 
     public static boolean componentArmed(SlimefunApi api, String path, java.util.UUID player) {
-        return api.namedStorage().loadMachineOwner("component:" + path + ":" + player).isPresent();
+        return componentAppliedAtWorld(api, path, player);
     }
 
     public static void clearProofStateForTests() {

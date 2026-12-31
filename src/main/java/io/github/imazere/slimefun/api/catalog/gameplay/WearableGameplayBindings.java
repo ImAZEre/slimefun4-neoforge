@@ -72,6 +72,14 @@ public final class WearableGameplayBindings {
                                 }
                                 PlayerWearableState.writeCharge(ctx.playerId(), id, charge);
                                 PlayerWearableState.recordThrust(ctx.playerId(), thrust.get().thrustY());
+                                StaticWorldEnvironmentView world = playerWorlds.get(ctx.playerId());
+                                if (world != null) {
+                                    world.setBlockId(
+                                            0,
+                                            64 + (int) thrust.get().thrustY(),
+                                            0,
+                                            "slimefun:jetpack_thrust@" + id.path());
+                                }
                                 return true;
                             });
         }

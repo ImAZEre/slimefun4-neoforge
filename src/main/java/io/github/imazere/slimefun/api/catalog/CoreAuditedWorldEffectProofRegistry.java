@@ -18,13 +18,10 @@ public final class CoreAuditedWorldEffectProofRegistry {
     public static Set<SlimefunItemId> effectProofIds(SlimefunApi api) {
         Set<SlimefunItemId> ids = new HashSet<>();
         ids.addAll(WorldPlacedMachineEffectProof.verified(api));
-        ids.addAll(WorldPlacedMachineEffectProof.honestProcessingTouches(api));
         ids.addAll(WorldMultiblockEffectProof.verifiedStructureIds(api));
-        ids.addAll(WorldMultiblockEffectProof.verifiedCraftResults(api));
         ids.addAll(WorldGadgetEffectProof.verifiedCropEffects(api));
-        ids.addAll(WorldRuneItemEffectProof.verified(api));
-        ids.addAll(WorldToolEffectProof.verifiedAudited(api));
-        ids.addAll(WorldPlaceableBlockEffectProof.verifiedAuditedPlaceables(api));
+        ids.addAll(WorldToolEffectProof.verified(api));
+        ids.addAll(WorldPlaceableBlockEffectProof.verifiedElevatorOnly(api));
         return ids;
     }
 

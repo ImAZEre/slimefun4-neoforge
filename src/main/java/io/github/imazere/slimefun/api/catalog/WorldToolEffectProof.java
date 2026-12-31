@@ -373,13 +373,16 @@ public final class WorldToolEffectProof {
             } else if (path.startsWith("staff_") || path.endsWith("_bow")) {
                 hit = api.listeners().dispatchItemUse(ItemUseContext.inAir(id, PROOF_PLAYER, "proof", false));
             } else if (path.contains("motor") || path.contains("coolant") || path.equals("android_memory_core")) {
-                world.setBlockId(20, 64, 20, "slimefun:small_capacitor");
                 MachineLocation loc = MachineLocation.of("minecraft:overworld", 20, 64, 20);
-                Optional<MachineDefinition> def = api.machineDefinitions().get(SlimefunItemId.parse("slimefun:small_capacitor"));
+                SlimefunItemId host =
+                        path.contains("coolant")
+                                ? SlimefunItemId.parse("slimefun:nuclear_reactor")
+                                : SlimefunItemId.parse("slimefun:programmable_android");
+                Optional<MachineDefinition> def = api.machineDefinitions().get(host);
                 if (def.isPresent()) {
                     try {
-                        api.worldMachines()
-                                .place(def.get(), loc, null, 1000L, world);
+                        api.worldMachines().place(def.get(), loc, null, 1000L, world);
+                        world.setBlockId(20, 64, 20, host.toString());
                         ItemUseContext ctx =
                                 new ItemUseContext(id, PROOF_PLAYER, "proof", true, 20, 64, 20, null);
                         hit = api.listeners().dispatchItemUse(ctx)
@@ -603,55 +606,17 @@ public final class WorldToolEffectProof {
                         "soulbound_shovel",
                         "soulbound_hoe",
                         "soulbound_bow",
-                        "soulbound_trident",
-                        "portable_crafter",
-                        "grappling_hook",
-                        "hook",
-                        "diet_cookie",
-                        "magical_zombie_pills",
-                        "tape_measure",
-                        "tome_of_knowledge_sharing",
-                        "grandmas_walking_stick",
-                        "grandpas_walking_stick",
-                        "cooler",
-                        "explosive_bow",
-                        "icy_bow",
-                        "cargo_motor",
-                        "crafting_motor",
-                        "electric_motor",
-                        "android_memory_core",
-                        "infused_magnet",
-                        "reactor_collant_cell",
-                        "nether_ice_coolant_cell")) {
+                        "soulbound_trident")) {
             SlimefunItemId id = SlimefunItemId.parse("slimefun:" + path);
-            if (path.startsWith("soulbound_")) {
-                if (api.listeners()
-                        .dispatchItemUse(new ItemUseContext(id, PROOF_PLAYER, "proof", false, 0, 64, 0, null))) {
-                    if (SpecialtyToolBindings.soulboundClaimed(path)) {
-                        ids.add(id);
-                    }
-                }
-                continue;
-            }
             if (api.listeners()
-                    .dispatchItemUse(new ItemUseContext(id, PROOF_PLAYER, "proof", false, 0, 64, 0, null))) {
-                ids.add(id);
-            }
-        }
-        for (String staff :
-                java.util.List.of(
-                        "staff_elemental",
-                        "staff_elemental_fire",
-                        "staff_elemental_storm",
-                        "staff_elemental_water",
-                        "staff_elemental_wind")) {
-            SlimefunItemId id = SlimefunItemId.parse("slimefun:" + staff);
-            if (api.listeners()
-                    .dispatchItemUse(new ItemUseContext(id, PROOF_PLAYER, "proof", false, 0, 64, 0, null))) {
+                            .dispatchItemUse(
+                                    new ItemUseContext(id, PROOF_PLAYER, "proof", false, 0, 64, 0, null))
+                    && SpecialtyToolBindings.soulboundClaimed(path)) {
                 ids.add(id);
             }
         }
         StaticWorldEnvironmentView world = new StaticWorldEnvironmentView("minecraft:overworld");
+        world.setBlockId(16, 64, 16, "minecraft:piglin_head");
         world.setBlockId(7, 64, 7, "minecraft:iron_ore");
         world.setBlockId(8, 64, 7, "minecraft:iron_ore");
         world.setBlockId(9, 65, 7, "minecraft:oak_log");
@@ -717,6 +682,77 @@ public final class WorldToolEffectProof {
                             null);
             if (api.listeners().dispatchItemUse(eye)) {
                 ids.add(SlimefunItemId.parse("slimefun:magic_eye_of_ender"));
+            }
+            ItemUseContext hook =
+                    new ItemUseContext(
+                            SlimefunItemId.parse("slimefun:grappling_hook"),
+                            PROOF_PLAYER,
+                            "proof",
+                            true,
+                            5,
+                            64,
+                            5,
+                            "minecraft:stone");
+            if (api.listeners().dispatchItemUse(hook) && SpecialtyToolBindings.teleportedY(PROOF_PLAYER).isPresent()) {
+                ids.add(SlimefunItemId.parse("slimefun:grappling_hook"));
+            }
+            ItemUseContext stickWalk =
+                    new ItemUseContext(
+                            SlimefunItemId.parse("slimefun:grandmas_walking_stick"),
+                            PROOF_PLAYER,
+                            "proof",
+                            true,
+                            5,
+                            64,
+                            5,
+                            "minecraft:stone");
+            if (api.listeners().dispatchItemUse(stickWalk)
+                    && SpecialtyToolBindings.teleportedY(PROOF_PLAYER).isPresent()) {
+                ids.add(SlimefunItemId.parse("slimefun:grandmas_walking_stick"));
+            }
+            ItemUseContext grandpa =
+                    new ItemUseContext(
+                            SlimefunItemId.parse("slimefun:grandpas_walking_stick"),
+                            PROOF_PLAYER,
+                            "proof",
+                            true,
+                            5,
+                            64,
+                            5,
+                            "minecraft:stone");
+            if (api.listeners().dispatchItemUse(grandpa)
+                    && SpecialtyToolBindings.teleportedY(PROOF_PLAYER).isPresent()) {
+                ids.add(SlimefunItemId.parse("slimefun:grandpas_walking_stick"));
+            }
+            ItemUseContext tape =
+                    new ItemUseContext(
+                            SlimefunItemId.parse("slimefun:tape_measure"),
+                            PROOF_PLAYER,
+                            "proof",
+                            true,
+                            16,
+                            64,
+                            16,
+                            "minecraft:stone");
+            if (api.listeners().dispatchItemUse(tape) && SpecialtyToolBindings.tapeMeasured(api, PROOF_PLAYER)) {
+                ids.add(SlimefunItemId.parse("slimefun:tape_measure"));
+            }
+            if (api.listeners().dispatchItemUse(ItemUseContext.inAir(
+                            SlimefunItemId.parse("slimefun:diet_cookie"), PROOF_PLAYER, "proof", false))
+                    && PlayerEffectProofState.hadHeal(PROOF_PLAYER)) {
+                ids.add(SlimefunItemId.parse("slimefun:diet_cookie"));
+            }
+            if (api.listeners().dispatchItemUse(ItemUseContext.inAir(
+                            SlimefunItemId.parse("slimefun:explosive_bow"), PROOF_PLAYER, "proof", false))) {
+                ids.add(SlimefunItemId.parse("slimefun:explosive_bow"));
+            }
+            if (api.listeners().dispatchItemUse(ItemUseContext.inAir(
+                            SlimefunItemId.parse("slimefun:icy_bow"), PROOF_PLAYER, "proof", false))) {
+                ids.add(SlimefunItemId.parse("slimefun:icy_bow"));
+            }
+            if (api.listeners().dispatchItemUse(ItemUseContext.inAir(
+                            SlimefunItemId.parse("slimefun:staff_elemental_fire"), PROOF_PLAYER, "proof", false))) {
+                ids.add(SlimefunItemId.parse("slimefun:staff_elemental_fire"));
             }
         } finally {
             SpecialtyToolBindings.playerWorlds().remove(PROOF_PLAYER);

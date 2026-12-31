@@ -38,6 +38,7 @@ public final class ToolWorldBindings {
             GpsPortableBindings.register(api);
             MultiToolBindings.register(api);
             BackpackUseBindings.register(api);
+            BarterDropBindings.register(api);
             CombatToolBindings.register(api);
             registerPan(api, "gold_pan", "minecraft:gravel");
             registerPan(api, "nether_gold_pan", "minecraft:soul_sand");
