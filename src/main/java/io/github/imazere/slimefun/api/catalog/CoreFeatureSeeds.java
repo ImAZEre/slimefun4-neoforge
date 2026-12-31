@@ -20,17 +20,17 @@ public final class CoreFeatureSeeds {
     private CoreFeatureSeeds() {}
 
     public static void apply(SlimefunApi api) {
-        registerRecipeFamilies(api);
+        registerRecipeFamiliesOnly(api);
         registerItemGroups(api);
         api.guide().registerDefaultFlexGroups();
         registerResearches(api);
-        registerMaterialRecipes(api);
+        CoreUpstreamRecipes.registerAll(api);
         registerGeoRecipes(api);
         registerFoodComponents(api);
-        registerUtilityMachineRecipes(api);
     }
 
-    private static void registerRecipeFamilies(SlimefunApi api) {
+    /** Recipe type stubs used by upstream-shaped {@link CoreUpstreamRecipes}. */
+    static void registerRecipeFamiliesOnly(SlimefunApi api) {
         registerTypeIfAbsent(api, new RecipeType("slimefun", "compressor"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "food_composter"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "food_fabricator"));
@@ -901,129 +901,6 @@ public final class CoreFeatureSeeds {
         api.guide().researches().register(builder.build());
     }
 
-    private static void registerMaterialRecipes(SlimefunApi api) {
-        smelt(api, "aluminum_dust", "aluminum_ingot");
-        smelt(api, "copper_dust", "copper_ingot");
-        smelt(api, "gold_dust", "gold_4k");
-        smelt(api, "lead_dust", "lead_ingot");
-        smelt(api, "silver_dust", "silver_ingot");
-        smelt(api, "tin_dust", "tin_ingot");
-        smelt(api, "zinc_dust", "zinc_ingot");
-        smelt(api, "magnesium_dust", "magnesium_ingot");
-        registerProcessorRecipes(api);
-    }
-
-    /** High-traffic processor / multiblock sample recipes so electrics and dispensers craft. */
-    private static void registerProcessorRecipes(SlimefunApi api) {
-        RecipeType oreCrusher = RecipeType.ORE_CRUSHER;
-        RecipeType grind = RecipeType.GRIND_STONE;
-        RecipeType goldPan = requireType(api, "slimefun:gold_pan");
-        RecipeType oreWasher = requireType(api, "slimefun:ore_washer");
-        RecipeType compressor = requireType(api, "slimefun:compressor");
-        RecipeType freezer = requireType(api, "slimefun:freezer");
-        RecipeType refinery = requireType(api, "slimefun:refinery");
-        RecipeType foodFab = requireType(api, "slimefun:food_fabricator");
-        RecipeType foodComp = requireType(api, "slimefun:food_composter");
-        RecipeType hpc = requireType(api, "slimefun:heated_pressure_chamber");
-
-        // Ore crusher / electric ore grinder: ore-like → dust / sifted
-        shapeless(api, oreCrusher, "iron_dust", RecipeIngredient.ofVanilla("minecraft:iron_ore"));
-        shapeless(api, oreCrusher, "iron_dust", RecipeIngredient.ofVanilla("minecraft:raw_iron"));
-        shapeless(api, oreCrusher, "gold_dust", RecipeIngredient.ofVanilla("minecraft:gold_ore"));
-        shapeless(api, oreCrusher, "sifted_ore", RecipeIngredient.ofVanilla("minecraft:cobblestone"));
-        shapeless(api, oreCrusher, "crushed_ore", RecipeIngredient.ofSlimefun(id("sifted_ore")));
-
-        // Grind stone / pulverizer: ingot → dust
-        shapeless(api, grind, "aluminum_dust", RecipeIngredient.ofSlimefun(id("aluminum_ingot")));
-        shapeless(api, grind, "copper_dust", RecipeIngredient.ofSlimefun(id("copper_ingot")));
-        shapeless(api, grind, "iron_dust", RecipeIngredient.ofVanilla("minecraft:iron_ingot"));
-        shapeless(api, grind, "tin_dust", RecipeIngredient.ofSlimefun(id("tin_ingot")));
-        shapeless(api, grind, "zinc_dust", RecipeIngredient.ofSlimefun(id("zinc_ingot")));
-        shapeless(api, grind, "lead_dust", RecipeIngredient.ofSlimefun(id("lead_ingot")));
-        shapeless(api, grind, "silver_dust", RecipeIngredient.ofSlimefun(id("silver_ingot")));
-        shapeless(api, grind, "magnesium_dust", RecipeIngredient.ofSlimefun(id("magnesium_ingot")));
-
-        // Gold pan: gravel / soul sand → sifted / gold dust
-        shapeless(api, goldPan, "sifted_ore", RecipeIngredient.ofVanilla("minecraft:gravel"));
-        shapeless(api, goldPan, "gold_dust", RecipeIngredient.ofVanilla("minecraft:soul_sand"));
-
-        // Ore washer: sifted / crushed → dust
-        shapeless(api, oreWasher, "iron_dust", RecipeIngredient.ofSlimefun(id("sifted_ore")));
-        shapeless(api, oreWasher, "aluminum_dust", RecipeIngredient.ofSlimefun(id("crushed_ore")));
-        shapeless(api, oreWasher, "pulverized_ore", RecipeIngredient.ofSlimefun(id("crushed_ore")));
-
-        // Compressor / carbon press / electric press
-        shapeless(api, compressor, "carbon", RecipeIngredient.ofVanilla("minecraft:coal", 4));
-        shapeless(api, compressor, "compressed_carbon", RecipeIngredient.ofSlimefun(id("carbon"), 4));
-        shapeless(api, compressor, "carbon_chunk", RecipeIngredient.ofSlimefun(id("compressed_carbon"), 8));
-        shapeless(
-                api,
-                compressor,
-                "raw_carbonado",
-                RecipeIngredient.ofSlimefun(id("carbon_chunk")),
-                RecipeIngredient.ofVanilla("minecraft:diamond"));
-
-        // Freezer
-        shapeless(api, freezer, "reactor_collant_cell", RecipeIngredient.ofVanilla("minecraft:blue_ice"));
-        shapeless(api, freezer, "nether_ice", RecipeIngredient.ofVanilla("minecraft:ice"));
-
-        // Refinery: oil bucket → fuel bucket
-        shapeless(api, refinery, "bucket_of_fuel", RecipeIngredient.ofSlimefun(id("bucket_of_oil")));
-
-        // Food fabricator / composter samples
-        shapeless(api, foodFab, "wheat_flour", RecipeIngredient.ofVanilla("minecraft:wheat", 2));
-        shapeless(api, foodComp, "fertilizer", RecipeIngredient.ofVanilla("minecraft:bone_meal", 2));
-
-        // Heated pressure chamber samples
-        shapeless(
-                api,
-                hpc,
-                "reinforced_plate",
-                RecipeIngredient.ofSlimefun(id("reinforced_alloy_ingot"), 2));
-        shapeless(
-                api,
-                hpc,
-                "organic_food",
-                RecipeIngredient.ofVanilla("minecraft:wheat"),
-                RecipeIngredient.ofVanilla("minecraft:bone_meal"));
-
-        // Multi-ingredient armor forge / enhanced crafting samples for dispenser crafts
-        shapeless(
-                api,
-                RecipeType.ARMOR_FORGE,
-                "damascus_steel_helmet",
-                RecipeIngredient.ofSlimefun(id("damascus_steel_ingot"), 5));
-        shapeless(
-                api,
-                RecipeType.ENHANCED_CRAFTING_TABLE,
-                "small_capacitor",
-                RecipeIngredient.ofSlimefun(id("sulfate")),
-                RecipeIngredient.ofSlimefun(id("aluminum_dust")),
-                RecipeIngredient.ofVanilla("minecraft:redstone"));
-    }
-
-    private static RecipeType requireType(SlimefunApi api, String typeId) {
-        return api.recipes()
-                .getType(typeId)
-                .orElseGet(() -> {
-                    String[] parts = typeId.split(":", 2);
-                    RecipeType type = new RecipeType(parts[0], parts[1]);
-                    try {
-                        api.recipes().registerType(type);
-                    } catch (IllegalStateException ignored) {
-                        // already present
-                    }
-                    return api.recipes().getType(typeId).orElse(type);
-                });
-    }
-
-    private static void shapeless(
-            SlimefunApi api, RecipeType type, String resultPath, RecipeIngredient... ingredients) {
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(id(resultPath), type, ingredients));
-    }
-
-
     private static void registerFoodComponents(SlimefunApi api) {
         food(api, "organic_food", 4, 0.4f);
         for (String variant : List.of(
@@ -1076,29 +953,6 @@ public final class CoreFeatureSeeds {
                         .saturation(saturation)
                         .alwaysEdible(true)
                         .build());
-    }
-
-    private static void registerUtilityMachineRecipes(SlimefunApi api) {
-        // Auto-drier / brewer / anvil sample recipes so ProcessingConsumerLogic crafts.
-        shapeless(
-                api,
-                RecipeType.MACHINE,
-                "wheat_flour",
-                RecipeIngredient.ofVanilla("minecraft:wheat", 2));
-        shapeless(
-                api,
-                RecipeType.MACHINE,
-                "magical_glass",
-                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
-                RecipeIngredient.ofVanilla("minecraft:glass"));
-    }
-
-    private static void smelt(SlimefunApi api, String dustPath, String ingotPath) {
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id(ingotPath),
-                        RecipeType.SMELTERY,
-                        RecipeIngredient.ofSlimefun(id(dustPath))));
     }
 
     /** GEO Miner display/output recipes for obtainable GEO resources. */

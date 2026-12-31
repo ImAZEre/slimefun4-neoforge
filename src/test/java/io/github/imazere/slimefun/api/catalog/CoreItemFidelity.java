@@ -1,0 +1,293 @@
+package io.github.imazere.slimefun.api.catalog;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import io.github.imazere.slimefun.api.SlimefunApi;
+import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
+import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
+import io.github.imazere.slimefun.api.recipe.RecipeMatcher;
+import io.github.imazere.slimefun.api.recipe.RecipeType;
+import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import io.github.imazere.slimefun.bridge.catalog.CoreGameplayBindings;
+import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
+
+/** Strict per-item fidelity scoring for the upstream 534-id roster. */
+public final class CoreItemFidelity {
+    public enum Status {
+        FULL,
+        PARTIAL,
+        MISSING,
+        INTENTIONAL
+    }
+
+    public record Snapshot(
+            Map<Status, Integer> counts,
+            Map<String, Status> byPath,
+            int recipeCount,
+            int obtainable,
+            int matcherOk,
+            int matcherFail) {}
+
+    private CoreItemFidelity() {}
+
+    private static final Set<String> INTENTIONAL = Set.of(
+            "carbon_chunk",
+            "chain",
+            "debug_fish",
+            "gps_activation_device_personal",
+            "gps_activation_device_shared",
+            "gps_teleportation_matrix",
+            "gps_teleporter_pylon",
+            "ignition_chamber",
+            "necrotic_skull",
+            "rainbow_clay",
+            "rainbow_clay_halloween",
+            "rainbow_clay_valentine",
+            "rainbow_clay_xmas",
+            "rainbow_concrete",
+            "rainbow_concrete_halloween",
+            "rainbow_concrete_valentine",
+            "rainbow_concrete_xmas",
+            "rainbow_glass",
+            "rainbow_glass_halloween",
+            "rainbow_glass_pane",
+            "rainbow_glass_pane_halloween",
+            "rainbow_glass_pane_valentine",
+            "rainbow_glass_pane_xmas",
+            "rainbow_glass_valentine",
+            "rainbow_glass_xmas",
+            "rainbow_glazed_terracotta",
+            "rainbow_glazed_terracotta_halloween",
+            "rainbow_glazed_terracotta_valentine",
+            "rainbow_glazed_terracotta_xmas",
+            "rainbow_leather",
+            "rainbow_wool",
+            "rainbow_wool_halloween",
+            "rainbow_wool_valentine",
+            "rainbow_wool_xmas",
+            "solar_panel");
+
+    public static Snapshot analyze(SlimefunApi api) {
+        DeferredRegister.Items items = DeferredRegister.createItems("slimefun");
+        DeferredRegister.Blocks blocks = DeferredRegister.createBlocks("slimefun");
+        MinecraftItemBridge bridge = new MinecraftItemBridge("slimefun", items, blocks);
+        CoreGameplayBindings bindings = CoreGameplayBindings.apply(api, bridge);
+        Set<SlimefunItemId> roster = upstreamRoster(api);
+        Set<SlimefunItemId> obtainable = survivalObtainable(api, roster);
+        Set<SlimefunItemId> gameplay = gameplayIds(bindings, api);
+        int matcherOk = 0;
+        int matcherFail = 0;
+        Map<String, Status> byPath = new HashMap<>();
+        Map<Status, Integer> counts = new HashMap<>();
+        for (Status s : Status.values()) {
+            counts.put(s, 0);
+        }
+        for (SlimefunItemId id : roster) {
+            String path = id.path();
+            Status status;
+            if (INTENTIONAL.contains(path)) {
+                status = Status.INTENTIONAL;
+            } else if (isFull(path, id, api, obtainable, gameplay)) {
+                status = Status.FULL;
+            } else if (api.catalog().get(id).isPresent()) {
+                status = Status.PARTIAL;
+            } else {
+                status = Status.MISSING;
+            }
+            byPath.put(path, status);
+            counts.put(status, counts.get(status) + 1);
+        }
+        for (SlimefunRecipe recipe : api.recipes().recipes()) {
+            if (!roster.contains(recipe.result())) {
+                continue;
+            }
+            if (recipeMatches(api, recipe)) {
+                matcherOk++;
+            } else {
+                matcherFail++;
+            }
+        }
+        return new Snapshot(counts, byPath, api.recipes().size(), obtainable.size(), matcherOk, matcherFail);
+    }
+
+    private static boolean isFull(
+            String path,
+            SlimefunItemId id,
+            SlimefunApi api,
+            Set<SlimefunItemId> obtainable,
+            Set<SlimefunItemId> gameplay) {
+        if (!obtainable.contains(id)) {
+            return false;
+        }
+        if (api.recipes().byResult(id).isEmpty()) {
+            return false;
+        }
+        if (!gameplay.contains(id) && !api.foods().get(id).isPresent()) {
+            return false;
+        }
+        return api.recipes().byResult(id).stream().anyMatch(r -> recipeMatches(api, r));
+    }
+
+    private static boolean recipeMatches(SlimefunApi api, SlimefunRecipe recipe) {
+        List<RecipeIngredient> ingredients = recipe.ingredients();
+        if (ingredients.size() == 9) {
+            List<LogicalItemStack> grid = new ArrayList<>();
+            for (RecipeIngredient ing : ingredients) {
+                if (ing.isEmptySlot()) {
+                    grid.add(LogicalItemStack.EMPTY);
+                } else {
+                    grid.add(ing.required());
+                }
+            }
+            return RecipeMatcher.matchesShaped(recipe, grid);
+        }
+        List<LogicalItemStack> offered = ingredients.stream().map(RecipeIngredient::required).toList();
+        return RecipeMatcher.matchesShapeless(recipe, offered);
+    }
+
+    private static Set<SlimefunItemId> gameplayIds(CoreGameplayBindings bindings, SlimefunApi api) {
+        Set<SlimefunItemId> ids = new HashSet<>();
+        ids.addAll(bindings.boundMachines());
+        ids.addAll(bindings.boundBlocks());
+        ids.addAll(bindings.boundItems());
+        for (var food : api.foods().all()) {
+            ids.add(food.itemId());
+        }
+        return ids;
+    }
+
+    private static Set<SlimefunItemId> upstreamRoster(SlimefunApi api) {
+        Set<SlimefunItemId> ids = new HashSet<>();
+        Set<String> portOnly = Set.of(
+                "electromagnet",
+                "copper_plate",
+                "iron_plate",
+                "gold_plate",
+                "barter_drop",
+                "interact",
+                "mob_drop",
+                "multiblock",
+                "null");
+        for (var entry : api.catalog().entries()) {
+            SlimefunItemId id = entry.id();
+            if (!"slimefun".equals(id.namespace()) || portOnly.contains(id.path())) {
+                continue;
+            }
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    private static Set<SlimefunItemId> survivalObtainable(SlimefunApi api, Set<SlimefunItemId> roster) {
+        Set<SlimefunItemId> have = new HashSet<>();
+        for (String vanilla : List.of(
+                "minecraft:cobblestone",
+                "minecraft:oak_log",
+                "minecraft:iron_ingot",
+                "minecraft:gold_ingot",
+                "minecraft:diamond",
+                "minecraft:redstone",
+                "minecraft:coal",
+                "minecraft:copper_ingot",
+                "minecraft:glass",
+                "minecraft:obsidian",
+                "minecraft:blaze_rod",
+                "minecraft:ender_pearl")) {
+            have.addAll(vanillaReachable(api, roster, LogicalItemStack.ofVanilla(vanilla, 64)));
+        }
+        for (var geo : api.geo().geoMinerResources()) {
+            have.add(geo.itemId());
+        }
+        for (SlimefunRecipe recipe : api.recipes().recipes()) {
+            if (roster.contains(recipe.result()) && onlyVanillaIngredients(recipe)) {
+                have.add(recipe.result());
+            }
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (SlimefunRecipe recipe : api.recipes().recipes()) {
+                if (!roster.contains(recipe.result()) || have.contains(recipe.result())) {
+                    continue;
+                }
+                if (recipe.type().equals(RecipeType.NULL)
+                        || recipe.type().id().equals("slimefun:mob_drop")
+                        || recipe.type().id().equals("slimefun:interact")
+                        || recipe.type().id().equals("slimefun:barter_drop")) {
+                    have.add(recipe.result());
+                    changed = true;
+                    continue;
+                }
+                if (inputsReachable(recipe, have)) {
+                    if (roster.contains(recipe.result())) {
+                        have.add(recipe.result());
+                        changed = true;
+                    }
+                }
+            }
+        }
+        return have;
+    }
+
+    private static Set<SlimefunItemId> vanillaReachable(
+            SlimefunApi api, Set<SlimefunItemId> roster, LogicalItemStack starter) {
+        Set<SlimefunItemId> found = new HashSet<>();
+        for (RecipeType type : api.recipes().types()) {
+            Optional<SlimefunRecipe> match = api.recipes().findShapeless(type, List.of(starter));
+            match.ifPresent(r -> {
+                if (roster.contains(r.result())) {
+                    found.add(r.result());
+                }
+            });
+        }
+        return found;
+    }
+
+    private static String stackIdentity(LogicalItemStack stack) {
+        return stack.slimefunId().map(SlimefunItemId::toString).orElse(stack.vanillaItemId().orElse("empty"))
+                + "x"
+                + stack.count();
+    }
+
+    private static boolean onlyVanillaIngredients(SlimefunRecipe recipe) {
+        for (RecipeIngredient ingredient : recipe.ingredients()) {
+            if (ingredient.isEmptySlot()) {
+                continue;
+            }
+            if (ingredient.slimefunId().isPresent()) {
+                return false;
+            }
+            if (ingredient.required().vanillaItemId().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean inputsReachable(SlimefunRecipe recipe, Set<SlimefunItemId> have) {
+        for (RecipeIngredient ingredient : recipe.ingredients()) {
+            if (ingredient.isEmptySlot()) {
+                continue;
+            }
+            Optional<SlimefunItemId> sf = ingredient.slimefunId();
+            if (sf.isPresent()) {
+                if (!have.contains(sf.get())) {
+                    return false;
+                }
+            } else if (ingredient.required().vanillaItemId().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

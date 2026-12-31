@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Generate CoreUpstreamRecipes.java from upstream Slimefun4 ItemSetup + machine recipe hooks."""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+UP_ROOT = Path("/tmp/Slimefun4/src/main/java")
+ITEM_SETUP = UP_ROOT / "io/github/thebusybiscuit/slimefun4/implementation/setup/SlimefunItemSetup.java"
+SLIMEFUN_ITEMS = UP_ROOT / "io/github/thebusybiscuit/slimefun4/implementation/SlimefunItems.java"
+ITEMS_ROOT = UP_ROOT / "io/github/thebusybiscuit/slimefun4/implementation/items"
+OUT = Path("src/main/java/io/github/imazere/slimefun/api/catalog/CoreUpstreamRecipes.java")
+
+
+def split_top_level_commas(text: str) -> list[str]:
+    parts: list[str] = []
+    depth = 0
+    start = 0
+    for i, ch in enumerate(text):
+        if ch in "({<[":
+            depth += 1
+        elif ch in ")}>]":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(text[start:i].strip())
+            start = i + 1
+    parts.append(text[start:].strip())
+    return parts
+
+
+def parse_slimefun_item_ids() -> dict[str, str]:
+    text = SLIMEFUN_ITEMS.read_text()
+    mapping: dict[str, str] = {}
+    for m in re.finditer(
+        r"public static final SlimefunItemStack (\w+) = new SlimefunItemStack\(\"([^\"]+)\"",
+        text,
+    ):
+        mapping[m.group(1)] = m.group(2).lower()
+    # SlimefunItemStack id strings are already snake_case paths.
+    for m in re.finditer(r"public static final SlimefunItemStack (\w+) = new SlimefunItemStack\(", text):
+        const = m.group(1)
+        if const in mapping:
+            continue
+        mapping[const] = const.lower()
+    return mapping
+
+
+SF_MAP = parse_slimefun_item_ids()
+
+
+def sf_path(const: str) -> str | None:
+    const = const.strip()
+    if not const:
+        return None
+    if const.startswith("SlimefunItems."):
+        const = const[len("SlimefunItems.") :]
+    return SF_MAP.get(const)
+
+
+def ing_expr(ns: str, item: str, count: int = 1) -> str | None:
+    if ns == "slimefun":
+        path = sf_path(item)
+        if not path:
+            return None
+        if count == 1:
+            return f'RecipeIngredient.ofSlimefun(id("{path}"))'
+        return f'RecipeIngredient.ofSlimefun(id("{path}"), {count})'
+    item = item.lower()
+    if count == 1:
+        return f'RecipeIngredient.ofVanilla("minecraft:{item}")'
+    return f'RecipeIngredient.ofVanilla("minecraft:{item}", {count})'
+
+
+def parse_ingredient(tok: str) -> str | None:
+    tok = tok.strip()
+    if not tok or tok == "null":
+        return None
+    patterns: list[tuple[str, object]] = [
+        (
+            r"new ItemStack\(Material\.(\w+)(?:,\s*(\d+))?\)",
+            lambda m: ing_expr("minecraft", m.group(1), int(m.group(2) or 1)),
+        ),
+        (
+            r"new SlimefunItemStack\(SlimefunItems\.(\w+),\s*(\d+)\)",
+            lambda m: ing_expr("slimefun", m.group(1), int(m.group(2))),
+        ),
+        (
+            r"CustomItemStack\.create\(SlimefunItems\.(\w+)\.item\(\),\s*(\d+)\)",
+            lambda m: ing_expr("slimefun", m.group(1), int(m.group(2))),
+        ),
+        (r"SlimefunItems\.(\w+)\.item\(\)", lambda m: ing_expr("slimefun", m.group(1), 1)),
+        (r"SlimefunItems\.(\w+)", lambda m: ing_expr("slimefun", m.group(1), 1)),
+    ]
+    for pat, fn in patterns:
+        m = re.match(pat, tok)
+        if m:
+            return fn(m)  # type: ignore[operator]
+    if "getRandom" in tok or "doubleOres" in tok or "getCoal" in tok or "getValue" in tok:
+        return None
+    return None
+
+
+def grid_to_ings(grid: str) -> list[str] | None:
+    ings: list[str] = []
+    for tok in split_top_level_commas(grid):
+        if tok == "null":
+            ings.append("RecipeIngredient.EMPTY_SLOT")
+        else:
+            ing = parse_ingredient(tok)
+            if ing is None:
+                return None
+            ings.append(ing)
+    while len(ings) < 9:
+        ings.append("RecipeIngredient.EMPTY_SLOT")
+    return ings[:9]
+
+
+RTYPE_JAVA: dict[str, str] = {
+    "RecipeType.ENHANCED_CRAFTING_TABLE": "RecipeType.ENHANCED_CRAFTING_TABLE",
+    "RecipeType.GRIND_STONE": "RecipeType.GRIND_STONE",
+    "RecipeType.SMELTERY": "RecipeType.SMELTERY",
+    "RecipeType.ORE_CRUSHER": "RecipeType.ORE_CRUSHER",
+    "RecipeType.ARMOR_FORGE": "RecipeType.ARMOR_FORGE",
+    "RecipeType.MAGIC_WORKBENCH": "RecipeType.MAGIC_WORKBENCH",
+    "RecipeType.ANCIENT_ALTAR": "RecipeType.ANCIENT_ALTAR",
+    "RecipeType.NULL": "RecipeType.NULL",
+    "RecipeType.MOB_DROP": 'requireType(api, "slimefun:mob_drop")',
+    "RecipeType.BARTER_DROP": 'requireType(api, "slimefun:barter_drop")',
+    "RecipeType.INTERACT": 'requireType(api, "slimefun:interact")',
+    "RecipeType.MULTIBLOCK": 'requireType(api, "slimefun:multiblock")',
+    "RecipeType.GOLD_PAN": 'requireType(api, "slimefun:gold_pan")',
+    "RecipeType.COMPRESSOR": 'requireType(api, "slimefun:compressor")',
+    "RecipeType.PRESSURE_CHAMBER": 'requireType(api, "slimefun:pressure_chamber")',
+    "RecipeType.ORE_WASHER": 'requireType(api, "slimefun:ore_washer")',
+    "RecipeType.JUICER": 'requireType(api, "slimefun:juicer")',
+    "RecipeType.HEATED_PRESSURE_CHAMBER": 'requireType(api, "slimefun:heated_pressure_chamber")',
+    "RecipeType.FOOD_FABRICATOR": 'requireType(api, "slimefun:food_fabricator")',
+    "RecipeType.FOOD_COMPOSTER": 'requireType(api, "slimefun:food_composter")',
+    "RecipeType.FREEZER": 'requireType(api, "slimefun:freezer")',
+    "RecipeType.REFINERY": 'requireType(api, "slimefun:refinery")',
+    "RecipeType.GEO_MINER": 'requireType(api, "slimefun:geo_miner")',
+    "RecipeType.NUCLEAR_REACTOR": 'requireType(api, "slimefun:nuclear_reactor")',
+    "RecipeType.MACHINE": "RecipeType.MACHINE",
+}
+
+
+def extract_item_setup(text: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    for m in re.finditer(r"\.register\(plugin\)", text):
+        chunk = text[max(0, m.start() - 12000) : m.start()]
+        hits = re.findall(r"SlimefunItems\.(\w+)\s*,\s*(RecipeType\.\w+)", chunk)
+        if not hits:
+            continue
+        result_const, rtype_key = hits[-1]
+        result = sf_path(result_const)
+        if not result:
+            continue
+        rtype_java = RTYPE_JAVA.get(rtype_key)
+        if not rtype_java:
+            continue
+        arr_m = re.findall(r"new ItemStack\[\]\s*\{([^}]*)\}", chunk, re.S)
+        if not arr_m:
+            continue
+        grid = arr_m[-1]
+        ings = grid_to_ings(grid)
+        if ings is None:
+            continue
+        non_empty = [i for i in ings if i != "RecipeIngredient.EMPTY_SLOT"]
+        if len(ings) == 9 and len(non_empty) <= 3:
+            if non_empty:
+                out.append((result, rtype_java, non_empty))
+        elif len(ings) == 9:
+            out.append((result, rtype_java, ings))
+        elif non_empty:
+            out.append((result, rtype_java, non_empty))
+    return out
+
+
+FILE_RECIPE_TYPE: dict[str, str] = {
+    "OreCrusher.java": "RecipeType.ORE_CRUSHER",
+    "GrindStone.java": "RecipeType.GRIND_STONE",
+    "Smeltery.java": "RecipeType.SMELTERY",
+    "Compressor.java": 'requireType(api, "slimefun:compressor")',
+    "OreWasher.java": 'requireType(api, "slimefun:ore_washer")',
+    "CarbonPress.java": 'requireType(api, "slimefun:compressor")',
+    "ElectricPress.java": 'requireType(api, "slimefun:compressor")',
+    "Freezer.java": 'requireType(api, "slimefun:freezer")',
+    "FoodFabricator.java": 'requireType(api, "slimefun:food_fabricator")',
+    "FoodComposter.java": 'requireType(api, "slimefun:food_composter")',
+    "Refinery.java": 'requireType(api, "slimefun:refinery")',
+    "HeatedPressureChamber.java": 'requireType(api, "slimefun:heated_pressure_chamber")',
+    "ElectricIngotPulverizer.java": "RecipeType.GRIND_STONE",
+    "ElectricFurnace.java": "RecipeType.SMELTERY",
+    "AutoDrier.java": "RecipeType.MACHINE",
+    "ElectrifiedCrucible.java": "RecipeType.SMELTERY",
+    "ProduceCollector.java": "RecipeType.MACHINE",
+}
+
+
+def extract_register_recipe_blocks(body: str, rtype_java: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    for m in re.finditer(
+        r"registerRecipe\(\s*\d+\s*,\s*new ItemStack\[\]\s*\{([^}]*)\}\s*,\s*new ItemStack\[\]\s*\{([^}]*)\}\s*\)",
+        body,
+        re.S,
+    ):
+        inputs = split_top_level_commas(m.group(1))
+        outputs = split_top_level_commas(m.group(2))
+        in_ings = []
+        for tok in inputs:
+            ing = parse_ingredient(tok)
+            if ing is None:
+                in_ings = []
+                break
+            in_ings.append(ing)
+        if not in_ings:
+            continue
+        out_tok = outputs[0] if outputs else ""
+        out_ing = parse_ingredient(out_tok)
+        if out_ing is None:
+            # try slimefun result from second output slot ignored
+            continue
+        # derive result path from out_ing
+        res_m = re.search(r'id\("([^"]+)"\)', out_ing)
+        if not res_m:
+            continue
+        out.append((res_m.group(1), rtype_java, in_ings))
+    return out
+
+
+def extract_default_recipe_pairs(body: str, rtype_java: str) -> list[tuple[str, str, list[str]]]:
+    out: list[tuple[str, str, list[str]]] = []
+    block_m = re.search(
+        r"void registerDefaultRecipes\(List<ItemStack> recipes\)\s*\{([^}]*(?:\{[^}]*\}[^}]*)*)\}",
+        body,
+        re.S,
+    )
+    if not block_m:
+        return out
+    block = block_m.group(1)
+    adds = re.findall(r"recipes\.add\(([^;]+)\);", block)
+    i = 0
+    while i + 1 < len(adds):
+        in_tok = adds[i]
+        out_tok = adds[i + 1]
+        in_ing = parse_ingredient(in_tok)
+        out_ing = parse_ingredient(out_tok)
+        if in_ing and out_ing:
+            res_m = re.search(r'id\("([^"]+)"\)', out_ing)
+            if res_m:
+                out.append((res_m.group(1), rtype_java, [in_ing]))
+        i += 2
+    return out
+
+
+def extract_machine_recipes() -> list[tuple[str, str, list[str]]]:
+    recipes: list[tuple[str, str, list[str]]] = []
+    for path in list(ITEMS_ROOT.rglob("*.java")):
+        name = path.name
+        if name not in FILE_RECIPE_TYPE:
+            continue
+        body = path.read_text()
+        rtype = FILE_RECIPE_TYPE[name]
+        recipes.extend(extract_register_recipe_blocks(body, rtype))
+        recipes.extend(extract_default_recipe_pairs(body, rtype))
+    return recipes
+
+
+def main() -> int:
+    if not ITEM_SETUP.is_file():
+        print("missing upstream clone at", ITEM_SETUP, file=sys.stderr)
+        return 1
+    setup_text = ITEM_SETUP.read_text()
+    recipes = extract_item_setup(setup_text)
+    recipes.extend(extract_machine_recipes())
+    print(f"raw extracted: {len(recipes)}", file=sys.stderr)
+
+    seen: set[tuple[str, str, tuple[str, ...]]] = set()
+    unique: list[tuple[str, str, list[str]]] = []
+    for result, rtype, ings in recipes:
+        key = (result, rtype, tuple(ings))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append((result, rtype, ings))
+
+    lines = [
+        "package io.github.imazere.slimefun.api.catalog;",
+        "",
+        "import io.github.imazere.slimefun.api.SlimefunApi;",
+        "import io.github.imazere.slimefun.api.item.SlimefunItemId;",
+        "import io.github.imazere.slimefun.api.recipe.RecipeIngredient;",
+        "import io.github.imazere.slimefun.api.recipe.RecipeType;",
+        "import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;",
+        "",
+        "/** Upstream-shaped recipes from SlimefunItemSetup + machine hooks (scripts/gen-core-upstream-recipes.py). */",
+        "public final class CoreUpstreamRecipes {",
+        "    private CoreUpstreamRecipes() {}",
+        "",
+        "    public static void registerAll(SlimefunApi api) {",
+        "        registerRecipeFamilies(api);",
+    ]
+
+    shaped = 0
+    shapeless = 0
+    for result, rtype_java, ings in sorted(unique, key=lambda x: (x[1], x[0])):
+        if len(ings) == 9:
+            shaped += 1
+        else:
+            shapeless += 1
+        lines.append(
+            f"        api.recipes().register(SlimefunRecipe.ofIngredients(id(\"{result}\"), {rtype_java},"
+        )
+        lines.append("                " + ",\n                ".join(ings) + "));")
+
+    lines.extend(
+        [
+            "    }",
+            "",
+            "    private static void registerRecipeFamilies(SlimefunApi api) {",
+            '        CoreFeatureSeeds.registerRecipeFamiliesOnly(api);',
+            "    }",
+            "",
+            "    private static RecipeType requireType(SlimefunApi api, String typeId) {",
+            "        return api.recipes()",
+            "                .getType(typeId)",
+            "                .orElseGet(() -> {",
+            '                    String[] parts = typeId.split(":", 2);',
+            "                    RecipeType type = new RecipeType(parts[0], parts[1]);",
+            "                    try {",
+            "                        api.recipes().registerType(type);",
+            "                    } catch (IllegalStateException ignored) {",
+            "                        // race / already registered",
+            "                    }",
+            "                    return api.recipes().getType(typeId).orElse(type);",
+            "                });",
+            "    }",
+            "",
+            "    private static SlimefunItemId id(String path) {",
+            '        return SlimefunItemId.parse("slimefun:" + path);',
+            "    }",
+            "}",
+            "",
+        ]
+    )
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text("\n".join(lines))
+    print(f"wrote {len(unique)} recipes ({shaped} shaped, {shapeless} shapeless) to {OUT}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

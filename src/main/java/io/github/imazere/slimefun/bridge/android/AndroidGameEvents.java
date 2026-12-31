@@ -52,6 +52,7 @@ import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.machine.PlacedMachine;
 import io.github.imazere.slimefun.api.tick.TickingMachine;
+import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.bridge.machine.MachineBlockEntity;
 
 /**
@@ -67,6 +68,14 @@ public final class AndroidGameEvents {
     @SubscribeEvent
     public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        ItemStack hand = event.getItemStack();
+        if (LogicalItemStackBridge.fromItemStack(hand)
+                .slimefunId()
+                .filter(id -> "android_memory_core".equals(id.path()))
+                .isPresent()) {
+            handleMemoryCore(player, event, hand);
             return;
         }
         if (!player.isShiftKeyDown()) {
@@ -621,6 +630,36 @@ public final class AndroidGameEvents {
             default -> {}
         }
         refreshEditorItems(container, editor, android);
+    }
+
+    private static void handleMemoryCore(ServerPlayer player, PlayerInteractEvent.RightClickBlock event, ItemStack core) {
+        Level level = event.getLevel();
+        BlockEntity be = level.getBlockEntity(event.getPos());
+        if (!(be instanceof MachineBlockEntity machine)) {
+            return;
+        }
+        machine.ensureAttached();
+        Optional<PlacedMachine> placed = machine.placed();
+        if (placed.isEmpty()) {
+            return;
+        }
+        Optional<TickingMachine> logic = placed.get().logic();
+        if (logic.isEmpty() || !(logic.get() instanceof AndroidScriptLogic android)) {
+            return;
+        }
+        var lore = core.get(DataComponents.LORE);
+        String stored = lore == null || lore.lines().isEmpty()
+                ? ""
+                : lore.lines().getFirst().getString();
+        if (stored.startsWith("§8") && stored.length() > 2) {
+            android.setScript(stored.substring(2));
+            player.sendSystemMessage(Component.literal("§aApplied script from Memory Core."));
+        } else {
+            core.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                    List.of(Component.literal("§8" + android.script().source()))));
+            player.sendSystemMessage(Component.literal("§aStored android script on Memory Core."));
+        }
+        event.setCanceled(true);
     }
 
     private static void refreshEditorItems(

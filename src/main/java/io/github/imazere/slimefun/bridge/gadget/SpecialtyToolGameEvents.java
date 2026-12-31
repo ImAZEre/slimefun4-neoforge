@@ -19,6 +19,7 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
@@ -199,6 +200,10 @@ public final class SpecialtyToolGameEvents {
         if (player.getFoodData().getFoodLevel() < 18 && carriesItem(player, "cooler")) {
             feedJuiceFromInventory(player);
         }
+        if (pathEquals(player.getMainHandItem(), "grandmas_walking_stick")
+                || pathEquals(player.getMainHandItem(), "grandpas_walking_stick")) {
+            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 10, 0, true, false));
+        }
     }
 
     private static void feedJuiceFromInventory(Player player) {
@@ -269,5 +274,33 @@ public final class SpecialtyToolGameEvents {
 
     private static Optional<String> slimefunPath(ItemStack stack) {
         return LogicalItemStackBridge.fromItemStack(stack).slimefunId().map(SlimefunItemId::path);
+    }
+
+    @SubscribeEvent
+    public static void onSeekerUse(PlayerInteractEvent.RightClickItem event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        String path = slimefunPath(event.getItemStack()).orElse("");
+        if (!"pickaxe_of_the_seeker".equals(path)) {
+            return;
+        }
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        BlockPos origin = event.getEntity().blockPosition();
+        int found = 0;
+        for (BlockPos at : BlockPos.betweenClosed(origin.offset(-8, -4, -8), origin.offset(8, 4, 8))) {
+            var bs = level.getBlockState(at);
+            if (!bs.isAir()
+                    && (bs.is(Blocks.IRON_ORE) || bs.is(Blocks.COPPER_ORE) || bs.is(Blocks.GOLD_ORE))) {
+                event.getEntity().sendSystemMessage(Component.literal(
+                        "§eSeeker: ore at " + at.getX() + "," + at.getY() + "," + at.getZ()));
+                if (++found >= 3) {
+                    break;
+                }
+            }
+        }
+        event.setCanceled(true);
     }
 }
