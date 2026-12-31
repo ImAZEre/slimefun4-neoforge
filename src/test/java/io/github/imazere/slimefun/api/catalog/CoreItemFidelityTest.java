@@ -30,7 +30,22 @@ class CoreItemFidelityTest {
         assertEquals(35, snap.counts().get(Status.INTENTIONAL));
         assertEquals(0, snap.counts().get(Status.MISSING));
         assertTrue(snap.counts().get(Status.FULL) >= 100, "FULL should materially exceed zero after recipe port");
-        assertTrue(snap.obtainable() >= 170, "survival BFS baseline with geo + vanilla crafts");
+        assertTrue(snap.obtainable() >= 175, "survival BFS baseline with geo + vanilla crafts");
+    }
+
+    @Disabled("Manual audit export — removes 534-line CI stdout spam")
+    @Test
+    void printPartialGapReasons() {
+        SlimefunApi api = SlimefunApi.createDefault();
+        CoreItemFidelity.GapReport report = CoreItemFidelity.gapReport(api);
+        System.out.printf(
+                "PARTIAL_GAPS total=%d notObtainable=%d noRecipe=%d noGameplay=%d recipeMismatch=%d%n",
+                report.partialCount(),
+                report.notObtainable().size(),
+                report.noRecipe().size(),
+                report.noGameplay().size(),
+                report.recipeMismatch().size());
+        report.noGameplay().stream().sorted().forEach(p -> System.out.println("NO_GAMEPLAY\t" + p));
     }
 
     @Disabled("Manual audit export — removes 534-line CI stdout spam")

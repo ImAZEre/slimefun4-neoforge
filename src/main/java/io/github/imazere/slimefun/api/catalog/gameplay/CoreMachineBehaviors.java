@@ -193,8 +193,8 @@ public final class CoreMachineBehaviors {
                 api, id("heated_pressure_chamber_2"), 256L, 22L, 2, requireType(api, "slimefun:heated_pressure_chamber"));
         pack.addProcessingConsumer(api, id("electric_press"), 256L, 8L, 10, requireType(api, "slimefun:compressor"));
         pack.addProcessingConsumer(api, id("electric_press_2"), 1024L, 20L, 4, requireType(api, "slimefun:compressor"));
-        pack.addAutoEnchanter(api, id("auto_disenchanter"), 128L, 9L, 10);
-        pack.addAutoEnchanter(api, id("auto_disenchanter_2"), 1024L, 24L, 4);
+        pack.addAutoDisenchanter(api, id("auto_disenchanter"), 128L, 9L, 10);
+        pack.addAutoDisenchanter(api, id("auto_disenchanter_2"), 1024L, 24L, 4);
         pack.addProcessingConsumer(api, id("auto_anvil"), 128L, 12L, 10, RecipeType.MACHINE);
         pack.addProcessingConsumer(api, id("auto_anvil_2"), 256L, 16L, 10, RecipeType.MACHINE);
         pack.addProcessingConsumer(api, id("book_binder"), 256L, 16L, 10, RecipeType.MACHINE);
@@ -287,8 +287,8 @@ public final class CoreMachineBehaviors {
         pack.addEnhancedFurnace(api, id("reinforced_furnace"), 10, 10, 3);
         pack.addEnhancedFurnace(api, id("carbonado_edged_furnace"), 20, 10, 3);
 
+        pack.addGpsControlPanel(api, id("gps_control_panel"), 128L, 2L);
         for (String path : List.of(
-                "gps_control_panel",
                 "gps_geo_scanner",
                 "gps_teleporter_pylon",
                 "gps_teleportation_matrix",
@@ -394,8 +394,41 @@ public final class CoreMachineBehaviors {
 
 
 
+    private void addAutoDisenchanter(
+            SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int ticksPerCycle) {
+        addAutoEnchanter(api, id, capacity, perTick, ticksPerCycle, AutoEnchanterLogic::disenchantTransfer);
+    }
+
+    private void addGpsControlPanel(SlimefunApi api, SlimefunItemId id, long capacity, long perTick) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, 20);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new GpsControlPanelLogic(
+                                key, requireEnergy(ctx), ept, () -> api.menus().get(ctx.location())))
+                        .build());
+    }
+
     private void addAutoEnchanter(
             SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int ticksPerCycle) {
+        addAutoEnchanter(api, id, capacity, perTick, ticksPerCycle, WorldActionHooks.enchantTransfer());
+    }
+
+    private void addAutoEnchanter(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int ticksPerCycle,
+            AutoEnchanterLogic.EnchantTransfer transfer) {
         String key = id.path();
         EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
         api.energy().addNode(node);
@@ -415,7 +448,7 @@ public final class CoreMachineBehaviors {
                                 ept,
                                 tpc,
                                 () -> api.menus().get(ctx.location()),
-                                WorldActionHooks.enchantTransfer()))
+                                transfer))
                         .build());
     }
 

@@ -38,6 +38,56 @@ public final class CoreItemFidelity {
             int matcherOk,
             int matcherFail) {}
 
+    /** Why roster items are not FULL (for prioritizing gameplay vs obtainability work). */
+    public record GapReport(
+            int partialCount,
+            List<String> notObtainable,
+            List<String> noRecipe,
+            List<String> noGameplay,
+            List<String> recipeMismatch) {}
+
+    public static GapReport gapReport(SlimefunApi api) {
+        DeferredRegister.Items items = DeferredRegister.createItems("slimefun");
+        DeferredRegister.Blocks blocks = DeferredRegister.createBlocks("slimefun");
+        MinecraftItemBridge bridge = new MinecraftItemBridge("slimefun", items, blocks);
+        CoreGameplayBindings bindings = CoreGameplayBindings.apply(api, bridge);
+        Set<SlimefunItemId> roster = upstreamRoster(api);
+        Set<SlimefunItemId> obtainable = survivalObtainable(api, roster);
+        Set<SlimefunItemId> gameplay = gameplayIds(bindings, api);
+        List<String> notObtainable = new ArrayList<>();
+        List<String> noRecipe = new ArrayList<>();
+        List<String> noGameplay = new ArrayList<>();
+        List<String> recipeMismatch = new ArrayList<>();
+        int partial = 0;
+        for (SlimefunItemId id : roster) {
+            String path = id.path();
+            if (INTENTIONAL.contains(path)) {
+                continue;
+            }
+            if (isFull(path, id, api, obtainable, gameplay)) {
+                continue;
+            }
+            if (api.catalog().get(id).isEmpty()) {
+                continue;
+            }
+            partial++;
+            if (!obtainable.contains(id)) {
+                notObtainable.add(path);
+                continue;
+            }
+            if (api.recipes().byResult(id).isEmpty()) {
+                noRecipe.add(path);
+                continue;
+            }
+            if (!gameplay.contains(id) && !api.foods().get(id).isPresent()) {
+                noGameplay.add(path);
+                continue;
+            }
+            recipeMismatch.add(path);
+        }
+        return new GapReport(partial, notObtainable, noRecipe, noGameplay, recipeMismatch);
+    }
+
     private CoreItemFidelity() {}
 
     private static final Set<String> INTENTIONAL = Set.of(
@@ -202,11 +252,27 @@ public final class CoreItemFidelity {
                 "minecraft:glass",
                 "minecraft:obsidian",
                 "minecraft:blaze_rod",
-                "minecraft:ender_pearl")) {
+                "minecraft:ender_pearl",
+                "minecraft:gravel",
+                "minecraft:sand",
+                "minecraft:flint",
+                "minecraft:clay_ball",
+                "minecraft:bone",
+                "minecraft:gunpowder",
+                "minecraft:leather",
+                "minecraft:string",
+                "minecraft:wheat",
+                "minecraft:sugar_cane",
+                "minecraft:water_bucket",
+                "minecraft:lava_bucket",
+                "minecraft:oak_planks")) {
             have.addAll(vanillaReachable(api, roster, LogicalItemStack.ofVanilla(vanilla, 64)));
         }
-        for (var geo : api.geo().geoMinerResources()) {
+        for (var geo : api.geo().all()) {
             have.add(geo.itemId());
+        }
+        for (var ore : api.worldgen().ores()) {
+            have.add(ore.oreBlockId());
         }
         for (SlimefunRecipe recipe : api.recipes().recipes()) {
             if (roster.contains(recipe.result()) && onlyVanillaIngredients(recipe)) {

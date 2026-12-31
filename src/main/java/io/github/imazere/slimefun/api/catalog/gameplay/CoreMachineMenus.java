@@ -35,6 +35,10 @@ public final class CoreMachineMenus {
             registerIo(api, path, title(path));
             count++;
         }
+        for (String path : GPS_MACHINES) {
+            registerIo(api, path, title(path));
+            count++;
+        }
         return count;
     }
 
@@ -207,4 +211,6 @@ public final class CoreMachineMenus {
             "programmable_android_3",
             "programmable_android_3_butcher",
             "programmable_android_3_fisherman");
+
+    private static final List<String> GPS_MACHINES = List.of("gps_control_panel");
 }
