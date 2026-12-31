@@ -14,8 +14,10 @@ import io.github.imazere.slimefun.api.catalog.gameplay.TalismanSpec;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
- * Item ids with in-world effect proof via NeoForge gameplay bridges or verified machine cycles.
- * Used by independent {@link io.github.imazere.slimefun.api.catalog.CoreItemFidelity} scoring.
+ * Broad effect-proof closure for the <strong>harness probe</strong> ({@code CoreItemFidelity.analyzeProbe}).
+ *
+ * <p>Includes logical menu verifiers and bind lists; independent strict scoring uses
+ * {@link CoreWorldEffectProofRegistry} instead.
  */
 public final class CoreEffectProofRegistry {
     private CoreEffectProofRegistry() {}

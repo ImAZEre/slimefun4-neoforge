@@ -2,9 +2,11 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
@@ -34,6 +36,8 @@ import io.github.imazere.slimefun.api.world.WorldEnvironmentView;
  * the logical APIs allow.
  */
 public final class CoreMachineBehaviors {
+    private static final Map<SlimefunApi, CoreMachineBehaviors> REGISTERED_BY_API = new IdentityHashMap<>();
+
     private final List<Object> behaviors = new ArrayList<>();
     private final Map<String, ElectricConsumerLogic> consumers = new LinkedHashMap<>();
     private final Map<String, GeneratorLogic> generators = new LinkedHashMap<>();
@@ -95,6 +99,13 @@ public final class CoreMachineBehaviors {
     }
 
     public static CoreMachineBehaviors register(SlimefunApi api) {
+        Objects.requireNonNull(api, "api");
+        synchronized (REGISTERED_BY_API) {
+            CoreMachineBehaviors existing = REGISTERED_BY_API.get(api);
+            if (existing != null) {
+                return existing;
+            }
+        }
         CoreMachineBehaviors pack = new CoreMachineBehaviors();
 
         pack.addFuelGenerator(
@@ -406,7 +417,17 @@ public final class CoreMachineBehaviors {
                 CargoNetworkLogic.Mode.INPUT,
                 0L);
 
+        synchronized (REGISTERED_BY_API) {
+            REGISTERED_BY_API.put(api, pack);
+        }
         return pack;
+    }
+
+    /** Test-only reset when multiple isolated {@link SlimefunApi} graphs are created in one JVM. */
+    static void clearRegistrationCacheForTests() {
+        synchronized (REGISTERED_BY_API) {
+            REGISTERED_BY_API.clear();
+        }
     }
 
 

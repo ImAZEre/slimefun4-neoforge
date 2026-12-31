@@ -13,25 +13,38 @@ class CoreItemFidelityTest {
     @Test
     void upstreamRecipeGraphAndStrictItemBar() {
         SlimefunApi api = SlimefunApi.createDefault();
-        CoreItemFidelity.Snapshot snap = CoreItemFidelity.analyze(api);
+        CoreItemFidelity.Snapshot probe = CoreItemFidelity.analyzeProbe(api);
+        CoreItemFidelity.Snapshot strict = CoreItemFidelity.analyzeIndependentStrict(api);
 
         System.out.printf(
-                "CORE_ITEM_FIDELITY independent recipes=%d matcherOk=%d matcherFail=%d obtainable=%d FULL=%d PARTIAL=%d MISSING=%d INTENTIONAL=%d%n",
-                snap.recipeCount(),
-                snap.matcherOk(),
-                snap.matcherFail(),
-                snap.obtainable(),
-                snap.counts().get(Status.FULL),
-                snap.counts().get(Status.PARTIAL),
-                snap.counts().get(Status.MISSING),
-                snap.counts().get(Status.INTENTIONAL));
-        assertTrue(snap.recipeCount() >= 450, "upstream ItemSetup graph");
-        assertEquals(0, snap.matcherFail(), "registry recipes must self-match RecipeMatcher");
-        assertEquals(35, snap.counts().get(Status.INTENTIONAL));
-        assertEquals(0, snap.counts().get(Status.MISSING));
-        assertTrue(snap.counts().get(Status.FULL) >= 100, "independent FULL after upstream recipe port");
-        assertTrue(snap.obtainable() >= 150, "honest survival BFS without harness inflation");
-        // PARTIAL/FULL totals are logged only; authoritative progress is the frozen independent confirm bar (not harness closure).
+                "CORE_ITEM_FIDELITY probe recipes=%d matcherOk=%d matcherFail=%d obtainable=%d FULL=%d PARTIAL=%d MISSING=%d INTENTIONAL=%d%n",
+                probe.recipeCount(),
+                probe.matcherOk(),
+                probe.matcherFail(),
+                probe.obtainable(),
+                probe.counts().get(Status.FULL),
+                probe.counts().get(Status.PARTIAL),
+                probe.counts().get(Status.MISSING),
+                probe.counts().get(Status.INTENTIONAL));
+        System.out.printf(
+                "CORE_ITEM_FIDELITY independent_strict recipes=%d matcherOk=%d matcherFail=%d obtainable=%d FULL=%d PARTIAL=%d MISSING=%d INTENTIONAL=%d%n",
+                strict.recipeCount(),
+                strict.matcherOk(),
+                strict.matcherFail(),
+                strict.obtainable(),
+                strict.counts().get(Status.FULL),
+                strict.counts().get(Status.PARTIAL),
+                strict.counts().get(Status.MISSING),
+                strict.counts().get(Status.INTENTIONAL));
+        assertTrue(probe.recipeCount() >= 450, "upstream ItemSetup graph");
+        assertEquals(0, probe.matcherFail(), "registry recipes must self-match RecipeMatcher");
+        assertEquals(35, probe.counts().get(Status.INTENTIONAL));
+        assertEquals(0, probe.counts().get(Status.MISSING));
+        assertEquals(35, strict.counts().get(Status.INTENTIONAL));
+        assertEquals(0, strict.counts().get(Status.MISSING));
+        assertTrue(probe.obtainable() >= 150, "honest survival BFS without harness inflation");
+        assertTrue(strict.counts().get(Status.FULL) >= 129, "independent strict FULL baseline @ d9ea985");
+        // Probe PARTIAL/FULL are log-only; authoritative progress is independent_strict (not harness closure).
     }
 
     @Disabled("Manual audit export")

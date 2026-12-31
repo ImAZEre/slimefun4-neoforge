@@ -21,8 +21,8 @@ import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
  * Per-item fidelity scoring for the upstream 534-id roster.
  *
  * <p>Uses the independent bar (addon-100 brief): no BFS inflation, no Bound* bind-as-gameplay.
- * Passive stackables + registered foods + {@link CoreEffectProofRegistry} world-effect ids may
- * reach FULL; machines/tools/armor/multiblocks need survival effect proof not present for most ids.
+ * {@link #analyzeProbe()} uses {@link CoreEffectProofRegistry} (harness closure). {@link #analyzeIndependentStrict()}
+ * uses {@link CoreWorldEffectProofRegistry} and matches the frozen independent confirm bar.
  */
 public final class CoreItemFidelity {
     public enum Status {
@@ -51,7 +51,7 @@ public final class CoreItemFidelity {
     public static GapReport gapReport(SlimefunApi api) {
         Set<SlimefunItemId> roster = upstreamRoster(api);
         Set<SlimefunItemId> obtainable = survivalObtainable(api, roster);
-        Set<SlimefunItemId> effectProof = CoreEffectProofRegistry.effectProofIds(api);
+        Set<SlimefunItemId> effectProof = CoreWorldEffectProofRegistry.effectProofIds(api);
         List<String> notObtainable = new ArrayList<>();
         List<String> noRecipe = new ArrayList<>();
         List<String> noGameplay = new ArrayList<>();
@@ -62,7 +62,8 @@ public final class CoreItemFidelity {
             if (INTENTIONAL.contains(path)) {
                 continue;
             }
-            if (isIndependentFull(path, id, api, obtainable, effectProof)) {
+            if (isIndependentFull(
+                    path, id, api, obtainable, effectProof, CoreItemFidelity::independentStrictGameplayOk)) {
                 continue;
             }
             if (api.catalog().get(id).isEmpty()) {
@@ -77,7 +78,7 @@ public final class CoreItemFidelity {
                 noRecipe.add(path);
                 continue;
             }
-            if (!independentGameplayOk(path, id, effectProof)) {
+            if (!independentStrictGameplayOk(path, id, effectProof)) {
                 noGameplay.add(path);
                 continue;
             }
@@ -125,10 +126,28 @@ public final class CoreItemFidelity {
             "rainbow_wool_xmas",
             "solar_panel");
 
+    /** Harness probe totals (includes logical verifiers); log-only for CI — not independent confirm. */
+    public static Snapshot analyzeProbe(SlimefunApi api) {
+        return analyze(api, CoreEffectProofRegistry.effectProofIds(api), CoreItemFidelity::independentGameplayOk);
+    }
+
+    /** Frozen independent strict bar ({@code CoreWorldEffectProofRegistry}, no harness verifiers). */
+    public static Snapshot analyzeIndependentStrict(SlimefunApi api) {
+        return analyze(api, CoreWorldEffectProofRegistry.effectProofIds(api), CoreItemFidelity::independentStrictGameplayOk);
+    }
+
+    /** @deprecated Prefer {@link #analyzeProbe()} or {@link #analyzeIndependentStrict()}. */
+    @Deprecated
     public static Snapshot analyze(SlimefunApi api) {
+        return analyzeProbe(api);
+    }
+
+    private static Snapshot analyze(
+            SlimefunApi api,
+            Set<SlimefunItemId> effectProof,
+            GameplayGate gameplayGate) {
         Set<SlimefunItemId> roster = upstreamRoster(api);
         Set<SlimefunItemId> obtainable = survivalObtainable(api, roster);
-        Set<SlimefunItemId> effectProof = CoreEffectProofRegistry.effectProofIds(api);
         int matcherOk = 0;
         int matcherFail = 0;
         Map<String, Status> byPath = new HashMap<>();
@@ -141,7 +160,7 @@ public final class CoreItemFidelity {
             Status status;
             if (INTENTIONAL.contains(path)) {
                 status = Status.INTENTIONAL;
-            } else if (isIndependentFull(path, id, api, obtainable, effectProof)) {
+            } else if (isIndependentFull(path, id, api, obtainable, effectProof, gameplayGate)) {
                 status = Status.FULL;
             } else if (api.catalog().get(id).isPresent()) {
                 status = Status.PARTIAL;
@@ -164,19 +183,25 @@ public final class CoreItemFidelity {
         return new Snapshot(counts, byPath, api.recipes().size(), obtainable.size(), matcherOk, matcherFail);
     }
 
+    @FunctionalInterface
+    private interface GameplayGate {
+        boolean ok(String path, SlimefunItemId id, Set<SlimefunItemId> effectProof);
+    }
+
     private static boolean isIndependentFull(
             String path,
             SlimefunItemId id,
             SlimefunApi api,
             Set<SlimefunItemId> obtainable,
-            Set<SlimefunItemId> effectProof) {
+            Set<SlimefunItemId> effectProof,
+            GameplayGate gameplayGate) {
         if (!obtainable.contains(id)) {
             return false;
         }
         if (api.recipes().byResult(id).isEmpty()) {
             return false;
         }
-        if (!independentGameplayOk(path, id, effectProof)) {
+        if (!gameplayGate.ok(path, id, effectProof)) {
             return false;
         }
         return api.recipes().byResult(id).stream().anyMatch(r -> recipeMatches(api, r));
@@ -191,6 +216,19 @@ public final class CoreItemFidelity {
             return true;
         }
         return false;
+    }
+
+    private static boolean independentStrictGameplayOk(
+            String path, SlimefunItemId id, Set<SlimefunItemId> effectProof) {
+        if (isStrictPassiveGameplayPath(path)) {
+            return true;
+        }
+        return effectProof.contains(id);
+    }
+
+    /** Matches independent confirm “passive stackable” FULL (recipe + honest BFS only). */
+    private static boolean isStrictPassiveGameplayPath(String path) {
+        return isCatalogPassiveMaterial(path);
     }
 
     /** Machines, multiblocks, tools, armor, androids, cargo, GPS — bind/menu is not enough. */
@@ -210,9 +248,14 @@ public final class CoreItemFidelity {
                 || path.startsWith("gps_")
                 || path.endsWith("_furnace")
                 || path.contains("capacitor")
-                || path.contains("circuit_board")
+                || path.contains("circuit")
+                || path.contains("memory_core")
                 || path.contains("motor")
-                || path.endsWith("_multitool")) {
+                || path.endsWith("_multitool")
+                || path.startsWith("organic_food")
+                || path.startsWith("fertilizer")
+                || path.startsWith("ancient_rune")
+                || path.endsWith("_backpack")) {
             return true;
         }
         return false;
@@ -269,7 +312,14 @@ public final class CoreItemFidelity {
                 || path.equals("magnesium_salt")
                 || path.equals("kelp_cookie")
                 || path.equals("fortune_cookie")
-                || path.equals("carrot_pie");
+                || path.equals("carrot_pie")
+                || path.equals("rag")
+                || path.equals("bandage")
+                || path.equals("splint")
+                || path.equals("vitamins")
+                || path.equals("medicine")
+                || path.equals("flask_of_knowledge")
+                || path.equals("filled_flask_of_knowledge");
     }
 
     private static final Set<String> ACTIVE_GAMEPLAY_PATHS = Set.of(
