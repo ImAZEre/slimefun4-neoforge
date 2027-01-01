@@ -116,26 +116,34 @@ public final class ToolFxGameEvents {
     }
 
     private static ItemStack panLoot(boolean nether) {
-        double roll = ThreadLocalRandom.current().nextDouble();
+        double roll = ThreadLocalRandom.current().nextDouble() * 100.0;
         if (nether) {
-            if (roll < 0.05) {
-                return LogicalItemStackBridge.toItemStack(
-                        LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:gold_dust"), 1));
-            }
-            if (roll < 0.2) {
+            if (roll < 50) {
                 return new ItemStack(Items.QUARTZ);
             }
-            return new ItemStack(Items.SOUL_SAND);
+            if (roll < 75) {
+                return new ItemStack(Items.GOLD_NUGGET);
+            }
+            if (roll < 85) {
+                return new ItemStack(Items.NETHER_WART);
+            }
+            if (roll < 93) {
+                return new ItemStack(Items.BLAZE_POWDER);
+            }
+            if (roll < 98) {
+                return new ItemStack(Items.GLOWSTONE_DUST);
+            }
+            return new ItemStack(Items.GHAST_TEAR);
         }
-        if (roll < 0.08) {
-            return LogicalItemStackBridge.toItemStack(
-                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:sifted_ore"), 1));
-        }
-        if (roll < 0.2) {
+        if (roll < 40) {
             return new ItemStack(Items.FLINT);
         }
-        if (roll < 0.35) {
+        if (roll < 60) {
             return new ItemStack(Items.CLAY_BALL);
+        }
+        if (roll < 95) {
+            return LogicalItemStackBridge.toItemStack(
+                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:sifted_ore"), 1));
         }
         return new ItemStack(Items.IRON_NUGGET);
     }

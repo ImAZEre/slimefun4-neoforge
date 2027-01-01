@@ -919,7 +919,6 @@ public final class CoreFeatureSeeds {
                 "organic_food_seagrass")) {
             food(api, variant, 4, 0.4f);
         }
-        food(api, "wheat_flour", 2, 0.3f);
         food(api, "apple_juice", 3, 0.3f);
         food(api, "carrot_juice", 3, 0.3f);
         food(api, "melon_juice", 3, 0.3f);

@@ -46,12 +46,36 @@ public final class MedicalGameEvents {
             return;
         }
         switch (path.get()) {
-            case "rag" -> consumeHeal(player, stack, event.getHand(), 4, true);
-            case "bandage" -> consumeHeal(player, stack, event.getHand(), 8, true);
-            case "splint" -> consumeHeal(player, stack, event.getHand(), 4, false);
-            case "vitamins", "medicine" -> consumeHeal(player, stack, event.getHand(), 8, true, true);
+            case "rag" -> {
+                if (!needsBurnOrWoundHeal(player)) {
+                    return;
+                }
+                consumeHeal(player, stack, event.getHand(), 4, true);
+                event.setCanceled(true);
+            }
+            case "bandage" -> {
+                if (!needsBurnOrWoundHeal(player)) {
+                    return;
+                }
+                consumeHeal(player, stack, event.getHand(), 8, true);
+                event.setCanceled(true);
+            }
+            case "splint" -> {
+                if (player.hurtTime <= 0) {
+                    return;
+                }
+                consumeHeal(player, stack, event.getHand(), 4, false);
+                event.setCanceled(true);
+            }
+            case "vitamins", "medicine" -> {
+                consumeHeal(player, stack, event.getHand(), 8, true, true);
+                event.setCanceled(true);
+            }
             case "flask_of_knowledge" -> fillFlask(player, stack, event.getHand());
-            case "filled_flask_of_knowledge" -> throwFilledFlask(player, stack);
+            case "filled_flask_of_knowledge" -> {
+                throwFilledFlask(player, stack, event.getHand());
+                event.setCanceled(true);
+            }
             case "magic_sugar" -> {
                 stack.shrink(1);
                 player.addEffect(new MobEffectInstance(MobEffects.SPEED, 600, 3, true, true));
@@ -120,14 +144,28 @@ public final class MedicalGameEvents {
         }
     }
 
-    private static void throwFilledFlask(Player player, ItemStack stack) {
-        if (player.experienceLevel < Integer.MAX_VALUE) {
-            player.giveExperienceLevels(1);
+    private static void throwFilledFlask(Player player, ItemStack stack, InteractionHand hand) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        if (!(stack.getItem() instanceof net.minecraft.world.item.ExperienceBottleItem)) {
+            return;
         }
         stack.shrink(1);
-        if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.sendSystemMessage(Component.literal("§aRestored 1 experience level."));
+        var type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("minecraft:experience_bottle"));
+        if (type == null) {
+            return;
         }
+        var projectile = type.create(level, EntitySpawnReason.SPAWN_ITEM_USE);
+        if (projectile == null) {
+            return;
+        }
+        projectile.setPos(player.getX(), player.getEyeY() - 0.1, player.getZ());
+        if (projectile
+                instanceof net.minecraft.world.entity.projectile.ThrowableProjectile thrown) {
+            thrown.shootFromRotation(player, player.getXRot(), player.getYRot(), -20.0f, 0.7f, 1.0f);
+        }
+        level.addFreshEntity(projectile);
     }
 
     private static void fillFlask(Player player, ItemStack stack, InteractionHand hand) {
@@ -166,8 +204,21 @@ public final class MedicalGameEvents {
         if (cureAfflictions) {
             living.removeEffect(MobEffects.POISON);
             living.removeEffect(MobEffects.WITHER);
+            living.removeEffect(MobEffects.SLOWNESS);
+            living.removeEffect(MobEffects.MINING_FATIGUE);
+            living.removeEffect(MobEffects.WEAKNESS);
+            living.removeEffect(MobEffects.NAUSEA);
+            living.removeEffect(MobEffects.BLINDNESS);
+            living.removeEffect(MobEffects.BAD_OMEN);
+            if (living instanceof Player cured) {
+                RadiationGameEvents.clearExposure(cured);
+            }
         }
         stack.shrink(1);
+    }
+
+    private static boolean needsBurnOrWoundHeal(Player player) {
+        return player.isOnFire() || player.getHealth() < player.getMaxHealth();
     }
 
     private static void startZombieVillagerConversion(ZombieVillager zv, Player player) {

@@ -13,9 +13,11 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ExperienceBottleItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.level.block.Block;
@@ -117,10 +119,20 @@ public final class MinecraftItemBridge {
         return binding;
     }
 
-    /** Binds a Slimefun item; {@code prototype} is reserved for appearance parity (e.g. experience bottle). */
+    /** Binds a Slimefun item using {@code prototype}'s item class when supported (experience bottle). */
     public synchronized MinecraftItemBinding bindItemLike(SlimefunItem item, Item prototype) {
         Objects.requireNonNull(prototype, "prototype");
-        return bindItem(item);
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        DeferredItem<Item> deferred;
+        if (prototype instanceof ExperienceBottleItem) {
+            deferred = items.registerItem(id.path(), ExperienceBottleItem::new, Item.Properties::new);
+        } else {
+            deferred = items.registerSimpleItem(id.path());
+        }
+        MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
+        bindings.put(id, binding);
+        return binding;
     }
 
     /** Binds a Slimefun food with vanilla {@link FoodProperties} / {@link Consumable} so eating works. */

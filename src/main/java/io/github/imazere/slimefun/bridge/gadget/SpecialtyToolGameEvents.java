@@ -24,6 +24,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -131,7 +133,7 @@ public final class SpecialtyToolGameEvents {
         if (ThreadLocalRandom.current().nextDouble() > beheadChance(dead)) {
             return;
         }
-        ItemStack head = headDropFor(dead);
+        ItemStack head = headDropFor(dead, killer);
         if (!head.isEmpty() && dead.level() instanceof ServerLevel level) {
             dead.spawnAtLocation(level, head);
         }
@@ -214,16 +216,40 @@ public final class SpecialtyToolGameEvents {
                 player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 240, 0, true, false));
             }
         }
+        if (player.tickCount % 40 == 0) {
+            ensureWalkingStickKnockback(player, "grandmas_walking_stick", 2);
+            ensureWalkingStickKnockback(player, "grandpas_walking_stick", 5);
+        }
         int food = player.getFoodData().getFoodLevel();
         int last = LAST_FOOD.getOrDefault(player.getUUID(), food);
         if (food < last && playerCarriesCooler(player)) {
             feedJuiceFromCooler(player);
         }
         LAST_FOOD.put(player.getUUID(), food);
-        if (player.tickCount % 20 == 0
-                && (pathEquals(player.getMainHandItem(), "grandmas_walking_stick")
-                        || pathEquals(player.getMainHandItem(), "grandpas_walking_stick"))) {
-            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 10, 0, true, false));
+    }
+
+    private static void ensureWalkingStickKnockback(Player player, String path, int level) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (!pathEquals(stack, path)) {
+                continue;
+            }
+            if (!EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty()) {
+                return;
+            }
+            if (!(player.level() instanceof ServerLevel serverLevel)) {
+                return;
+            }
+            var lookup = serverLevel.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+            var key = net.minecraft.resources.ResourceKey.create(
+                    net.minecraft.core.registries.Registries.ENCHANTMENT,
+                    Identifier.parse("minecraft:knockback"));
+            lookup.get(key).ifPresent(holder -> {
+                ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+                mutable.set(holder, level);
+                EnchantmentHelper.setEnchantments(stack, mutable.toImmutable());
+            });
+            return;
         }
     }
 
@@ -234,6 +260,7 @@ public final class SpecialtyToolGameEvents {
     private static void feedJuiceFromCooler(Player player) {
         for (java.util.UUID coolerId : allCoolerBackpackIds(player)) {
             var menu = CoolerBackpack.store().openOrCreate(coolerId);
+            boolean consumed = false;
             for (int i = 0; i < menu.size(); i++) {
                 var logical = menu.get(i);
                 if (logical.isEmpty()) {
@@ -246,8 +273,11 @@ public final class SpecialtyToolGameEvents {
                 menu.set(i, io.github.imazere.slimefun.api.inventory.LogicalItemStack.EMPTY);
                 FoodGameEvents.applyJuiceEffects(player, path);
                 player.getFoodData().setSaturation(6.0f);
+                consumed = true;
+                break;
+            }
+            if (consumed) {
                 CoolerBackpack.store().save(coolerId);
-                return;
             }
         }
     }
@@ -347,7 +377,7 @@ public final class SpecialtyToolGameEvents {
         };
     }
 
-    private static ItemStack headDropFor(LivingEntity entity) {
+    private static ItemStack headDropFor(LivingEntity entity, Player killer) {
         var key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         if (key == null) {
             return ItemStack.EMPTY;
@@ -358,7 +388,19 @@ public final class SpecialtyToolGameEvents {
             case "creeper" -> new ItemStack(Items.CREEPER_HEAD);
             case "wither_skeleton" -> new ItemStack(Items.WITHER_SKELETON_SKULL);
             case "piglin" -> new ItemStack(Items.PIGLIN_HEAD);
-            case "player" -> new ItemStack(Items.PLAYER_HEAD);
+            case "player" -> {
+                ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+                if (entity instanceof Player victim) {
+                    head.set(
+                            net.minecraft.core.component.DataComponents.PROFILE,
+                            net.minecraft.world.item.component.ResolvableProfile.createResolved(victim.getGameProfile()));
+                } else {
+                    head.set(
+                            net.minecraft.core.component.DataComponents.PROFILE,
+                            net.minecraft.world.item.component.ResolvableProfile.createResolved(killer.getGameProfile()));
+                }
+                yield head;
+            }
             default -> ItemStack.EMPTY;
         };
     }

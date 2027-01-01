@@ -19,6 +19,7 @@ public final class MultiblockInteraction {
     private final UUID playerId;
     private final String playerName;
     private final boolean mainHand;
+    private final LogicalItemStack heldStack;
     private final SlimefunItemId heldItemId;
     private final int heldCount;
     private List<LogicalItemStack> inventoryOffer = List.of();
@@ -45,16 +46,34 @@ public final class MultiblockInteraction {
             boolean mainHand,
             SlimefunItemId heldItemId,
             int heldCount) {
+        this(
+                matched,
+                playerId,
+                playerName,
+                mainHand,
+                heldItemId == null || heldCount <= 0
+                        ? LogicalItemStack.EMPTY
+                        : LogicalItemStack.ofSlimefun(heldItemId, heldCount));
+    }
+
+    public MultiblockInteraction(
+            MatchedMultiblock matched,
+            UUID playerId,
+            String playerName,
+            boolean mainHand,
+            LogicalItemStack heldStack) {
         this.matched = Objects.requireNonNull(matched, "matched");
         this.playerId = Objects.requireNonNull(playerId, "playerId");
         this.playerName = Objects.requireNonNull(playerName, "playerName");
         this.mainHand = mainHand;
-        if (heldItemId == null || heldCount <= 0) {
+        LogicalItemStack stack = heldStack == null ? LogicalItemStack.EMPTY : heldStack;
+        this.heldStack = stack;
+        if (stack.isEmpty()) {
             this.heldItemId = null;
             this.heldCount = 0;
         } else {
-            this.heldItemId = heldItemId;
-            this.heldCount = heldCount;
+            this.heldItemId = stack.slimefunId().orElse(null);
+            this.heldCount = stack.count();
         }
     }
 
@@ -74,12 +93,17 @@ public final class MultiblockInteraction {
         return mainHand;
     }
 
+  /** Full logical stack in the interacting hand (vanilla or Slimefun). */
+    public LogicalItemStack heldStack() {
+        return heldStack;
+    }
+
     /** Slimefun id of the item held in the interacting hand, when present. */
     public Optional<SlimefunItemId> heldItemId() {
         return Optional.ofNullable(heldItemId);
     }
 
-    /** Count of the held Slimefun stack (0 when empty / not Slimefun). */
+    /** Count of the held stack (0 when empty). */
     public int heldCount() {
         return heldCount;
     }

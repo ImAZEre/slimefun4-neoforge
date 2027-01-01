@@ -44,17 +44,19 @@ public final class CoreMultiblockBindings {
             }
         }
         CoreMultiblockBindings pack = new CoreMultiblockBindings();
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("smeltery"),
                 "Smeltery",
-                "minecraft:nether_bricks",
+                StructureBlockMatcher.either(id("smeltery"), "minecraft:nether_bricks"),
+                "minecraft:dispenser",
                 RecipeType.SMELTERY);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("makeshift_smeltery"),
                 "Makeshift Smeltery",
-                "minecraft:oak_fence",
+                StructureBlockMatcher.either(id("makeshift_smeltery"), "minecraft:oak_fence"),
+                "minecraft:dispenser",
                 RecipeType.SMELTERY);
         pack.registerPedestalOrigin(
                 api,
@@ -63,17 +65,19 @@ public final class CoreMultiblockBindings {
                 StructureBlockMatcher.either(id("grind_stone"), "minecraft:oak_fence"),
                 "minecraft:dispenser",
                 RecipeType.GRIND_STONE);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("ore_crusher"),
                 "Ore Crusher",
-                "minecraft:nether_bricks",
+                StructureBlockMatcher.either(id("ore_crusher"), "minecraft:nether_bricks"),
+                "minecraft:dispenser",
                 RecipeType.ORE_CRUSHER);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("compressor"),
                 "Compressor",
-                "minecraft:piston",
+                StructureBlockMatcher.either(id("compressor"), "minecraft:piston"),
+                "minecraft:dispenser",
                 ensureType(api, "slimefun:compressor"));
         pack.registerPedestalOrigin(
                 api,
@@ -82,29 +86,33 @@ public final class CoreMultiblockBindings {
                 StructureBlockMatcher.either(id("enhanced_crafting_table"), "minecraft:crafting_table"),
                 "minecraft:dispenser",
                 RecipeType.ENHANCED_CRAFTING_TABLE);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("armor_forge"),
                 "Armor Forge",
-                "minecraft:anvil",
+                StructureBlockMatcher.either(id("armor_forge"), "minecraft:anvil"),
+                "minecraft:dispenser",
                 RecipeType.ARMOR_FORGE);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("magic_workbench"),
                 "Magic Workbench",
-                "minecraft:bookshelf",
+                StructureBlockMatcher.either(id("magic_workbench"), "minecraft:bookshelf"),
+                "minecraft:dispenser",
                 RecipeType.MAGIC_WORKBENCH);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("pressure_chamber"),
                 "Pressure Chamber",
-                "minecraft:glass",
+                StructureBlockMatcher.either(id("pressure_chamber"), "minecraft:glass"),
+                "minecraft:dispenser",
                 ensureType(api, "slimefun:pressure_chamber"));
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("ore_washer"),
                 "Ore Washer",
-                "minecraft:cauldron",
+                StructureBlockMatcher.either(id("ore_washer"), "minecraft:cauldron"),
+                "minecraft:dispenser",
                 ensureType(api, "slimefun:ore_washer"));
         pack.registerPedestal(
                 api,
@@ -112,29 +120,33 @@ public final class CoreMultiblockBindings {
                 "Table Saw",
                 "minecraft:stonecutter",
                 RecipeType.MACHINE);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("composter"),
                 "Composter",
-                "minecraft:composter",
+                StructureBlockMatcher.either(id("composter"), "minecraft:composter"),
+                "minecraft:dispenser",
                 RecipeType.MACHINE);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("juicer"),
                 "Juicer",
-                "minecraft:nether_brick_fence",
+                StructureBlockMatcher.either(id("juicer"), "minecraft:nether_brick_fence"),
+                "minecraft:dispenser",
                 ensureType(api, "slimefun:juicer"));
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("ancient_altar"),
                 "Ancient Altar",
-                "minecraft:enchanting_table",
+                StructureBlockMatcher.either(id("ancient_altar"), "minecraft:enchanting_table"),
+                "minecraft:dispenser",
                 RecipeType.ANCIENT_ALTAR);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("ancient_pedestal"),
                 "Ancient Pedestal",
-                "minecraft:chiseled_stone_bricks",
+                StructureBlockMatcher.either(id("ancient_pedestal"), "minecraft:chiseled_stone_bricks"),
+                "minecraft:dispenser",
                 RecipeType.ANCIENT_ALTAR);
         pack.registerPedestal(
                 api,
@@ -142,11 +154,12 @@ public final class CoreMultiblockBindings {
                 "Automated Panning Machine",
                 "minecraft:oak_trapdoor",
                 ensureType(api, "slimefun:gold_pan"));
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("crucible"),
                 "Crucible",
-                "minecraft:terracotta",
+                StructureBlockMatcher.either(id("crucible"), "minecraft:terracotta"),
+                "minecraft:dispenser",
                 RecipeType.MACHINE);
         synchronized (REGISTERED_BY_API) {
             REGISTERED_BY_API.put(api, pack);

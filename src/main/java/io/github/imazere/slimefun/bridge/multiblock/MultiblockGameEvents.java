@@ -18,6 +18,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.catalog.gameplay.MultiblockCraftLogic;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.multiblock.MatchedMultiblock;
@@ -61,15 +62,15 @@ public final class MultiblockGameEvents {
 
         Player player = event.getEntity();
         ItemStack held = event.getItemStack();
-        SlimefunItemId heldItemId = slimefunIdFromStack(held).orElse(null);
-        int heldCount = heldItemId == null || held == null || held.isEmpty() ? 0 : held.getCount();
+        LogicalItemStack heldLogical = held == null || held.isEmpty()
+                ? LogicalItemStack.EMPTY
+                : LogicalItemStackBridge.fromItemStack(held);
         MultiblockInteraction interaction = new MultiblockInteraction(
                 matched.get(),
                 player.getUUID(),
                 player.getScoreboardName(),
                 true,
-                heldItemId,
-                heldCount);
+                heldLogical);
         BlockPos support = new BlockPos(
                 matched.get().originX(), matched.get().originY() - 1, matched.get().originZ());
         interaction.setInventoryOffer(readContainerOffer(level, support));
@@ -91,17 +92,11 @@ public final class MultiblockGameEvents {
             BlockPos support,
             MatchedMultiblock matched,
             MultiblockInteraction.CraftOutcome outcome) {
+        BlockPos origin = new BlockPos(
+                matched.originX(), matched.originY(), matched.originZ());
         String brokenSpawnerMob = null;
         if ("reinforced_spawner".equals(outcome.result().path())) {
             brokenSpawnerMob = readBrokenSpawnerMob(level, support, held, outcome);
-        }
-        if (outcome.fromInventory()) {
-            consumeFromContainer(level, support, outcome.inventoryConsumptions());
-        } else {
-            if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
-                return;
-            }
-            held.shrink(outcome.consumeHeld());
         }
         ItemStack result = LogicalItemStackBridge.toItemStack(
                 LogicalItemStack.ofSlimefun(outcome.result(), outcome.resultCount()));
@@ -111,18 +106,25 @@ public final class MultiblockGameEvents {
         if (brokenSpawnerMob != null) {
             result.set(ModDataComponents.BROKEN_SPAWNER_ENTITY.get(), brokenSpawnerMob);
         }
-        if (!player.getInventory().add(result)) {
-            player.drop(result, false, Prediction.PREDICTED);
+        ItemStack bonus = ItemStack.EMPTY;
+        if ("ore_washer".equals(matched.definition().id().path())) {
+            bonus = MultiblockCraftLogic.oreWasherBonus(outcome)
+                    .map(b -> LogicalItemStackBridge.toItemStack(LogicalItemStack.ofSlimefun(b.item(), b.count())))
+                    .orElse(ItemStack.EMPTY);
         }
-        if ("ore_washer".equals(matched.definition().id().path())
-                && outcome.result().path().endsWith("_dust")) {
-            ItemStack chunk = LogicalItemStackBridge.toItemStack(
-                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:stone_chunk"), 1));
-            if (!chunk.isEmpty()) {
-                if (!player.getInventory().add(chunk)) {
-                    player.drop(chunk, false, Prediction.PREDICTED);
-                }
+        if (!MultiblockOutputDelivery.canDeliver(level, origin, support, result, bonus)) {
+            return;
+        }
+        if (outcome.fromInventory()) {
+            consumeFromContainer(level, support, outcome.inventoryConsumptions());
+        } else {
+            if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
+                return;
             }
+            held.shrink(outcome.consumeHeld());
+        }
+        if (!MultiblockOutputDelivery.deliver(level, origin, support, result, bonus)) {
+            return;
         }
     }
 

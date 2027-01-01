@@ -112,6 +112,10 @@ public final class CoreGameplayBindings {
                 pack.bindKnowledgeFlask(api, bridge, id);
                 continue;
             }
+            if (isGoldCaratPath(path)) {
+                pack.bindGoldCarat(api, bridge, id);
+                continue;
+            }
             if (api.foods().get(id).isPresent()) {
                 pack.bindFood(api, bridge, id);
             } else {
@@ -178,6 +182,21 @@ public final class CoreGameplayBindings {
                 .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindBlock: " + id));
         bridge.bindBlock(item);
         boundBlocks.add(id);
+    }
+
+    private static boolean isGoldCaratPath(String path) {
+        return path.startsWith("gold_") && path.endsWith("k");
+    }
+
+    private void bindGoldCarat(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+        if (bridge.isBound(id)) {
+            return;
+        }
+        SlimefunItem item = api.items()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindGoldCarat: " + id));
+        bridge.bindItemLike(item, net.minecraft.world.item.Items.GOLD_INGOT);
+        boundItems.add(id);
     }
 
     private void bindKnowledgeFlask(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {

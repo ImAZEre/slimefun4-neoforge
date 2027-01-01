@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ThreadLocalRandom;
-
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.multiblock.MultiblockHandler;
@@ -17,38 +15,31 @@ import io.github.imazere.slimefun.api.recipe.RecipeType;
 import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
 
 /**
- * Multiblock interact crafting: matches the held Slimefun stack (or a dispenser inventory offer)
- * against a recipe family and records a craft outcome on the {@link MultiblockInteraction}.
+ * Multiblock interact crafting: matches the held stack (or a dispenser inventory offer) against a
+ * recipe family and records a craft outcome on the {@link MultiblockInteraction}.
  */
 public final class MultiblockCraftLogic {
     private static final SlimefunItemId SIFTED_ORE = SlimefunItemId.parse("slimefun:sifted_ore");
-    private static final SlimefunItemId[] ORE_WASHER_DUSTS = {
-        SlimefunItemId.parse("slimefun:iron_dust"),
-        SlimefunItemId.parse("slimefun:gold_dust"),
-        SlimefunItemId.parse("slimefun:copper_dust"),
-        SlimefunItemId.parse("slimefun:tin_dust"),
-        SlimefunItemId.parse("slimefun:zinc_dust"),
-        SlimefunItemId.parse("slimefun:aluminum_dust"),
-        SlimefunItemId.parse("slimefun:magnesium_dust"),
-        SlimefunItemId.parse("slimefun:lead_dust"),
-        SlimefunItemId.parse("slimefun:silver_dust"),
-    };
+    private static final SlimefunItemId STONE_CHUNK = SlimefunItemId.parse("slimefun:stone_chunk");
 
     private MultiblockCraftLogic() {}
 
-    /**
-     * Finds a shapeless recipe of {@code type} that consumes the held item (count must satisfy the
-     * ingredient) and produces one result stack.
-     */
     public static Optional<MultiblockInteraction.CraftOutcome> craftFromHeld(
             RecipeRegistry recipes, RecipeType type, SlimefunItemId held, int heldCount) {
-        Objects.requireNonNull(recipes, "recipes");
-        Objects.requireNonNull(type, "type");
         if (held == null || heldCount <= 0) {
             return Optional.empty();
         }
-        LogicalItemStack offered = LogicalItemStack.ofSlimefun(held, heldCount);
-        Optional<SlimefunRecipe> recipe = recipes.findShapeless(type, List.of(offered));
+        return craftFromHeld(recipes, type, LogicalItemStack.ofSlimefun(held, heldCount));
+    }
+
+    public static Optional<MultiblockInteraction.CraftOutcome> craftFromHeld(
+            RecipeRegistry recipes, RecipeType type, LogicalItemStack held) {
+        Objects.requireNonNull(recipes, "recipes");
+        Objects.requireNonNull(type, "type");
+        if (held == null || held.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<SlimefunRecipe> recipe = recipes.findShapeless(type, List.of(held));
         if (recipe.isEmpty()) {
             return Optional.empty();
         }
@@ -56,15 +47,13 @@ public final class MultiblockCraftLogic {
                 .filter(i -> !i.isEmptySlot())
                 .mapToInt(RecipeIngredient::count)
                 .sum();
-        if (consume <= 0 || consume > heldCount) {
+        if (consume <= 0 || consume > held.count()) {
             return Optional.empty();
         }
-        return Optional.of(new MultiblockInteraction.CraftOutcome(recipe.get().result(), consume, 1));
+        return Optional.of(new MultiblockInteraction.CraftOutcome(
+                recipe.get().result(), consume, recipe.get().resultCount()));
     }
 
-    /**
-     * Matches offered stacks (e.g. full 9-slot dispenser grid) against shaped or shapeless recipes.
-     */
     public static Optional<MultiblockInteraction.CraftOutcome> craftFromOffered(
             RecipeRegistry recipes, RecipeType type, List<LogicalItemStack> offered) {
         Objects.requireNonNull(recipes, "recipes");
@@ -94,9 +83,15 @@ public final class MultiblockCraftLogic {
         if (nonEmpty.isEmpty()) {
             return Optional.empty();
         }
+        if (isOreWasherType(type) && isOnlySiftedOffer(nonEmpty)) {
+            return Optional.of(randomDustOutcome(0, List.of(LogicalItemStack.ofSlimefun(SIFTED_ORE, 1))));
+        }
         Optional<SlimefunRecipe> recipe = recipes.findShapeless(type, nonEmpty);
         if (recipe.isEmpty()) {
             return Optional.empty();
+        }
+        if (OreWasherProcessing.isSiftedOnlyWash(recipe.get())) {
+            return Optional.of(randomDustOutcome(0, List.of(LogicalItemStack.ofSlimefun(SIFTED_ORE, 1))));
         }
         List<LogicalItemStack> consumptions = new ArrayList<>();
         for (RecipeIngredient ingredient : recipe.get().ingredients()) {
@@ -105,7 +100,20 @@ public final class MultiblockCraftLogic {
             }
         }
         return Optional.of(new MultiblockInteraction.CraftOutcome(
-                recipe.get().result(), 0, 1, consumptions));
+                recipe.get().result(), 0, recipe.get().resultCount(), consumptions));
+    }
+
+    private static boolean isOreWasherType(RecipeType type) {
+        return type.id().equals("slimefun:ore_washer");
+    }
+
+    private static boolean isOnlySiftedOffer(List<LogicalItemStack> nonEmpty) {
+        for (LogicalItemStack stack : nonEmpty) {
+            if (stack.slimefunId().filter(SIFTED_ORE::equals).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static Optional<MultiblockInteraction.CraftOutcome> shapedOutcome(SlimefunRecipe shaped) {
@@ -115,10 +123,10 @@ public final class MultiblockCraftLogic {
                 consumptions.add(ingredient.required());
             }
         }
-        return Optional.of(new MultiblockInteraction.CraftOutcome(shaped.result(), 0, 1, consumptions));
+        return Optional.of(new MultiblockInteraction.CraftOutcome(
+                shaped.result(), 0, shaped.resultCount(), consumptions));
     }
 
-    /** Handler that crafts from the held Slimefun item into {@link MultiblockInteraction}. */
     public static MultiblockHandler handler(RecipeRegistry recipes, RecipeType type) {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
@@ -128,72 +136,55 @@ public final class MultiblockCraftLogic {
     public static boolean tryApply(
             RecipeRegistry recipes, RecipeType type, MultiblockInteraction interaction) {
         Objects.requireNonNull(interaction, "interaction");
-        if (type.id().equals("slimefun:ore_washer")) {
-            Optional<MultiblockInteraction.CraftOutcome> washer = tryOreWasher(interaction);
-            if (washer.isPresent()) {
-                interaction.acceptCraft(washer.get());
-                return true;
-            }
+        Optional<MultiblockInteraction.CraftOutcome> fromInv =
+                craftFromOffered(recipes, type, interaction.inventoryOffer());
+        if (fromInv.isPresent()) {
+            interaction.acceptCraft(fromInv.get());
+            return true;
         }
-        Optional<SlimefunItemId> held = interaction.heldItemId();
-        if (held.isPresent()) {
-            Optional<MultiblockInteraction.CraftOutcome> outcome =
-                    craftFromHeld(recipes, type, held.get(), interaction.heldCount());
+        LogicalItemStack held = interaction.heldStack();
+        if (!held.isEmpty()) {
+            Optional<MultiblockInteraction.CraftOutcome> outcome = craftFromHeld(recipes, type, held);
             if (outcome.isPresent()) {
                 interaction.acceptCraft(outcome.get());
                 return true;
             }
+            if (isOreWasherType(type)) {
+                Optional<MultiblockInteraction.CraftOutcome> sifted = consumeSiftedFromHeld(interaction);
+                if (sifted.isPresent()) {
+                    interaction.acceptCraft(sifted.get());
+                    return true;
+                }
+            }
         }
-        Optional<MultiblockInteraction.CraftOutcome> fromInv =
-                craftFromOffered(recipes, type, interaction.inventoryOffer());
-        if (fromInv.isEmpty()) {
-            return false;
-        }
-        interaction.acceptCraft(fromInv.get());
-        return true;
-    }
-
-    private static Optional<MultiblockInteraction.CraftOutcome> tryOreWasher(
-            MultiblockInteraction interaction) {
-        Optional<MultiblockInteraction.CraftOutcome> fromHeld =
-                consumeSiftedFromHeld(interaction);
-        if (fromHeld.isPresent()) {
-            return fromHeld;
-        }
-        return consumeSiftedFromInventory(interaction);
+        return false;
     }
 
     private static Optional<MultiblockInteraction.CraftOutcome> consumeSiftedFromHeld(
             MultiblockInteraction interaction) {
-        return interaction
-                .heldItemId()
-                .filter(SIFTED_ORE::equals)
-                .filter(id -> interaction.heldCount() >= 1)
-                .map(id -> randomDustOutcome(1, List.of()));
-    }
-
-    private static Optional<MultiblockInteraction.CraftOutcome> consumeSiftedFromInventory(
-            MultiblockInteraction interaction) {
-        for (LogicalItemStack stack : interaction.inventoryOffer()) {
-            if (stack == null
-                    || stack.isEmpty()
-                    || stack.slimefunId().filter(SIFTED_ORE::equals).isEmpty()) {
-                continue;
-            }
-            if (stack.count() < 1) {
-                return Optional.empty();
-            }
-            return Optional.of(randomDustOutcome(
-                    0,
-                    List.of(LogicalItemStack.ofSlimefun(SIFTED_ORE, 1))));
+        LogicalItemStack held = interaction.heldStack();
+        if (held.isEmpty() || held.slimefunId().filter(SIFTED_ORE::equals).isEmpty()) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        if (held.count() < 1) {
+            return Optional.empty();
+        }
+        return Optional.of(randomDustOutcome(1, List.of()));
     }
 
     private static MultiblockInteraction.CraftOutcome randomDustOutcome(
             int consumeHeld, List<LogicalItemStack> inventoryConsumptions) {
-        SlimefunItemId dust = ORE_WASHER_DUSTS[ThreadLocalRandom.current().nextInt(ORE_WASHER_DUSTS.length)];
+        SlimefunItemId dust = OreWasherProcessing.randomDustId();
         return new MultiblockInteraction.CraftOutcome(
                 dust, consumeHeld, 1, inventoryConsumptions == null ? List.of() : inventoryConsumptions);
     }
+
+    public static Optional<ItemStackBonus> oreWasherBonus(MultiblockInteraction.CraftOutcome outcome) {
+        if (!outcome.result().path().endsWith("_dust")) {
+            return Optional.empty();
+        }
+        return Optional.of(new ItemStackBonus(STONE_CHUNK, 1));
+    }
+
+    public record ItemStackBonus(SlimefunItemId item, int count) {}
 }

@@ -124,6 +124,17 @@ public final class UtilityGadgetGameEvents {
     }
 
     private static void openGift(Player player, String path) {
+        if ("easter_egg".equals(path) && player.level() instanceof ServerLevel level) {
+            for (int i = 0; i < 2; i++) {
+                var rocket = new net.minecraft.world.entity.projectile.FireworkRocketEntity(
+                        level,
+                        player.getX(),
+                        player.getY() + 1.0,
+                        player.getZ(),
+                        new ItemStack(Items.FIREWORK_ROCKET));
+                level.addFreshEntity(rocket);
+            }
+        }
         ItemStack reward =
                 switch (path) {
                     case "christmas_present" -> rollChristmasGift();

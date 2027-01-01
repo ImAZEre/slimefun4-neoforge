@@ -14,6 +14,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
  */
 public final class SlimefunRecipe {
     private final SlimefunItemId result;
+    private final int resultCount;
     private final RecipeType type;
     private final List<RecipeIngredient> ingredients;
 
@@ -21,21 +22,27 @@ public final class SlimefunRecipe {
      * Legacy constructor: each input id becomes a Slimefun-only ingredient of count 1.
      */
     public SlimefunRecipe(SlimefunItemId result, RecipeType type, List<SlimefunItemId> inputs) {
-        this.result = Objects.requireNonNull(result, "result");
-        this.type = Objects.requireNonNull(type, "type");
-        this.ingredients = List.copyOf(toIngredients(inputs));
+        this(result, type, toIngredients(inputs), true, 1);
     }
 
     private SlimefunRecipe(
-            SlimefunItemId result, RecipeType type, List<RecipeIngredient> ingredients, boolean marker) {
+            SlimefunItemId result,
+            RecipeType type,
+            List<RecipeIngredient> ingredients,
+            boolean marker,
+            int resultCount) {
         this.result = Objects.requireNonNull(result, "result");
         this.type = Objects.requireNonNull(type, "type");
         this.ingredients = List.copyOf(Objects.requireNonNull(ingredients, "ingredients"));
+        if (resultCount <= 0) {
+            throw new IllegalArgumentException("resultCount must be > 0");
+        }
+        this.resultCount = resultCount;
     }
 
     public static SlimefunRecipe ofIngredients(
             SlimefunItemId result, RecipeType type, List<RecipeIngredient> ingredients) {
-        return new SlimefunRecipe(result, type, ingredients, true);
+        return new SlimefunRecipe(result, type, ingredients, true, 1);
     }
 
     public static SlimefunRecipe ofIngredients(
@@ -49,8 +56,23 @@ public final class SlimefunRecipe {
         return ofIngredients(result, type, List.<RecipeIngredient>of());
     }
 
+    public static SlimefunRecipe ofYield(
+            SlimefunItemId result, int resultCount, RecipeType type, List<RecipeIngredient> ingredients) {
+        return new SlimefunRecipe(result, type, ingredients, true, resultCount);
+    }
+
+    public static SlimefunRecipe ofYield(
+            SlimefunItemId result, int resultCount, RecipeType type, RecipeIngredient... ingredients) {
+        Objects.requireNonNull(ingredients, "ingredients");
+        return ofYield(result, resultCount, type, List.of(ingredients));
+    }
+
     public SlimefunItemId result() {
         return result;
+    }
+
+    public int resultCount() {
+        return resultCount;
     }
 
     public RecipeType type() {
