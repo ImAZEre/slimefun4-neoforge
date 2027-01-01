@@ -26,7 +26,7 @@ import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.registry.ModDataComponents;
 
 /**
- * Active ancient runes: enchant / soulbind nearby items, reset villagers, and elemental buffs on use.
+ * Active ancient runes: enchant / soulbind nearby items and reset villagers.
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class RuneGameEvents {
@@ -77,6 +77,16 @@ public final class RuneGameEvents {
         if (path.filter("ancient_rune_villagers"::equals).isEmpty()) {
             return;
         }
+        String professionPath = villager.getVillagerData()
+                .profession()
+                .unwrapKey()
+                .map(key -> key.identifier().getPath())
+                .orElse("none");
+        if ("none".equals(professionPath) || "nitwit".equals(professionPath)) {
+            event.getEntity().sendSystemMessage(Component.literal("§cThis villager cannot be reset."));
+            event.setCanceled(true);
+            return;
+        }
         if (villager.level() instanceof ServerLevel serverLevel) {
             serverLevel.registryAccess()
                     .lookupOrThrow(Registries.VILLAGER_PROFESSION)
@@ -84,6 +94,8 @@ public final class RuneGameEvents {
                     .ifPresent(holder -> villager.setVillagerData(
                             villager.getVillagerData().withProfession(holder)));
         }
+        int level = villager.getVillagerData().level();
+        villager.setVillagerData(villager.getVillagerData().withLevel(Math.max(1, level)));
         villager.setVillagerXp(0);
         villager.getOffers().clear();
         event.getItemStack().shrink(1);
@@ -98,19 +110,13 @@ public final class RuneGameEvents {
             return;
         }
         String path = slimefunPath(event.getItemStack()).orElse("");
-        if (path.startsWith("ancient_rune_")) {
+        if ("blank_rune".equals(path) || path.startsWith("ancient_rune_")) {
             if ("ancient_rune_enchantment".equals(path)
                     || "ancient_rune_soulbound".equals(path)
                     || "ancient_rune_villagers".equals(path)) {
                 player.sendSystemMessage(
                         Component.literal("§7Drop the rune on an item, or use villagers rune on a villager."));
-                event.setCanceled(true);
-                return;
             }
-            applyElementalBuff(player, path);
-            event.getItemStack().shrink(1);
-            event.setCanceled(true);
-        } else if ("blank_rune".equals(path)) {
             event.setCanceled(true);
         }
     }
@@ -124,25 +130,18 @@ public final class RuneGameEvents {
         if (options.isEmpty()) {
             return;
         }
-        var pick = options.get(player.getRandom().nextInt(options.size()));
+        var applicable = options.stream()
+                .filter(holder -> holder.value().canEnchant(item))
+                .toList();
+        if (applicable.isEmpty()) {
+            return;
+        }
+        var pick = applicable.get(player.getRandom().nextInt(applicable.size()));
         ItemEnchantments.Mutable mutable =
                 new ItemEnchantments.Mutable(EnchantmentHelper.getEnchantmentsForCrafting(item));
         int enchantLevel = 1 + player.getRandom().nextInt(Math.max(1, pick.value().getMaxLevel()));
         mutable.set(pick, enchantLevel);
         EnchantmentHelper.setEnchantments(item, mutable.toImmutable());
-    }
-
-    private static void applyElementalBuff(Player player, String path) {
-        if (path.contains("fire")) {
-            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                    net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 200, 0, true, false));
-        } else if (path.contains("water")) {
-            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                    net.minecraft.world.effect.MobEffects.WATER_BREATHING, 200, 0, true, false));
-        } else if (path.contains("air")) {
-            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                    net.minecraft.world.effect.MobEffects.SLOW_FALLING, 160, 0, true, false));
-        }
     }
 
     private static Optional<String> slimefunPath(ItemStack stack) {

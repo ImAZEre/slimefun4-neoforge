@@ -2,6 +2,7 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -22,6 +23,18 @@ import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
 public final class MultiblockCraftLogic {
     private static final SlimefunItemId SIFTED_ORE = SlimefunItemId.parse("slimefun:sifted_ore");
     private static final SlimefunItemId STONE_CHUNK = SlimefunItemId.parse("slimefun:stone_chunk");
+    private static final SlimefunItemId TABLE_SAW = SlimefunItemId.parse("slimefun:table_saw");
+    private static final Map<String, String> LOG_TO_PLANKS = Map.ofEntries(
+            Map.entry("minecraft:oak_log", "minecraft:oak_planks"),
+            Map.entry("minecraft:spruce_log", "minecraft:spruce_planks"),
+            Map.entry("minecraft:birch_log", "minecraft:birch_planks"),
+            Map.entry("minecraft:jungle_log", "minecraft:jungle_planks"),
+            Map.entry("minecraft:acacia_log", "minecraft:acacia_planks"),
+            Map.entry("minecraft:dark_oak_log", "minecraft:dark_oak_planks"),
+            Map.entry("minecraft:mangrove_log", "minecraft:mangrove_planks"),
+            Map.entry("minecraft:cherry_log", "minecraft:cherry_planks"),
+            Map.entry("minecraft:crimson_stem", "minecraft:crimson_planks"),
+            Map.entry("minecraft:warped_stem", "minecraft:warped_planks"));
 
     private MultiblockCraftLogic() {}
 
@@ -146,6 +159,33 @@ public final class MultiblockCraftLogic {
 
     public static MultiblockHandler makeshiftSmelteryHandler(RecipeRegistry recipes) {
         return handler(recipes, RecipeType.SMELTERY, MultiblockCraftLogic::isSimpleSmelteryRecipe);
+    }
+
+    public static MultiblockHandler tableSawHandler() {
+        return interaction -> {
+            if (!"table_saw".equals(interaction.definition().id().path())) {
+                return false;
+            }
+            LogicalItemStack held = interaction.heldStack();
+            if (held.isEmpty() || held.count() < 1) {
+                return false;
+            }
+            Optional<String> logId = held.vanillaItemId();
+            if (logId.isEmpty()) {
+                return false;
+            }
+            String planks = LOG_TO_PLANKS.get(logId.get());
+            if (planks == null) {
+                return false;
+            }
+            interaction.acceptCraft(new MultiblockInteraction.CraftOutcome(
+                    TABLE_SAW,
+                    1,
+                    8,
+                    List.of(),
+                    Optional.of(LogicalItemStack.ofVanilla(planks, 8))));
+            return true;
+        };
     }
 
     private static boolean isSimpleSmelteryRecipe(SlimefunRecipe recipe) {

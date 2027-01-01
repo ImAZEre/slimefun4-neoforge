@@ -61,10 +61,10 @@ public final class MedicalGameEvents {
                 event.setCanceled(true);
             }
             case "splint" -> {
-                if (!needsBurnOrWoundHeal(player)) {
+                if (player.hurtTime <= 0) {
                     return;
                 }
-                consumeHeal(player, stack, event.getHand(), 4, true);
+                consumeHeal(player, stack, event.getHand(), 4, false);
                 event.setCanceled(true);
             }
             case "vitamins", "medicine" -> {
@@ -93,8 +93,6 @@ public final class MedicalGameEvents {
         if (!event.getLevel().isClientSide() && "magic_sugar".equals(slimefunPath(event.getItemStack()).orElse(""))) {
             var state = event.getLevel().getBlockState(event.getPos());
             if (state.is(Blocks.DISPENSER) || state.is(Blocks.ENCHANTING_TABLE)) {
-                event.getEntity()
-                        .addEffect(new MobEffectInstance(MobEffects.SPEED, 600, 3, true, true));
                 event.setCanceled(true);
                 return;
             }
@@ -110,10 +108,10 @@ public final class MedicalGameEvents {
         }
         if ("infernal_bonemeal".equals(path.get())) {
             BlockState state = event.getLevel().getBlockState(event.getPos());
-            if (state.is(Blocks.NETHER_WART) && state.getValue(CropBlock.AGE) < CropBlock.MAX_AGE) {
+            if (state.is(Blocks.NETHER_WART)) {
                 event.getLevel().setBlock(
                         event.getPos(),
-                        state.setValue(CropBlock.AGE, state.getValue(CropBlock.AGE) + 1),
+                        state.setValue(CropBlock.AGE, CropBlock.MAX_AGE),
                         2);
                 stack.shrink(1);
                 event.setCanceled(true);

@@ -144,6 +144,7 @@ public final class CoreMultiblockBindings {
                         .displayName("Magic Workbench")
                         .pattern(MultiblockPattern.builder()
                                 .origin(StructureBlockMatcher.either(originId, "minecraft:bookshelf"))
+                                .at(-1, 0, 0, StructureBlockMatcher.vanilla("minecraft:crafting_table"))
                                 .at(1, 0, 0, DISPENSER)
                                 .rotatable(true)
                                 .build())
@@ -161,12 +162,12 @@ public final class CoreMultiblockBindings {
                 .register(MultiblockDefinition.builder(originId)
                         .displayName("Pressure Chamber")
                         .pattern(MultiblockPattern.builder()
-                                .origin(StructureBlockMatcher.either(originId, "minecraft:glass"))
-                                .at(0, 1, 0, DISPENSER)
+                                .origin(StructureBlockMatcher.either(originId, "minecraft:cauldron"))
+                                .at(0, 2, 0, DISPENSER)
                                 .rotatable(false)
                                 .build())
                         .handler(MultiblockCraftLogic.handler(api.recipes(), type))
-                        .containerAt(0, 1, 0)
+                        .containerAt(0, 2, 0)
                         .build());
         boundIds.add(originId);
         recipeTypes.put(originId, type);
@@ -219,7 +220,7 @@ public final class CoreMultiblockBindings {
                                 .origin(StructureBlockMatcher.either(originId, "minecraft:stonecutter"))
                                 .rotatable(false)
                                 .build())
-                        .handler(MultiblockCraftLogic.handler(api.recipes(), RecipeType.MACHINE))
+                        .handler(MultiblockCraftLogic.tableSawHandler())
                         .withoutContainer()
                         .build());
         boundIds.add(originId);

@@ -140,14 +140,24 @@ public final class MultiblockInteraction {
             SlimefunItemId result,
             int consumeHeld,
             int resultCount,
-            List<LogicalItemStack> inventoryConsumptions) {
+            List<LogicalItemStack> inventoryConsumptions,
+            Optional<LogicalItemStack> productOverride) {
         public CraftOutcome(SlimefunItemId result, int consumeHeld, int resultCount) {
-            this(result, consumeHeld, resultCount, List.of());
+            this(result, consumeHeld, resultCount, List.of(), Optional.empty());
+        }
+
+        public CraftOutcome(
+                SlimefunItemId result,
+                int consumeHeld,
+                int resultCount,
+                List<LogicalItemStack> inventoryConsumptions) {
+            this(result, consumeHeld, resultCount, inventoryConsumptions, Optional.empty());
         }
 
         public CraftOutcome {
             Objects.requireNonNull(result, "result");
             Objects.requireNonNull(inventoryConsumptions, "inventoryConsumptions");
+            Objects.requireNonNull(productOverride, "productOverride");
             inventoryConsumptions = List.copyOf(inventoryConsumptions);
             if (consumeHeld < 0) {
                 throw new IllegalArgumentException("consumeHeld must be >= 0");

@@ -5,7 +5,11 @@ import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -100,14 +104,18 @@ public final class MultiblockGameEvents {
         if ("reinforced_spawner".equals(outcome.result().path())) {
             brokenSpawnerMob = readBrokenSpawnerMob(level, support.orElse(BlockPos.ZERO), held, outcome);
         }
-        ItemStack result = LogicalItemStackBridge.toItemStack(
-                LogicalItemStack.ofSlimefun(outcome.result(), outcome.resultCount()));
+        ItemStack result = outcome.productOverride()
+                .map(stack -> LogicalItemStackBridge.toItemStack(
+                        stack.count() > 0 ? stack : stack.withCount(outcome.resultCount())))
+                .orElseGet(() -> LogicalItemStackBridge.toItemStack(
+                        LogicalItemStack.ofSlimefun(outcome.result(), outcome.resultCount())));
         if (result.isEmpty()) {
             return;
         }
         if (brokenSpawnerMob != null) {
             result.set(ModDataComponents.BROKEN_SPAWNER_ENTITY.get(), brokenSpawnerMob);
         }
+        applyWalkingStickEnchant(player, result, outcome.result().path());
         ItemStack bonus = ItemStack.EMPTY;
         if ("ore_washer".equals(matched.definition().id().path())) {
             bonus = MultiblockCraftLogic.oreWasherBonus(outcome)
@@ -233,5 +241,24 @@ public final class MultiblockGameEvents {
             return Optional.empty();
         }
         return LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+    }
+
+    private static void applyWalkingStickEnchant(Player player, ItemStack stack, String path) {
+        int level = switch (path) {
+            case "grandmas_walking_stick" -> 2;
+            case "grandpas_walking_stick" -> 5;
+            default -> 0;
+        };
+        if (level <= 0 || stack.isEmpty() || !(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        var lookup = serverLevel.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var key = net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.ENCHANTMENT, Identifier.parse("minecraft:knockback"));
+        lookup.get(key).ifPresent(holder -> {
+            ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            mutable.set(holder, level);
+            EnchantmentHelper.setEnchantments(stack, mutable.toImmutable());
+        });
     }
 }

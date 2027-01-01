@@ -904,54 +904,33 @@ public final class CoreFeatureSeeds {
     }
 
     private static void registerFoodComponents(SlimefunApi api) {
-        food(api, "organic_food", 4, 0.4f);
-        for (String variant : List.of(
-                "organic_food_wheat",
-                "organic_food_carrot",
-                "organic_food_potato",
-                "organic_food_seeds",
-                "organic_food_beetroot",
-                "organic_food_melon",
-                "organic_food_apple",
-                "organic_food_sweet_berries",
-                "organic_food_kelp",
-                "organic_food_cocoa",
-                "organic_food_seagrass")) {
-            food(api, variant, 4, 0.4f);
-        }
-        food(api, "apple_juice", 3, 0.3f);
-        food(api, "carrot_juice", 3, 0.3f);
-        food(api, "melon_juice", 3, 0.3f);
-        food(api, "pumpkin_juice", 3, 0.3f);
-        food(api, "sweet_berry_juice", 3, 0.3f);
-        food(api, "glow_berry_juice", 3, 0.3f);
-        food(api, "golden_apple_juice", 6, 0.8f);
-        for (String holiday : List.of(
+        // Drink-style juices / holiday milks: edible with zero vanilla nutrition; effects in FoodGameEvents.
+        for (String drink : List.of(
+                "apple_juice",
+                "carrot_juice",
+                "melon_juice",
+                "pumpkin_juice",
+                "sweet_berry_juice",
+                "glow_berry_juice",
+                "golden_apple_juice",
                 "christmas_milk",
                 "christmas_hot_chocolate",
                 "christmas_chocolate_milk",
                 "christmas_egg_nog",
-                "christmas_apple_cider",
-                "christmas_cookie",
-                "christmas_cake",
-                "christmas_fruit_cake",
-                "christmas_apple_pie",
-                "christmas_caramel",
-                "christmas_caramel_apple",
-                "christmas_chocolate_apple")) {
-            food(api, holiday, 4, 0.35f);
+                "christmas_apple_cider")) {
+            potionDrink(api, drink);
         }
-        food(api, "carrot_pie", 5, 0.45f);
         food(api, "fortune_cookie", 2, 0.2f);
-        food(api, "beef_jerky", 6, 0.6f);
-        food(api, "fish_jerky", 5, 0.5f);
-        food(api, "chicken_jerky", 6, 0.6f);
-        food(api, "pork_jerky", 6, 0.6f);
-        food(api, "rabbit_jerky", 5, 0.5f);
-        food(api, "mutton_jerky", 6, 0.6f);
-        food(api, "monster_jerky", 4, 0.4f);
-        food(api, "kelp_cookie", 2, 0.2f);
-        food(api, "easter_apple_pie", 5, 0.45f);
+        for (String jerky : List.of(
+                "beef_jerky",
+                "pork_jerky",
+                "chicken_jerky",
+                "mutton_jerky",
+                "rabbit_jerky",
+                "fish_jerky",
+                "monster_jerky")) {
+            potionDrink(api, jerky);
+        }
         api.foods()
                 .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id("diet_cookie"))
                         .nutrition(2)
@@ -967,6 +946,15 @@ public final class CoreFeatureSeeds {
                 .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
                         .nutrition(nutrition)
                         .saturation(saturation)
+                        .alwaysEdible(true)
+                        .build());
+    }
+
+    private static void potionDrink(SlimefunApi api, String path) {
+        api.foods()
+                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
+                        .nutrition(0)
+                        .saturation(0f)
                         .alwaysEdible(true)
                         .build());
     }

@@ -120,7 +120,7 @@ public final class UtilityGadgetGameEvents {
         SimpleContainer trash = new SimpleContainer(27);
         player.openMenu(new SimpleMenuProvider(
                 (id, inv, p) -> new VoidTrashContainerMenu(id, inv, trash, () -> {}),
-                Component.translatable("container.chest")));
+                Component.literal("Delete Items")));
     }
 
     private static void openGift(Player player, String path) {

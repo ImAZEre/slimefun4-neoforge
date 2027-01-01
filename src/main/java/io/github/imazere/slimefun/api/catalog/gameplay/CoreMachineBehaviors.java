@@ -155,11 +155,7 @@ public final class CoreMachineBehaviors {
                 256L,
                 12L,
                 10,
-                java.util.Set.of(
-                        "minecraft:coal",
-                        "minecraft:charcoal",
-                        "minecraft:blaze_powder",
-                        "slimefun:bucket_of_oil"));
+                java.util.Set.of("slimefun:bucket_of_oil", "slimefun:bucket_of_fuel"));
         pack.addFuelGenerator(
                 api,
                 id("magnesium_generator"),
