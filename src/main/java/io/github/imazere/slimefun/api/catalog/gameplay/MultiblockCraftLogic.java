@@ -93,7 +93,7 @@ public final class MultiblockCraftLogic {
 
     public static Optional<MultiblockInteraction.CraftOutcome> craftFromOffered(
             RecipeRegistry recipes, RecipeType type, List<LogicalItemStack> offered) {
-        return craftFromOffered(recipes, type, recipe -> true, offered);
+        return craftFromOffered(recipes, type, recipe -> true, offered, Optional.empty());
     }
 
     public static Optional<MultiblockInteraction.CraftOutcome> craftFromOffered(
@@ -101,11 +101,24 @@ public final class MultiblockCraftLogic {
             RecipeType type,
             Predicate<SlimefunRecipe> recipeFilter,
             List<LogicalItemStack> offered) {
+        return craftFromOffered(recipes, type, recipeFilter, offered, Optional.empty());
+    }
+
+    public static Optional<MultiblockInteraction.CraftOutcome> craftFromOffered(
+            RecipeRegistry recipes,
+            RecipeType type,
+            Predicate<SlimefunRecipe> recipeFilter,
+            List<LogicalItemStack> offered,
+            Optional<SlimefunItemId> preferredResult) {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(offered, "offered");
+        Objects.requireNonNull(preferredResult, "preferredResult");
         if (offered.size() == 9) {
-            Optional<SlimefunRecipe> crafted = recipes.findCrafting(type, offered).filter(recipeFilter);
+            Optional<SlimefunRecipe> crafted = preferredResult
+                    .flatMap(id -> recipes.findCrafting(type, offered, id))
+                    .or(() -> recipes.findCrafting(type, offered))
+                    .filter(recipeFilter);
             if (crafted.isPresent()) {
                 return shapedOutcome(crafted.get());
             }
@@ -237,8 +250,9 @@ public final class MultiblockCraftLogic {
             Predicate<SlimefunRecipe> recipeFilter,
             MultiblockInteraction interaction) {
         Objects.requireNonNull(interaction, "interaction");
-        Optional<MultiblockInteraction.CraftOutcome> fromInv =
-                craftFromOffered(recipes, type, recipeFilter, interaction.inventoryOffer());
+        Optional<SlimefunItemId> craftHint = interaction.heldStack().slimefunId();
+        Optional<MultiblockInteraction.CraftOutcome> fromInv = craftFromOffered(
+                recipes, type, recipeFilter, interaction.inventoryOffer(), craftHint);
         if (fromInv.isPresent()) {
             interaction.acceptCraft(fromInv.get());
             return true;

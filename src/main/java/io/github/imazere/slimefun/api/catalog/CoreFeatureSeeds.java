@@ -911,7 +911,6 @@ public final class CoreFeatureSeeds {
                         .nutrition(0)
                         .saturation(0f)
                         .alwaysEdible(true)
-                        .eatSeconds(2)
                         .build());
         bindVanillaEdible(api, "christmas_cookie", "minecraft:cookie", 2, 0.1f);
         bindVanillaEdible(api, "christmas_cake", "minecraft:pumpkin_pie", 8, 0.3f);
@@ -932,9 +931,9 @@ public final class CoreFeatureSeeds {
         registerJuices(api);
         api.foods()
                 .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id("diet_cookie"))
-                        .nutrition(0)
-                        .saturation(0f)
-                        .alwaysEdible(true)
+                        .nutrition(2)
+                        .saturation(0.1f)
+                        .alwaysEdible(false)
                         .effect(io.github.imazere.slimefun.api.food.FoodEffect.of(
                                 "minecraft:levitation", 60, 1))
                         .build());
@@ -951,12 +950,7 @@ public final class CoreFeatureSeeds {
 
     private static void bindVanillaEdible(
             SlimefunApi api, String path, String unusedPrototype, int nutrition, float saturation) {
-        api.foods()
-                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
-                        .nutrition(nutrition)
-                        .saturation(saturation)
-                        .alwaysEdible(true)
-                        .build());
+        bindVanillaEdibleNoAlwaysEdible(api, path, unusedPrototype, nutrition, saturation);
     }
 
     private static void registerJuices(SlimefunApi api) {
@@ -979,7 +973,6 @@ public final class CoreFeatureSeeds {
                             .nutrition(0)
                             .saturation(0f)
                             .alwaysEdible(true)
-                            .eatSeconds(2)
                             .build());
         }
     }

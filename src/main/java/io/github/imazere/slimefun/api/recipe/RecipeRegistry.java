@@ -106,17 +106,21 @@ public final class RecipeRegistry {
     public synchronized Optional<SlimefunRecipe> findCrafting(
             RecipeType type, List<LogicalItemStack> offered) {
         if (offered.size() == 9) {
-            Optional<SlimefunRecipe> lastShaped = Optional.empty();
+            Optional<SlimefunRecipe> only = Optional.empty();
             for (SlimefunRecipe recipe : recipes) {
                 if (!recipe.type().equals(type) || recipe.ingredients().size() != 9) {
                     continue;
                 }
-                if (RecipeMatcher.matchesShaped(recipe, offered)) {
-                    lastShaped = Optional.of(recipe);
+                if (!RecipeMatcher.matchesShaped(recipe, offered)) {
+                    continue;
                 }
+                if (only.isPresent()) {
+                    return Optional.empty();
+                }
+                only = Optional.of(recipe);
             }
-            if (lastShaped.isPresent()) {
-                return lastShaped;
+            if (only.isPresent()) {
+                return only;
             }
         }
         return findShapeless(type, offered);

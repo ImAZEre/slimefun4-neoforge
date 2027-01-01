@@ -146,8 +146,8 @@ public final class MinecraftItemBridge {
         if (food.alwaysEdible()) {
             props.alwaysEdible();
         }
-        int eatTicks = Math.max(1, food.eatSeconds()) * 20;
-        Consumable consumable = Consumable.builder().consumeSeconds(eatTicks / 20f).build();
+        Consumable consumable =
+                Consumable.builder().consumeSeconds(food.consumeSeconds()).build();
         DeferredItem<Item> deferred = items.registerItem(
                 id.path(),
                 Item::new,

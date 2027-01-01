@@ -77,14 +77,30 @@ public final class GrowthAcceleratorLogic implements TickingMachine {
             return 1;
         }
         progress = 0;
-        // Menu presence is optional (accelerators still work without inventory).
-        menu.get();
+        Optional<BlockMenu> liveMenu = menu.get();
+        if (liveMenu.isEmpty() || !hasAcceleratorFuel(liveMenu.get())) {
+            return 1;
+        }
         int count = actor.accelerate(location.get(), radius, mode);
         if (count > 0) {
             accelerated += count;
-            consumeAcceleratorFuel(menu.get().orElse(null), count);
+            consumeAcceleratorFuel(liveMenu.get(), count);
         }
         return 1;
+    }
+
+    private boolean hasAcceleratorFuel(BlockMenu liveMenu) {
+        String fuelPrefix = mode == Mode.ANIMAL ? "organic_food" : "fertilizer";
+        for (int slot : MenuProcessing.inputSlotIndices(liveMenu)) {
+            var stack = liveMenu.get(slot);
+            if (!stack.isEmpty()
+                    && stack.slimefunId()
+                            .map(id -> id.path().startsWith(fuelPrefix))
+                            .orElse(false)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void consumeAcceleratorFuel(BlockMenu liveMenu, int times) {

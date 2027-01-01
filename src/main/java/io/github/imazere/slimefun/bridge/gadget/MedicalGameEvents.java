@@ -77,6 +77,9 @@ public final class MedicalGameEvents {
                 event.setCanceled(true);
             }
             case "magic_sugar" -> {
+                if (magicSugarClickedDispenserOrEnchant(player)) {
+                    return;
+                }
                 stack.shrink(1);
                 player.addEffect(new MobEffectInstance(MobEffects.SPEED, 600, 3, true, true));
                 event.setCanceled(true);
@@ -90,13 +93,6 @@ public final class MedicalGameEvents {
 
     @SubscribeEvent
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!event.getLevel().isClientSide() && "magic_sugar".equals(slimefunPath(event.getItemStack()).orElse(""))) {
-            var state = event.getLevel().getBlockState(event.getPos());
-            if (state.is(Blocks.DISPENSER) || state.is(Blocks.ENCHANTING_TABLE)) {
-                event.setCanceled(true);
-                return;
-            }
-        }
         if (event.getLevel().isClientSide()) {
             return;
         }
@@ -186,6 +182,20 @@ public final class MedicalGameEvents {
             thrown.shootFromRotation(player, player.getXRot(), player.getYRot(), -20.0f, 0.7f, 1.0f);
         }
         level.addFreshEntity(projectile);
+    }
+
+    private static boolean magicSugarClickedDispenserOrEnchant(Player player) {
+        var hit = player.level().clip(new net.minecraft.world.level.ClipContext(
+                player.getEyePosition(),
+                player.getEyePosition().add(player.getLookAngle().scale(5.0)),
+                net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                player));
+        if (!hit.getType().equals(net.minecraft.world.phys.HitResult.Type.BLOCK)) {
+            return false;
+        }
+        var state = player.level().getBlockState(hit.getBlockPos());
+        return state.is(Blocks.DISPENSER) || state.is(Blocks.ENCHANTING_TABLE);
     }
 
     private static boolean splintAllowed(Player player) {

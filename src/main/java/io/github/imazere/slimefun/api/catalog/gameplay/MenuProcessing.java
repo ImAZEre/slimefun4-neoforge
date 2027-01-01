@@ -45,7 +45,10 @@ public final class MenuProcessing {
             for (int i = 0; i < 9; i++) {
                 grid.add(menu.get(inputs.get(i)));
             }
-            Optional<SlimefunRecipe> shaped = recipes.findCrafting(type, grid);
+            Optional<SlimefunItemId> preferred = preferredOutputResult(menu);
+            Optional<SlimefunRecipe> shaped = preferred
+                    .flatMap(id -> recipes.findCrafting(type, grid, id))
+                    .or(() -> recipes.findCrafting(type, grid));
             if (shaped.isPresent()) {
                 return shaped;
             }
@@ -313,6 +316,19 @@ public final class MenuProcessing {
 
     public static List<Integer> inputSlotIndices(BlockMenu menu) {
         return inputSlots(menu);
+    }
+
+    /** Output-slot slimefun item used to disambiguate colliding shaped crafts (auto crafters). */
+    public static Optional<SlimefunItemId> preferredOutputResult(BlockMenu menu) {
+        Objects.requireNonNull(menu, "menu");
+        for (int slot : extractSlots(menu)) {
+            LogicalItemStack stack = menu.get(slot);
+            Optional<SlimefunItemId> id = stack.slimefunId();
+            if (id.isPresent() && !stack.isEmpty()) {
+                return id;
+            }
+        }
+        return Optional.empty();
     }
 
     private static List<Integer> inputSlots(BlockMenu menu) {

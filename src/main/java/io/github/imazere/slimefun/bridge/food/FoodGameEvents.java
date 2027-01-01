@@ -97,6 +97,7 @@ public final class FoodGameEvents {
 
         if ("medicine".equals(path) && entity instanceof Player player) {
             applyMedicine(player);
+            returnBottle(entity);
             return;
         }
 
@@ -124,6 +125,7 @@ public final class FoodGameEvents {
             player.sendSystemMessage(Component.literal("§6[Fortune] §f" + fortune));
         } else if ("monster_jerky".equals(path)) {
             entity.removeEffect(MobEffects.HUNGER);
+            applyEffect(entity, "minecraft:saturation", 5, 0);
         } else if ("diet_cookie".equals(path)) {
             entity.removeEffect(MobEffects.LEVITATION);
             applyEffect(entity, "minecraft:levitation", 60, 1);

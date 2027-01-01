@@ -69,13 +69,13 @@ public final class RadiationGameEvents {
             } else {
                 EXPOSURE.remove(player.getUUID());
             }
-            applySymptoms(player, current > 0 ? current - 1 : 0);
             return;
         }
         int gain = exposureGain(player);
         if (gain <= 0) {
             int current = EXPOSURE.getOrDefault(player.getUUID(), 0);
             if (current > 0) {
+                applySymptoms(player, current);
                 EXPOSURE.put(player.getUUID(), current - 1);
             } else {
                 EXPOSURE.remove(player.getUUID());
