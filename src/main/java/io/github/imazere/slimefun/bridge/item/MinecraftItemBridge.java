@@ -131,6 +131,10 @@ public final class MinecraftItemBridge {
         DeferredItem<Item> deferred;
         if (prototype instanceof ExperienceBottleItem) {
             deferred = items.registerItem(id.path(), ExperienceBottleItem::new, Item.Properties::new);
+        } else if (prototype == Items.GLASS_BOTTLE) {
+            deferred = items.registerItem(id.path(), Item::new, p -> p.stacksTo(8));
+        } else if (prototype == Items.SNOWBALL) {
+            deferred = items.registerItem(id.path(), Item::new, p -> p.stacksTo(8));
         } else {
             deferred = items.registerSimpleItem(id.path());
         }
@@ -228,6 +232,21 @@ public final class MinecraftItemBridge {
         SlimefunItemId id = requireBindable(item);
         ensureUnbound(id);
         DeferredBlock<Block> deferredBlock = blocks.registerSimpleBlock(id.path());
+        DeferredItem<BlockItem> deferredItem = items.registerSimpleBlockItem(deferredBlock);
+        MinecraftItemBinding binding = MinecraftItemBinding.blockAndItem(id, deferredBlock, deferredItem);
+        bindings.put(id, binding);
+        return binding;
+    }
+
+    /** Binds a placeable using vanilla block behaviour (e.g. gold block for {@code gold_24k_block}). */
+    public synchronized MinecraftItemBinding bindBlockLike(SlimefunItem item, Block prototype) {
+        Objects.requireNonNull(prototype, "prototype");
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        DeferredBlock<Block> deferredBlock = blocks.registerBlock(
+                id.path(),
+                Block::new,
+                () -> BlockBehaviour.Properties.ofFullCopy(prototype));
         DeferredItem<BlockItem> deferredItem = items.registerSimpleBlockItem(deferredBlock);
         MinecraftItemBinding binding = MinecraftItemBinding.blockAndItem(id, deferredBlock, deferredItem);
         bindings.put(id, binding);

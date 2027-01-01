@@ -11,5 +11,7 @@ public enum DamageType {
     FIRE,
     LAVA,
     DROWNING,
+    FALL,
+    ENTITY_ATTACK,
     OTHER
 }

@@ -162,8 +162,18 @@ public final class WorldMachineActionHooks {
             AABB box = new AABB(center).inflate(radius, 2.0, radius);
             for (net.minecraft.world.entity.animal.Animal animal :
                     level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box)) {
-                if (animal.canFallInLove()) {
+                if (!animal.isBaby() && animal.canFallInLove() && !animal.isInLove()) {
                     animal.setInLove(null);
+                    level.sendParticles(
+                            net.minecraft.core.particles.ParticleTypes.HEART,
+                            animal.getX(),
+                            animal.getEyeY(),
+                            animal.getZ(),
+                            8,
+                            0.2,
+                            0.2,
+                            0.2,
+                            0.0);
                     return 1;
                 }
             }

@@ -107,7 +107,12 @@ public final class CoreGameplayBindings {
             pack.bindBlock(api, bridge, id);
         }
         for (String path : PLACEABLE_BLOCKS) {
-            pack.bindBlock(api, bridge, SlimefunItemId.parse("slimefun:" + path));
+            SlimefunItemId placeId = SlimefunItemId.parse("slimefun:" + path);
+            if ("gold_24k_block".equals(path)) {
+                pack.bindVanillaLikeBlock(api, bridge, placeId, net.minecraft.world.level.block.Blocks.GOLD_BLOCK);
+            } else {
+                pack.bindBlock(api, bridge, placeId);
+            }
         }
         for (SlimefunItemId id : tools.toolIds()) {
             if (equippableFirst.contains(id)) {
@@ -130,6 +135,10 @@ public final class CoreGameplayBindings {
             }
             if ("filled_flask_of_knowledge".equals(path)) {
                 pack.bindKnowledgeFlask(api, bridge, id, net.minecraft.world.item.Items.EXPERIENCE_BOTTLE);
+                continue;
+            }
+            if ("heavy_cream".equals(path)) {
+                pack.bindKnowledgeFlask(api, bridge, id, net.minecraft.world.item.Items.SNOWBALL);
                 continue;
             }
             if (isGoldCaratPath(path)) {
@@ -200,6 +209,21 @@ public final class CoreGameplayBindings {
                 .get(id)
                 .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindBlock: " + id));
         bridge.bindBlock(item);
+        boundBlocks.add(id);
+    }
+
+    private void bindVanillaLikeBlock(
+            SlimefunApi api,
+            MinecraftItemBridge bridge,
+            SlimefunItemId id,
+            net.minecraft.world.level.block.Block prototype) {
+        if (bridge.isBound(id)) {
+            return;
+        }
+        SlimefunItem item = api.items()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindVanillaLikeBlock: " + id));
+        bridge.bindBlockLike(item, prototype);
         boundBlocks.add(id);
     }
 

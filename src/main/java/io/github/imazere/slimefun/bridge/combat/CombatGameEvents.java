@@ -62,22 +62,13 @@ public final class CombatGameEvents {
                 null,
                 DamageType.MELEE,
                 1.0f);
-        Optional<io.github.imazere.slimefun.api.catalog.gameplay.TalismanCombat.Activation> activation =
-                TalismanCombat.tryActivate(
-                        context, collectTalismanIds(attacker), false, true);
-        activation.ifPresent(act -> {
-            if ("ender_talisman".equals(act.talismanId().path())) {
-                for (TalismanEffect effect : act.effects()) {
-                    Optional<Holder.Reference<MobEffect>> holder =
-                            BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(effect.effectId()));
-                    holder.ifPresent(h -> target.addEffect(new MobEffectInstance(
-                            h, effect.durationTicks(), effect.amplifier(), false, true, true)));
-                }
-                if (act.consumable()) {
-                    consumeTalisman(attacker, act.talismanId());
-                }
-            }
-        });
+        TalismanCombat.tryActivate(context, collectTalismanIds(attacker), false, true)
+                .ifPresent(act -> {
+                    applyEffects(attacker, act.effects());
+                    if (act.consumable()) {
+                        consumeTalisman(attacker, act.talismanId());
+                    }
+                });
     }
 
     @SubscribeEvent
@@ -99,11 +90,15 @@ public final class CombatGameEvents {
             type = DamageType.DROWNING;
         } else if (source.is(DamageTypes.LAVA)) {
             type = DamageType.LAVA;
+        } else if (source.is(DamageTypes.FALL)) {
+            type = DamageType.FALL;
         } else if (source.is(DamageTypeTags.IS_FIRE)) {
             type = DamageType.FIRE;
         } else if (direct instanceof Projectile projectile) {
             type = DamageType.PROJECTILE;
             projectileId = ProjectileSpawner.readTaggedId(projectile);
+        } else if (causing instanceof LivingEntity && !(causing instanceof Player)) {
+            type = DamageType.ENTITY_ATTACK;
         } else if (causing instanceof Player) {
             type = DamageType.MELEE;
         }

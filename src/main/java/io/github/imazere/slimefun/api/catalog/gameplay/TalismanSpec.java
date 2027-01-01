@@ -18,6 +18,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 public final class TalismanSpec {
     public enum Trigger {
         INCOMING_DAMAGE,
+        ENTITY_ATTACK_INCOMING,
         PROJECTILE_INCOMING,
         FIRE_INCOMING,
         LAVA_INCOMING,
@@ -63,14 +64,14 @@ public final class TalismanSpec {
                 true,
                 100,
                 List.of(effect("minecraft:strength", 3600, 2)),
-                Trigger.INCOMING_DAMAGE);
+                Trigger.ENTITY_ATTACK_INCOMING);
         register(
                 "knight_talisman",
                 true,
                 true,
                 30,
                 List.of(effect("minecraft:regeneration", 100, 3)),
-                Trigger.INCOMING_DAMAGE);
+                Trigger.ENTITY_ATTACK_INCOMING);
         register(
                 "whirlwind_talisman",
                 false,
@@ -108,13 +109,6 @@ public final class TalismanSpec {
         register("magician_talisman", false, false, 80, List.of(), Trigger.ENCHANT);
         register("wizard_talisman", false, false, 60, List.of(), Trigger.ENCHANT);
         register("wise_talisman", false, false, 20, List.of(), Trigger.EXP_GAIN);
-        register(
-                "ender_talisman",
-                false,
-                false,
-                40,
-                List.of(effect("minecraft:weakness", 200, 1)),
-                Trigger.OUTGOING_MELEE);
     }
 
     private final SlimefunItemId id;
@@ -177,7 +171,12 @@ public final class TalismanSpec {
         for (Trigger trigger : triggers) {
             switch (trigger) {
                 case FALL_INCOMING -> {
-                    if (targetIsPlayer && type == DamageType.OTHER) {
+                    if (targetIsPlayer && type == DamageType.FALL) {
+                        return true;
+                    }
+                }
+                case ENTITY_ATTACK_INCOMING -> {
+                    if (targetIsPlayer && type == DamageType.ENTITY_ATTACK) {
                         return true;
                     }
                 }
@@ -240,6 +239,7 @@ public final class TalismanSpec {
                     || spec.hasTrigger(Trigger.LAVA_INCOMING)
                     || spec.hasTrigger(Trigger.DROWNING_INCOMING)
                     || spec.hasTrigger(Trigger.FALL_INCOMING)
+                    || spec.hasTrigger(Trigger.ENTITY_ATTACK_INCOMING)
                     || spec.hasTrigger(Trigger.OUTGOING_MELEE)) {
                 out.put(entry.getKey(), spec);
             }

@@ -21,7 +21,7 @@ class TalismanCombatTest {
                 UUID.randomUUID(),
                 null,
                 null,
-                DamageType.MELEE,
+                DamageType.ENTITY_ATTACK,
                 8f);
         Optional<TalismanCombat.Activation> activation = TalismanCombat.tryActivate(
                 context,

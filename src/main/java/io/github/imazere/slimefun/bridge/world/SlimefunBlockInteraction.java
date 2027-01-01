@@ -16,6 +16,9 @@ public final class SlimefunBlockInteraction {
         if (state == null || state.isAir()) {
             return false;
         }
+        if (state.getMenuProvider(level, pos) != null) {
+            return true;
+        }
         if (state.is(BlockTags.DOORS)
                 || state.is(BlockTags.TRAPDOORS)
                 || state.is(BlockTags.FENCE_GATES)

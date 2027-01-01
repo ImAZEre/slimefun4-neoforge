@@ -170,6 +170,13 @@ public final class MedicalGameEvents {
         var target = event.getTarget();
         if (target instanceof ZombieVillager zv && event.getLevel() instanceof ServerLevel level) {
             startZombieVillagerConversion(zv, player);
+            level.playSound(
+                    null,
+                    zv.blockPosition(),
+                    net.minecraft.sounds.SoundEvents.ZOMBIE_VILLAGER_CONVERTED,
+                    net.minecraft.sounds.SoundSource.NEUTRAL,
+                    1f,
+                    1f);
             stack.shrink(1);
             player.sendSystemMessage(Component.literal("§aThe villager has been cured!"));
             event.setCanceled(true);
