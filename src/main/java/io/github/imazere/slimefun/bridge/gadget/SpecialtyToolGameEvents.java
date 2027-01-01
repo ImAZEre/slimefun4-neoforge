@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -189,6 +190,16 @@ public final class SpecialtyToolGameEvents {
     }
 
     @SubscribeEvent
+    public static void onStarvationDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) {
+            return;
+        }
+        if (event.getSource().is(DamageTypes.STARVE) && playerCarriesCooler(player)) {
+            feedJuiceFromCooler(player);
+        }
+    }
+
+    @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
         if (player.level().isClientSide()) {
@@ -205,7 +216,7 @@ public final class SpecialtyToolGameEvents {
         }
         int food = player.getFoodData().getFoodLevel();
         int last = LAST_FOOD.getOrDefault(player.getUUID(), food);
-        if (food < last && (carriesItem(player, "cooler") || pathEquals(player.getOffhandItem(), "cooler"))) {
+        if (food < last && playerCarriesCooler(player)) {
             feedJuiceFromCooler(player);
         }
         LAST_FOOD.put(player.getUUID(), food);
@@ -214,6 +225,10 @@ public final class SpecialtyToolGameEvents {
                         || pathEquals(player.getMainHandItem(), "grandpas_walking_stick"))) {
             player.addEffect(new MobEffectInstance(MobEffects.SPEED, 10, 0, true, false));
         }
+    }
+
+    private static boolean playerCarriesCooler(Player player) {
+        return carriesItem(player, "cooler") || pathEquals(player.getOffhandItem(), "cooler");
     }
 
     private static void feedJuiceFromCooler(Player player) {
