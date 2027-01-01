@@ -290,7 +290,10 @@ public final class CoreMachineBehaviors {
                         "slimefun:neptunium",
                         "slimefun:plutonium",
                         "slimefun:boosted_uranium"),
-                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"));
+                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"),
+                java.util.Map.of(
+                        "slimefun:uranium", id("neptunium"),
+                        "slimefun:neptunium", id("plutonium")));
         pack.addReactor(
                 api,
                 id("netherstar_reactor"),
@@ -298,7 +301,8 @@ public final class CoreMachineBehaviors {
                 512L,
                 16,
                 java.util.Set.of("minecraft:nether_star"),
-                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"));
+                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"),
+                java.util.Map.of());
 
         // Enhanced furnaces: logical smelting bridge (speed / fuel / fortune from ItemSetup).
         pack.addEnhancedFurnace(api, id("enhanced_furnace"), 1, 1, 1);
@@ -683,7 +687,8 @@ public final class CoreMachineBehaviors {
             long perTick,
             int burnTicks,
             java.util.Set<String> fuels,
-            java.util.Set<String> coolants) {
+            java.util.Set<String> coolants,
+            java.util.Map<String, SlimefunItemId> fuelByproducts) {
         String key = id.path();
         EnergyNode node = EnergyNode.create(EnergyNodeType.GENERATOR, capacity);
         api.energy().addNode(node);
@@ -696,6 +701,7 @@ public final class CoreMachineBehaviors {
         final int burn = burnTicks;
         final java.util.Set<String> fuelKeys = java.util.Set.copyOf(fuels);
         final java.util.Set<String> coolantKeys = java.util.Set.copyOf(coolants);
+        final java.util.Map<String, SlimefunItemId> byproducts = java.util.Map.copyOf(fuelByproducts);
         api.machineDefinitions()
                 .register(MachineDefinition.builder(id)
                         .energy(EnergyNodeType.GENERATOR, capacity)
@@ -706,6 +712,7 @@ public final class CoreMachineBehaviors {
                                 burn,
                                 fuelKeys,
                                 coolantKeys,
+                                byproducts,
                                 () -> api.menus().get(ctx.location())))
                         .build());
     }

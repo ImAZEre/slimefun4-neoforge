@@ -2,6 +2,8 @@ package io.github.imazere.slimefun.api.multiblock;
 
 import java.util.Objects;
 
+import java.util.Optional;
+
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
@@ -12,13 +14,20 @@ public final class MultiblockDefinition {
     private final String displayName;
     private final MultiblockPattern pattern;
     private final MultiblockHandler handler;
+    /** Relative position of the dispenser / inventory block; empty when the structure has no container. */
+    private final Optional<RelativeBlockPos> containerRelative;
 
     private MultiblockDefinition(
-            SlimefunItemId id, String displayName, MultiblockPattern pattern, MultiblockHandler handler) {
+            SlimefunItemId id,
+            String displayName,
+            MultiblockPattern pattern,
+            MultiblockHandler handler,
+            Optional<RelativeBlockPos> containerRelative) {
         this.id = id;
         this.displayName = displayName;
         this.pattern = pattern;
         this.handler = handler;
+        this.containerRelative = containerRelative;
     }
 
     public static Builder builder(SlimefunItemId id) {
@@ -41,11 +50,16 @@ public final class MultiblockDefinition {
         return handler;
     }
 
+    public Optional<RelativeBlockPos> containerRelative() {
+        return containerRelative;
+    }
+
     public static final class Builder {
         private final SlimefunItemId id;
         private String displayName;
         private MultiblockPattern pattern;
         private MultiblockHandler handler = interaction -> false;
+        private Optional<RelativeBlockPos> containerRelative = Optional.of(RelativeBlockPos.of(0, -1, 0));
 
         private Builder(SlimefunItemId id) {
             this.id = Objects.requireNonNull(id, "id");
@@ -70,11 +84,22 @@ public final class MultiblockDefinition {
             return this;
         }
 
+        public Builder containerAt(int x, int y, int z) {
+            this.containerRelative = Optional.of(RelativeBlockPos.of(x, y, z));
+            return this;
+        }
+
+        /** Multiblocks that craft from the held item only (no dispenser inventory). */
+        public Builder withoutContainer() {
+            this.containerRelative = Optional.empty();
+            return this;
+        }
+
         public MultiblockDefinition build() {
             if (pattern == null) {
                 throw new IllegalStateException("pattern is required for " + id);
             }
-            return new MultiblockDefinition(id, displayName, pattern, handler);
+            return new MultiblockDefinition(id, displayName, pattern, handler, containerRelative);
         }
     }
 }

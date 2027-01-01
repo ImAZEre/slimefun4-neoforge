@@ -3,6 +3,7 @@ package io.github.imazere.slimefun.api.catalog;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -327,6 +328,7 @@ public final class MachineEffectProofVerifier {
                 16,
                 Set.of("minecraft:nether_star"),
                 Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"),
+                Map.of(),
                 () -> Optional.of(menu));
         logic.tick();
         return logic.fuelsBurned() >= 1 && energy.stored() >= 512L;
@@ -566,6 +568,11 @@ public final class MachineEffectProofVerifier {
                 2,
                 Set.of("slimefun:uranium"),
                 Set.of("slimefun:reactor_collant_cell"),
+                Map.of(
+                        "slimefun:uranium",
+                        SlimefunItemId.parse("slimefun:neptunium"),
+                        "slimefun:neptunium",
+                        SlimefunItemId.parse("slimefun:plutonium")),
                 () -> Optional.of(menu));
         logic.tick();
         return logic.fuelsBurned() >= 1 && energy.stored() >= 16L;

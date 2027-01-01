@@ -66,12 +66,16 @@ public final class ToolFxGameEvents {
         if (!(level instanceof ServerLevel serverLevel)) {
             return false;
         }
-        serverLevel.destroyBlock(event.getPos(), false);
+        BlockPos panned = event.getPos().immutable();
+        serverLevel.destroyBlock(panned, false);
         ItemStack loot = panLoot(nether);
-        Player player = event.getEntity();
-        if (!player.getInventory().add(loot)) {
-            player.drop(loot, false, Prediction.PREDICTED);
-        }
+        net.minecraft.world.entity.item.ItemEntity dropped = new net.minecraft.world.entity.item.ItemEntity(
+                serverLevel,
+                panned.getX() + 0.5,
+                panned.getY() + 0.5,
+                panned.getZ() + 0.5,
+                loot);
+        serverLevel.addFreshEntity(dropped);
         return true;
     }
 

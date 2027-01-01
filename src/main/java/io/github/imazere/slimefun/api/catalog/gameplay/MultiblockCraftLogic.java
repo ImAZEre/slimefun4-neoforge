@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.multiblock.MultiblockHandler;
@@ -29,17 +30,20 @@ public final class MultiblockCraftLogic {
         if (held == null || heldCount <= 0) {
             return Optional.empty();
         }
-        return craftFromHeld(recipes, type, LogicalItemStack.ofSlimefun(held, heldCount));
+        return craftFromHeld(recipes, type, recipe -> true, LogicalItemStack.ofSlimefun(held, heldCount));
     }
 
     public static Optional<MultiblockInteraction.CraftOutcome> craftFromHeld(
-            RecipeRegistry recipes, RecipeType type, LogicalItemStack held) {
+            RecipeRegistry recipes,
+            RecipeType type,
+            Predicate<SlimefunRecipe> recipeFilter,
+            LogicalItemStack held) {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
         if (held == null || held.isEmpty()) {
             return Optional.empty();
         }
-        Optional<SlimefunRecipe> recipe = recipes.findShapeless(type, List.of(held));
+        Optional<SlimefunRecipe> recipe = recipes.findShapeless(type, List.of(held)).filter(recipeFilter);
         if (recipe.isEmpty()) {
             return Optional.empty();
         }
@@ -56,11 +60,19 @@ public final class MultiblockCraftLogic {
 
     public static Optional<MultiblockInteraction.CraftOutcome> craftFromOffered(
             RecipeRegistry recipes, RecipeType type, List<LogicalItemStack> offered) {
+        return craftFromOffered(recipes, type, recipe -> true, offered);
+    }
+
+    public static Optional<MultiblockInteraction.CraftOutcome> craftFromOffered(
+            RecipeRegistry recipes,
+            RecipeType type,
+            Predicate<SlimefunRecipe> recipeFilter,
+            List<LogicalItemStack> offered) {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(offered, "offered");
         if (offered.size() == 9) {
-            Optional<SlimefunRecipe> crafted = recipes.findCrafting(type, offered);
+            Optional<SlimefunRecipe> crafted = recipes.findCrafting(type, offered).filter(recipeFilter);
             if (crafted.isPresent()) {
                 return shapedOutcome(crafted.get());
             }
@@ -68,8 +80,9 @@ public final class MultiblockCraftLogic {
         if (type.equals(RecipeType.ANCIENT_ALTAR)
                 && offered.size() == 9
                 && offered.stream().noneMatch(stack -> stack == null)) {
-            Optional<SlimefunRecipe> shaped =
-                    RecipeMatcher.findCrafting(recipes.recipes(), RecipeType.ANCIENT_ALTAR, offered);
+            Optional<SlimefunRecipe> shaped = RecipeMatcher.findCrafting(
+                            recipes.recipes(), RecipeType.ANCIENT_ALTAR, offered)
+                    .filter(recipeFilter);
             if (shaped.isPresent()) {
                 return shapedOutcome(shaped.get());
             }
@@ -86,7 +99,7 @@ public final class MultiblockCraftLogic {
         if (isOreWasherType(type) && isOnlySiftedOffer(nonEmpty)) {
             return Optional.of(randomDustOutcome(0, List.of(LogicalItemStack.ofSlimefun(SIFTED_ORE, 1))));
         }
-        Optional<SlimefunRecipe> recipe = recipes.findShapeless(type, nonEmpty);
+        Optional<SlimefunRecipe> recipe = recipes.findShapeless(type, nonEmpty).filter(recipeFilter);
         if (recipe.isEmpty()) {
             return Optional.empty();
         }
@@ -128,23 +141,41 @@ public final class MultiblockCraftLogic {
     }
 
     public static MultiblockHandler handler(RecipeRegistry recipes, RecipeType type) {
+        return handler(recipes, type, recipe -> true);
+    }
+
+    public static MultiblockHandler makeshiftSmelteryHandler(RecipeRegistry recipes) {
+        return handler(recipes, RecipeType.SMELTERY, MultiblockCraftLogic::isSimpleSmelteryRecipe);
+    }
+
+    private static boolean isSimpleSmelteryRecipe(SlimefunRecipe recipe) {
+        long nonEmpty = recipe.ingredients().stream().filter(i -> !i.isEmptySlot()).count();
+        return nonEmpty <= 1;
+    }
+
+    public static MultiblockHandler handler(
+            RecipeRegistry recipes, RecipeType type, Predicate<SlimefunRecipe> recipeFilter) {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
-        return interaction -> tryApply(recipes, type, interaction);
+        Objects.requireNonNull(recipeFilter, "recipeFilter");
+        return interaction -> tryApply(recipes, type, recipeFilter, interaction);
     }
 
     public static boolean tryApply(
-            RecipeRegistry recipes, RecipeType type, MultiblockInteraction interaction) {
+            RecipeRegistry recipes,
+            RecipeType type,
+            Predicate<SlimefunRecipe> recipeFilter,
+            MultiblockInteraction interaction) {
         Objects.requireNonNull(interaction, "interaction");
         Optional<MultiblockInteraction.CraftOutcome> fromInv =
-                craftFromOffered(recipes, type, interaction.inventoryOffer());
+                craftFromOffered(recipes, type, recipeFilter, interaction.inventoryOffer());
         if (fromInv.isPresent()) {
             interaction.acceptCraft(fromInv.get());
             return true;
         }
         LogicalItemStack held = interaction.heldStack();
         if (!held.isEmpty()) {
-            Optional<MultiblockInteraction.CraftOutcome> outcome = craftFromHeld(recipes, type, held);
+            Optional<MultiblockInteraction.CraftOutcome> outcome = craftFromHeld(recipes, type, recipeFilter, held);
             if (outcome.isPresent()) {
                 interaction.acceptCraft(outcome.get());
                 return true;

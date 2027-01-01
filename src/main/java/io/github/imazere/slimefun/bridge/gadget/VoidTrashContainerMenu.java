@@ -1,6 +1,7 @@
 package io.github.imazere.slimefun.bridge.gadget;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -20,6 +21,13 @@ public final class VoidTrashContainerMenu extends ChestMenu {
     @Override
     public void removed(Player player) {
         for (int i = 0; i < getContainer().getContainerSize(); i++) {
+            ItemStack stack = getContainer().getItem(i);
+            if (stack == null || stack.isEmpty()) {
+                continue;
+            }
+            if (!player.getInventory().add(stack.copy())) {
+                player.drop(stack.copy(), false, Prediction.PREDICTED);
+            }
             getContainer().setItem(i, ItemStack.EMPTY);
         }
         onClose.run();

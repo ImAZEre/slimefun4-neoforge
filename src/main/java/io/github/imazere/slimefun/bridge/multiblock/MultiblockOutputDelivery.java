@@ -25,7 +25,7 @@ public final class MultiblockOutputDelivery {
 
     public static boolean canDeliver(
             Level level, BlockPos origin, BlockPos support, ItemStack primary, ItemStack secondary) {
-        return leftoverAfterDelivery(level, origin, support, primary, secondary) == 0;
+        return simulateLeftover(level, origin, support, primary, secondary) == 0;
     }
 
     public static boolean deliver(
@@ -33,13 +33,37 @@ public final class MultiblockOutputDelivery {
         if (primary == null || primary.isEmpty()) {
             return false;
         }
-        int left = leftoverAfterDelivery(level, origin, support, primary, secondary);
+        if (simulateLeftover(level, origin, support, primary, secondary) != 0) {
+            return false;
+        }
+        int left = insertStacks(level, origin, support, primary.copy(), secondary);
         return left == 0;
     }
 
-    private static int leftoverAfterDelivery(
+    private static int simulateLeftover(
             Level level, BlockPos origin, BlockPos support, ItemStack primary, ItemStack secondary) {
-        int left = tryInsertIntoSupport(level, support, primary.copy());
+        int left = simulateInsertIntoSupport(level, support, primary);
+        if (left > 0) {
+            left = simulateInsertIntoOutputChest(level, origin, primary.copyWithCount(left));
+        }
+        if (left > 0) {
+            return left;
+        }
+        if (secondary != null && !secondary.isEmpty()) {
+            int bonusLeft = simulateInsertIntoSupport(level, support, secondary);
+            if (bonusLeft > 0) {
+                bonusLeft = simulateInsertIntoOutputChest(level, origin, secondary.copyWithCount(bonusLeft));
+            }
+            if (bonusLeft > 0) {
+                return bonusLeft;
+            }
+        }
+        return 0;
+    }
+
+    private static int insertStacks(
+            Level level, BlockPos origin, BlockPos support, ItemStack primary, ItemStack secondary) {
+        int left = tryInsertIntoSupport(level, support, primary);
         if (left > 0) {
             left = tryInsertIntoOutputChest(level, origin, primary.copyWithCount(left));
         }
@@ -56,6 +80,55 @@ public final class MultiblockOutputDelivery {
             }
         }
         return 0;
+    }
+
+    private static int simulateInsertIntoSupport(Level level, BlockPos support, ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return 0;
+        }
+        BlockEntity be = level.getBlockEntity(support);
+        if (!(be instanceof Container container)) {
+            return stack.getCount();
+        }
+        int remaining = stack.getCount();
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            ItemStack existing = container.getItem(slot);
+            if (existing == null || existing.isEmpty()) {
+                remaining = 0;
+                break;
+            }
+            if (!ItemStack.isSameItemSameComponents(existing, stack)) {
+                continue;
+            }
+            int space = existing.getMaxStackSize() - existing.getCount();
+            if (space <= 0) {
+                continue;
+            }
+            remaining -= Math.min(space, remaining);
+            if (remaining <= 0) {
+                break;
+            }
+        }
+        return remaining;
+    }
+
+    private static int simulateInsertIntoOutputChest(Level level, BlockPos origin, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return 0;
+        }
+        LogicalItemStack logical = LogicalItemStackBridge.fromItemStack(stack);
+        for (Direction direction : Direction.values()) {
+            BlockPos at = origin.relative(direction);
+            Optional<BlockMenu> menu = menuAt(level, at);
+            if (menu.isEmpty()) {
+                continue;
+            }
+            int leftover = MenuProcessing.insertOutput(menu.get(), logical);
+            if (leftover < stack.getCount()) {
+                return leftover;
+            }
+        }
+        return stack.getCount();
     }
 
     private static int tryInsertIntoSupport(Level level, BlockPos support, ItemStack stack) {

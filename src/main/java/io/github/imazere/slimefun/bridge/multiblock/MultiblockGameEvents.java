@@ -71,16 +71,18 @@ public final class MultiblockGameEvents {
                 player.getScoreboardName(),
                 true,
                 heldLogical);
-        BlockPos support = new BlockPos(
-                matched.get().originX(), matched.get().originY() - 1, matched.get().originZ());
-        interaction.setInventoryOffer(readContainerOffer(level, support));
+        Optional<BlockPos> containerPos = matched.get().containerBlockPos();
+        BlockPos support = containerPos.orElse(BlockPos.ZERO);
+        if (containerPos.isPresent()) {
+            interaction.setInventoryOffer(readContainerOffer(level, support));
+        }
         boolean handled = matched.get().definition().handler().onInteract(interaction);
         if (!handled) {
             return;
         }
         interaction
                 .craftOutcome()
-                .ifPresent(outcome -> applyCraft(player, held, level, support, matched.get(), outcome));
+                .ifPresent(outcome -> applyCraft(player, held, level, containerPos, matched.get(), outcome));
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
     }
@@ -89,14 +91,14 @@ public final class MultiblockGameEvents {
             Player player,
             ItemStack held,
             Level level,
-            BlockPos support,
+            Optional<BlockPos> support,
             MatchedMultiblock matched,
             MultiblockInteraction.CraftOutcome outcome) {
         BlockPos origin = new BlockPos(
                 matched.originX(), matched.originY(), matched.originZ());
         String brokenSpawnerMob = null;
         if ("reinforced_spawner".equals(outcome.result().path())) {
-            brokenSpawnerMob = readBrokenSpawnerMob(level, support, held, outcome);
+            brokenSpawnerMob = readBrokenSpawnerMob(level, support.orElse(BlockPos.ZERO), held, outcome);
         }
         ItemStack result = LogicalItemStackBridge.toItemStack(
                 LogicalItemStack.ofSlimefun(outcome.result(), outcome.resultCount()));
@@ -112,19 +114,38 @@ public final class MultiblockGameEvents {
                     .map(b -> LogicalItemStackBridge.toItemStack(LogicalItemStack.ofSlimefun(b.item(), b.count())))
                     .orElse(ItemStack.EMPTY);
         }
-        if (!MultiblockOutputDelivery.canDeliver(level, origin, support, result, bonus)) {
+        if (outcome.fromInventory() && support.isEmpty()) {
             return;
         }
-        if (outcome.fromInventory()) {
-            consumeFromContainer(level, support, outcome.inventoryConsumptions());
-        } else {
-            if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
+        if (support.isPresent()) {
+            BlockPos deliverySupport = support.get();
+            if (!MultiblockOutputDelivery.canDeliver(level, origin, deliverySupport, result, bonus)) {
                 return;
             }
-            held.shrink(outcome.consumeHeld());
-        }
-        if (!MultiblockOutputDelivery.deliver(level, origin, support, result, bonus)) {
+            if (outcome.fromInventory()) {
+                consumeFromContainer(level, deliverySupport, outcome.inventoryConsumptions());
+            } else if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
+                return;
+            } else {
+                held.shrink(outcome.consumeHeld());
+            }
+            MultiblockOutputDelivery.deliver(level, origin, deliverySupport, result, bonus);
             return;
+        }
+        if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
+            return;
+        }
+        held.shrink(outcome.consumeHeld());
+        giveOrDrop(player, result);
+        if (!bonus.isEmpty()) {
+            giveOrDrop(player, bonus);
+        }
+    }
+
+    private static void giveOrDrop(Player player, ItemStack stack) {
+        ItemStack copy = stack.copy();
+        if (!player.getInventory().add(copy)) {
+            player.drop(copy, false, Prediction.PREDICTED);
         }
     }
 

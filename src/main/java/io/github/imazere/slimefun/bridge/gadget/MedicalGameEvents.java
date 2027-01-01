@@ -61,10 +61,10 @@ public final class MedicalGameEvents {
                 event.setCanceled(true);
             }
             case "splint" -> {
-                if (player.hurtTime <= 0) {
+                if (!needsBurnOrWoundHeal(player)) {
                     return;
                 }
-                consumeHeal(player, stack, event.getHand(), 4, false);
+                consumeHeal(player, stack, event.getHand(), 4, true);
                 event.setCanceled(true);
             }
             case "vitamins", "medicine" -> {
@@ -90,6 +90,15 @@ public final class MedicalGameEvents {
 
     @SubscribeEvent
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getLevel().isClientSide() && "magic_sugar".equals(slimefunPath(event.getItemStack()).orElse(""))) {
+            var state = event.getLevel().getBlockState(event.getPos());
+            if (state.is(Blocks.DISPENSER) || state.is(Blocks.ENCHANTING_TABLE)) {
+                event.getEntity()
+                        .addEffect(new MobEffectInstance(MobEffects.SPEED, 600, 3, true, true));
+                event.setCanceled(true);
+                return;
+            }
+        }
         if (event.getLevel().isClientSide()) {
             return;
         }
@@ -218,7 +227,7 @@ public final class MedicalGameEvents {
     }
 
     private static boolean needsBurnOrWoundHeal(Player player) {
-        return player.isOnFire() || player.getHealth() < player.getMaxHealth();
+        return player.isOnFire() || player.getHealth() < player.getMaxHealth() || player.hurtTime > 0;
     }
 
     private static void startZombieVillagerConversion(ZombieVillager zv, Player player) {
