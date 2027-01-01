@@ -160,7 +160,7 @@ public final class RuneGameEvents {
         if (id.isPresent() && id.get().path().startsWith("soulbound_")) {
             return false;
         }
-        return item.isDamageableItem() || !EnchantmentHelper.getEnchantmentsForCrafting(item).isEmpty();
+        return true;
     }
 
     private static Optional<String> slimefunPath(ItemStack stack) {

@@ -70,7 +70,7 @@ public final class UtilityGadgetGameEvents {
                 event.setCanceled(true);
             }
             case "easter_egg" -> {
-                openGift(player, "easter_egg");
+                openGiftAt(player, player.blockPosition(), net.minecraft.core.Direction.UP, "easter_egg");
                 consumeOne(player, stack, event.getHand());
                 event.setCanceled(true);
             }
@@ -88,8 +88,12 @@ public final class UtilityGadgetGameEvents {
         if (path.isEmpty()) {
             return;
         }
-        if ("christmas_present".equals(path.get()) || "easter_egg".equals(path.get())) {
-            openGift(player, path.get());
+        if ("christmas_present".equals(path.get())) {
+            openGiftAt(
+                    player,
+                    event.getPos(),
+                    event.getFace(),
+                    path.get());
             consumeOne(player, event.getItemStack(), event.getHand());
             event.setCanceled(true);
         }
@@ -123,7 +127,11 @@ public final class UtilityGadgetGameEvents {
                 Component.literal("Delete Items")));
     }
 
-    private static void openGift(Player player, String path) {
+    private static void openGiftAt(
+            Player player,
+            net.minecraft.core.BlockPos clicked,
+            net.minecraft.core.Direction face,
+            String path) {
         if ("christmas_present".equals(path) && player.level() instanceof ServerLevel level) {
             for (int i = 0; i < 3; i++) {
                 var rocket = new net.minecraft.world.entity.projectile.FireworkRocketEntity(
@@ -152,8 +160,13 @@ public final class UtilityGadgetGameEvents {
                     default -> rollEasterGift();
                 };
         if (!reward.isEmpty() && player.level() instanceof ServerLevel level) {
+            var spawn = clicked.relative(face);
             var drop = new net.minecraft.world.entity.item.ItemEntity(
-                    level, player.getX(), player.getY(), player.getZ(), reward.copy());
+                    level,
+                    spawn.getX() + 0.5,
+                    spawn.getY() + 0.5,
+                    spawn.getZ() + 0.5,
+                    reward.copy());
             level.addFreshEntity(drop);
             player.sendSystemMessage(Component.literal("§aYou opened a gift!"));
         }

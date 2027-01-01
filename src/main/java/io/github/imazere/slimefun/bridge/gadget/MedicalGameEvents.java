@@ -64,10 +64,10 @@ public final class MedicalGameEvents {
                 if (!splintAllowed(player)) {
                     return;
                 }
-                consumeHeal(player, stack, event.getHand(), 1, false);
+                consumeHeal(player, stack, event.getHand(), 4, false);
                 event.setCanceled(true);
             }
-            case "vitamins", "medicine" -> {
+            case "vitamins" -> {
                 consumeHeal(player, stack, event.getHand(), 8, true, true);
                 event.setCanceled(true);
             }
@@ -77,9 +77,6 @@ public final class MedicalGameEvents {
                 event.setCanceled(true);
             }
             case "magic_sugar" -> {
-                if (magicSugarBlockUse(player)) {
-                    return;
-                }
                 stack.shrink(1);
                 player.addEffect(new MobEffectInstance(MobEffects.SPEED, 600, 3, true, true));
                 event.setCanceled(true);
@@ -122,6 +119,14 @@ public final class MedicalGameEvents {
                         state.setValue(CropBlock.AGE, CropBlock.MAX_AGE),
                         2);
                 stack.shrink(1);
+                var level = event.getLevel();
+                level.playSound(
+                        null,
+                        event.getPos(),
+                        Blocks.REDSTONE_BLOCK.defaultBlockState().getSoundType().getStepSound(),
+                        net.minecraft.sounds.SoundSource.BLOCKS,
+                        1.0f,
+                        1.0f);
                 event.setCanceled(true);
             }
             return;
@@ -181,20 +186,6 @@ public final class MedicalGameEvents {
             thrown.shootFromRotation(player, player.getXRot(), player.getYRot(), -20.0f, 0.7f, 1.0f);
         }
         level.addFreshEntity(projectile);
-    }
-
-    private static boolean magicSugarBlockUse(Player player) {
-        var hit = player.level().clip(new net.minecraft.world.level.ClipContext(
-                player.getEyePosition(),
-                player.getEyePosition().add(player.getLookAngle().scale(5.0)),
-                net.minecraft.world.level.ClipContext.Block.OUTLINE,
-                net.minecraft.world.level.ClipContext.Fluid.NONE,
-                player));
-        if (!hit.getType().equals(net.minecraft.world.phys.HitResult.Type.BLOCK)) {
-            return false;
-        }
-        var state = player.level().getBlockState(hit.getBlockPos());
-        return state.is(Blocks.DISPENSER) || state.is(Blocks.ENCHANTING_TABLE);
     }
 
     private static boolean splintAllowed(Player player) {

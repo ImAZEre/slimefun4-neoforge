@@ -106,7 +106,6 @@ public final class TalismanSpec {
         register("magician_talisman", false, false, 80, List.of(), Trigger.ENCHANT);
         register("wizard_talisman", false, false, 60, List.of(), Trigger.ENCHANT);
         register("wise_talisman", false, false, 20, List.of(), Trigger.EXP_GAIN);
-        register("common_talisman", false, false, 1, List.of(), Trigger.BLOCK_BREAK);
         register(
                 "ender_talisman",
                 false,

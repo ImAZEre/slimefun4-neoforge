@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetBindings;
+import io.github.imazere.slimefun.api.catalog.gameplay.TalismanSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.ArmorSetSpec;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanCombat;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanEffect;
@@ -193,20 +194,30 @@ public final class CombatGameEvents {
     public static List<SlimefunItemId> collectTalismanIds(Player player) {
         List<SlimefunItemId> ids = new ArrayList<>();
         for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
-            slimefunIdFromStack(stack).ifPresent(ids::add);
+            slimefunIdFromStack(stack)
+                    .filter(id -> TalismanSpec.get(id).isPresent())
+                    .ifPresent(ids::add);
         }
         slimefunIdFromStack(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))
+                .filter(id -> TalismanSpec.get(id).isPresent())
                 .ifPresent(ids::add);
         slimefunIdFromStack(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))
+                .filter(id -> TalismanSpec.get(id).isPresent())
                 .ifPresent(ids::add);
         slimefunIdFromStack(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS))
+                .filter(id -> TalismanSpec.get(id).isPresent())
                 .ifPresent(ids::add);
         slimefunIdFromStack(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET))
+                .filter(id -> TalismanSpec.get(id).isPresent())
                 .ifPresent(ids::add);
-        slimefunIdFromStack(player.getOffhandItem()).ifPresent(ids::add);
+        slimefunIdFromStack(player.getOffhandItem())
+                .filter(id -> TalismanSpec.get(id).isPresent())
+                .ifPresent(ids::add);
         var ender = player.getEnderChestInventory();
         for (int i = 0; i < ender.getContainerSize(); i++) {
-            slimefunIdFromStack(ender.getItem(i)).ifPresent(ids::add);
+            slimefunIdFromStack(ender.getItem(i))
+                    .filter(id -> TalismanSpec.get(id).isPresent())
+                    .ifPresent(ids::add);
         }
         return ids;
     }

@@ -905,23 +905,31 @@ public final class CoreFeatureSeeds {
     }
 
     private static void registerFoodComponents(SlimefunApi api) {
-        food(api, "fortune_cookie", 0, 0f);
-        food(api, "medicine", 0, 0f);
-        bindVanillaEdible(api, "christmas_cookie", "minecraft:cookie", 2, 0.3f);
-        bindVanillaEdible(api, "christmas_cake", "minecraft:cake", 14, 0.2f);
+        bindVanillaEdible(api, "fortune_cookie", "minecraft:cookie", 2, 0.1f);
+        api.foods()
+                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id("medicine"))
+                        .nutrition(0)
+                        .saturation(0f)
+                        .alwaysEdible(true)
+                        .eatSeconds(2)
+                        .build());
+        bindVanillaEdible(api, "christmas_cookie", "minecraft:cookie", 2, 0.1f);
+        bindVanillaEdible(api, "christmas_cake", "minecraft:pumpkin_pie", 8, 0.3f);
         bindVanillaEdible(api, "christmas_fruit_cake", "minecraft:pumpkin_pie", 8, 0.3f);
         bindVanillaEdible(api, "christmas_apple_pie", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdible(api, "easter_apple_pie", "minecraft:pumpkin_pie", 8, 0.3f);
         bindVanillaEdible(api, "christmas_caramel_apple", "minecraft:apple", 4, 0.3f);
         bindVanillaEdible(api, "christmas_chocolate_apple", "minecraft:apple", 4, 0.3f);
-        bindVanillaEdible(api, "kelp_cookie", "minecraft:cookie", 2, 0.3f);
+        bindVanillaEdible(api, "kelp_cookie", "minecraft:cookie", 2, 0.1f);
         bindVanillaEdible(api, "carrot_pie", "minecraft:pumpkin_pie", 8, 0.3f);
-        bindVanillaEdible(api, "beef_jerky", "minecraft:cooked_beef", 8, 0.8f);
-        bindVanillaEdible(api, "pork_jerky", "minecraft:cooked_porkchop", 8, 0.8f);
-        bindVanillaEdible(api, "chicken_jerky", "minecraft:cooked_chicken", 6, 0.6f);
-        bindVanillaEdible(api, "mutton_jerky", "minecraft:cooked_mutton", 6, 0.8f);
-        bindVanillaEdible(api, "rabbit_jerky", "minecraft:cooked_rabbit", 5, 0.6f);
-        bindVanillaEdible(api, "fish_jerky", "minecraft:cooked_cod", 5, 0.6f);
-        bindVanillaEdible(api, "monster_jerky", "minecraft:rotten_flesh", 4, 0.3f);
+        bindVanillaEdibleNoAlwaysEdible(api, "beef_jerky", "minecraft:cooked_beef", 8, 0.8f);
+        bindVanillaEdibleNoAlwaysEdible(api, "pork_jerky", "minecraft:cooked_porkchop", 8, 0.8f);
+        bindVanillaEdibleNoAlwaysEdible(api, "chicken_jerky", "minecraft:cooked_chicken", 6, 0.6f);
+        bindVanillaEdibleNoAlwaysEdible(api, "mutton_jerky", "minecraft:cooked_mutton", 6, 0.8f);
+        bindVanillaEdibleNoAlwaysEdible(api, "rabbit_jerky", "minecraft:cooked_rabbit", 5, 0.6f);
+        bindVanillaEdibleNoAlwaysEdible(api, "fish_jerky", "minecraft:cooked_cod", 5, 0.6f);
+        bindVanillaEdibleNoAlwaysEdible(api, "monster_jerky", "minecraft:rotten_flesh", 4, 0.1f);
+        registerJuices(api);
         api.foods()
                 .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id("diet_cookie"))
                         .nutrition(0)
@@ -951,12 +959,38 @@ public final class CoreFeatureSeeds {
                         .build());
     }
 
-    private static void potionDrink(SlimefunApi api, String path) {
+    private static void registerJuices(SlimefunApi api) {
+        for (String path :
+                java.util.List.of(
+                        "apple_juice",
+                        "carrot_juice",
+                        "melon_juice",
+                        "pumpkin_juice",
+                        "sweet_berry_juice",
+                        "glow_berry_juice",
+                        "golden_apple_juice",
+                        "christmas_milk",
+                        "christmas_chocolate_milk",
+                        "christmas_egg_nog",
+                        "christmas_apple_cider",
+                        "christmas_hot_chocolate")) {
+            api.foods()
+                    .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
+                            .nutrition(0)
+                            .saturation(0f)
+                            .alwaysEdible(true)
+                            .eatSeconds(2)
+                            .build());
+        }
+    }
+
+    private static void bindVanillaEdibleNoAlwaysEdible(
+            SlimefunApi api, String path, String unusedPrototype, int nutrition, float saturation) {
         api.foods()
                 .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
-                        .nutrition(0)
-                        .saturation(0f)
-                        .alwaysEdible(true)
+                        .nutrition(nutrition)
+                        .saturation(saturation)
+                        .alwaysEdible(false)
                         .build());
     }
 

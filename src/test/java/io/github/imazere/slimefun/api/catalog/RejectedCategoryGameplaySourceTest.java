@@ -1,5 +1,6 @@
 package io.github.imazere.slimefun.api.catalog;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -38,12 +39,12 @@ class RejectedCategoryGameplaySourceTest {
     assertTrue(api.listeners().dispatchItemUse(ItemUseContext.inAir(backpack, player, "t", false)));
 
     SlimefunItemId rune = SlimefunItemId.parse("slimefun:ancient_rune_water");
-    assertTrue(
+    assertFalse(
         api.listeners()
             .dispatchItemUse(
                 new ItemUseContext(
                     rune, player, "t", true, 4, 64, 4, "minecraft:wheat@age=2")));
-    assertTrue(RuneItemEffects.runeTouchedBlock(player));
+    assertFalse(RuneItemEffects.runeTouchedBlock(player));
 
     SlimefunItemId jetpack = SlimefunItemId.parse("slimefun:steel_jetpack");
     io.github.imazere.slimefun.api.catalog.gameplay.PlayerWearableState.seedCharge(

@@ -98,15 +98,6 @@ public final class OrganicFoodRecipeLogic {
   private static Optional<SlimefunRecipe> resolveComposter(
       RecipeRegistry recipes, RecipeType type, BlockMenu menu) {
     List<LogicalItemStack> offered = MenuProcessing.nonEmptyInputs(menu);
-    if (offered.size() == 2
-        && offered.stream()
-                .allMatch(s -> s.slimefunId()
-                        .map(id -> "organic_food_wheat".equals(id.path()))
-                        .orElse(false))) {
-      return recipes.findShapeless(type, offered).stream()
-          .filter(r -> "organic_food".equals(r.result().path()))
-          .findFirst();
-    }
     if (offered.size() != 1) {
       return Optional.empty();
     }

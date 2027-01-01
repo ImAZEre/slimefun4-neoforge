@@ -63,7 +63,13 @@ public final class RadiationGameEvents {
             return;
         }
         if (wearingFullHazmat(player)) {
-            EXPOSURE.remove(player.getUUID());
+            int current = EXPOSURE.getOrDefault(player.getUUID(), 0);
+            if (current > 0) {
+                EXPOSURE.put(player.getUUID(), current - 1);
+            } else {
+                EXPOSURE.remove(player.getUUID());
+            }
+            applySymptoms(player, current > 0 ? current - 1 : 0);
             return;
         }
         int gain = exposureGain(player);
@@ -82,12 +88,11 @@ public final class RadiationGameEvents {
 
     private static void applySymptoms(Player player, int level) {
         if (level >= 100) {
-            player.hurt(player.damageSources().magic(), 49.0f);
+            player.addEffect(new MobEffectInstance(MobEffects.INSTANT_DAMAGE, 1, 48, true, true));
         }
-        if (level >= 75) {
-            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 3, true, true));
-        } else if (level >= 25) {
-            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 0, true, true));
+        if (level >= 25) {
+            int witherAmp = level >= 75 ? 3 : 0;
+            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, witherAmp, true, true));
         }
         if (level >= 50) {
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 4, true, true));

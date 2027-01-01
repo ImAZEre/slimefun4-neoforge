@@ -82,7 +82,34 @@ public final class GrowthAcceleratorLogic implements TickingMachine {
         int count = actor.accelerate(location.get(), radius, mode);
         if (count > 0) {
             accelerated += count;
+            consumeAcceleratorFuel(menu.get().orElse(null), count);
         }
         return 1;
+    }
+
+    private void consumeAcceleratorFuel(BlockMenu liveMenu, int times) {
+        if (liveMenu == null || times <= 0) {
+            return;
+        }
+        String fuelPrefix = mode == Mode.ANIMAL ? "organic_food" : "fertilizer";
+        int remaining = times;
+        for (int slot : MenuProcessing.inputSlotIndices(liveMenu)) {
+            while (remaining > 0) {
+                var stack = liveMenu.get(slot);
+                if (stack.isEmpty()) {
+                    break;
+                }
+                var id = stack.slimefunId().map(io.github.imazere.slimefun.api.item.SlimefunItemId::path).orElse("");
+                if (!id.startsWith(fuelPrefix)) {
+                    break;
+                }
+                int take = Math.min(remaining, stack.count());
+                liveMenu.set(slot, stack.withCount(stack.count() - take));
+                remaining -= take;
+            }
+            if (remaining <= 0) {
+                return;
+            }
+        }
     }
 }

@@ -1544,7 +1544,7 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT));
-        api.recipes().register(SlimefunRecipe.ofYield(id("easter_apple_pie"), 2, RecipeType.MAGIC_WORKBENCH,
+        api.recipes().register(SlimefunRecipe.ofYield(id("easter_apple_pie"), 2, RecipeType.ENHANCED_CRAFTING_TABLE,
                 RecipeIngredient.ofVanilla("minecraft:sugar"),
                 RecipeIngredient.ofVanilla("minecraft:apple"),
                 RecipeIngredient.ofVanilla("minecraft:egg"),
@@ -4311,11 +4311,6 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.ofSlimefun(id("carbon_chunk"))));
         api.recipes().register(SlimefunRecipe.ofYield(id("fertilizer_wheat"), 2, requireType(api, "slimefun:food_composter"),
                 RecipeIngredient.ofSlimefun(id("organic_food_wheat"))));
-        api.recipes().register(SlimefunRecipe.ofYield(id("fertilizer"), 2, requireType(api, "slimefun:food_composter"),
-                RecipeIngredient.ofSlimefun(id("organic_food"))));
-        api.recipes().register(SlimefunRecipe.ofYield(id("organic_food"), 2, requireType(api, "slimefun:food_composter"),
-                RecipeIngredient.ofSlimefun(id("organic_food_wheat")),
-                RecipeIngredient.ofSlimefun(id("organic_food_wheat"))));
         api.recipes().register(SlimefunRecipe.ofYield(id("fertilizer_apple"), 2,  requireType(api, "slimefun:food_composter"),
                 RecipeIngredient.ofSlimefun(id("organic_food_apple"))));
         api.recipes().register(SlimefunRecipe.ofYield(id("fertilizer_beetroot"), 2,  requireType(api, "slimefun:food_composter"),
@@ -4426,6 +4421,8 @@ public final class CoreUpstreamRecipes {
         api.recipes().register(SlimefunRecipe.ofIngredients(id("plutonium"), requireType(api, "slimefun:nuclear_reactor"),
                 RecipeIngredient.ofSlimefun(id("neptunium"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("pure_ore_cluster"), requireType(api, "slimefun:ore_washer"),
+                RecipeIngredient.ofSlimefun(id("pulverized_ore"))));
+        api.recipes().register(SlimefunRecipe.ofIngredients(id("pure_ore_cluster"), requireType(api, "slimefun:electric_dust_washer"),
                 RecipeIngredient.ofSlimefun(id("pulverized_ore"))));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("salt"), requireType(api, "slimefun:ore_washer"),
                 RecipeIngredient.ofVanilla("minecraft:sand", 2)));

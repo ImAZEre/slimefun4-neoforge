@@ -16,7 +16,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -27,12 +26,12 @@ import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.food.FoodComponent;
 import io.github.imazere.slimefun.api.food.FoodEffect;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
-import io.github.imazere.slimefun.bridge.gadget.CoolerBackpack;
+import io.github.imazere.slimefun.bridge.gadget.RadiationGameEvents;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 
 /**
- * Applies registered {@link FoodComponent} hunger / saturation / effects when a Slimefun food is
- * finished, including upstream juice potions and jerky bonuses.
+ * Applies registered {@link FoodComponent} effects when a Slimefun food is finished, plus upstream
+ * jerky / fortune / diet / medicine / juice bonuses (vanilla {@code bindFood} already applies nutrition).
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class FoodGameEvents {
@@ -96,25 +95,17 @@ public final class FoodGameEvents {
             return;
         }
 
+        if ("medicine".equals(path) && entity instanceof Player player) {
+            applyMedicine(player);
+            return;
+        }
+
         Optional<FoodComponent> food = Slimefun.api().foods().get(id.get());
         if (food.isEmpty()) {
             return;
         }
 
         FoodComponent component = food.get();
-        if (entity instanceof Player player) {
-            if ("fortune_cookie".equals(path)) {
-                player.getFoodData().eat(2, 0.2f);
-            } else if ("diet_cookie".equals(path)) {
-                player.getFoodData().eat(2, 0.1f);
-            } else if (!MEAT_JERKY.contains(path) && !"monster_jerky".equals(path)) {
-                FoodData data = player.getFoodData();
-                data.setFoodLevel(Mth.clamp(data.getFoodLevel() + component.nutrition(), 0, 20));
-                data.setSaturation(
-                        Mth.clamp(data.getSaturationLevel() + component.saturation(), 0.0F, data.getFoodLevel()));
-            }
-        }
-
         for (FoodEffect effect : component.effects()) {
             if (entity.getRandom().nextFloat() > effect.chance()) {
                 continue;
@@ -122,18 +113,40 @@ public final class FoodGameEvents {
             applyEffect(entity, effect.potionId(), effect.durationTicks(), effect.amplifier());
         }
 
-        if (MEAT_JERKY.contains(path) && entity instanceof Player player) {
-            player.getFoodData().eat(0, 6.0f);
-        } else if ("fortune_cookie".equals(path) && entity instanceof Player player) {
+        if (!(entity instanceof Player player)) {
+            return;
+        }
+
+        if (MEAT_JERKY.contains(path)) {
+            addSaturationBonus(player, 6.0f);
+        } else if ("fortune_cookie".equals(path)) {
             String fortune = FORTUNES.get(ThreadLocalRandom.current().nextInt(FORTUNES.size()));
             player.sendSystemMessage(Component.literal("§6[Fortune] §f" + fortune));
         } else if ("monster_jerky".equals(path)) {
             entity.removeEffect(MobEffects.HUNGER);
-            applyEffect(entity, "minecraft:saturation", 5, 0);
         } else if ("diet_cookie".equals(path)) {
             entity.removeEffect(MobEffects.LEVITATION);
             applyEffect(entity, "minecraft:levitation", 60, 1);
         }
+    }
+
+    private static void applyMedicine(Player player) {
+        player.heal(8.0f);
+        player.clearFire();
+        player.removeEffect(MobEffects.POISON);
+        player.removeEffect(MobEffects.WITHER);
+        player.removeEffect(MobEffects.SLOWNESS);
+        player.removeEffect(MobEffects.MINING_FATIGUE);
+        player.removeEffect(MobEffects.WEAKNESS);
+        player.removeEffect(MobEffects.NAUSEA);
+        player.removeEffect(MobEffects.BLINDNESS);
+        player.removeEffect(MobEffects.BAD_OMEN);
+        RadiationGameEvents.clearExposure(player);
+    }
+
+    private static void addSaturationBonus(Player player, float bonus) {
+        var data = player.getFoodData();
+        data.setSaturation(Mth.clamp(data.getSaturationLevel() + bonus, 0.0F, data.getFoodLevel()));
     }
 
     /** Upstream {@code Juice} saturation/absorption potions (amp 0) plus glass bottle return. */
