@@ -16,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -184,8 +185,13 @@ public final class CombatGameEvents {
         if (returned instanceof Projectile returnedProjectile) {
             returnedProjectile.setOwner(projectile.getOwner());
             returnedProjectile.shoot(direction.x, direction.y, direction.z, (float) direction.length(), 1.0f);
+            if (projectile instanceof AbstractArrow fired && returned instanceof AbstractArrow returnedArrow) {
+                returnedArrow.pickup = fired.pickup;
+                returnedArrow.setCritArrow(fired.isCritArrow());
+            }
         }
         level.addFreshEntity(returned);
+        projectile.discard();
     }
 
     public static void applyEffects(Player player, List<TalismanEffect> effects) {

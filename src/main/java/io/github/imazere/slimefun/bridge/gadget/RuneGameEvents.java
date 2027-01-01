@@ -28,6 +28,7 @@ import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.bridge.world.SlimefunLightning;
 import io.github.imazere.slimefun.bridge.world.SlimefunServerTasks;
 import io.github.imazere.slimefun.registry.ModDataComponents;
 
@@ -104,7 +105,7 @@ public final class RuneGameEvents {
             result.set(ModDataComponents.RUNE_SOULBOUND.get(), true);
         }
         Vec3 strike = tossedRune.position();
-        level.levelEvent(2002, tossedRune.blockPosition(), 0);
+        SlimefunLightning.strikeEffect(level, strike);
         ItemStack runeBefore = tossedRune.getItem().copy();
         SlimefunServerTasks.runAfterTicks(
                 level,
@@ -200,16 +201,33 @@ public final class RuneGameEvents {
                     .get(Identifier.parse("minecraft:none"))
                     .ifPresent(holder -> villager.setVillagerData(
                             villager.getVillagerData().withProfession(holder)));
+            serverLevel.playSound(
+                    null,
+                    villager.blockPosition(),
+                    net.minecraft.sounds.SoundEvents.VILLAGER_CELEBRATE,
+                    net.minecraft.sounds.SoundSource.NEUTRAL,
+                    1f,
+                    1.4f);
             serverLevel.sendParticles(
-                    ParticleTypes.HAPPY_VILLAGER,
+                    ParticleTypes.CRIMSON_SPORE,
                     villager.getX(),
                     villager.getY() + 1,
                     villager.getZ(),
-                    12,
-                    0.5,
-                    0.5,
-                    0.5,
-                    0.0);
+                    10,
+                    0,
+                    0.25,
+                    0,
+                    0);
+            serverLevel.sendParticles(
+                    ParticleTypes.ENCHANT,
+                    villager.getX(),
+                    villager.getY() + 1,
+                    villager.getZ(),
+                    5,
+                    0.04,
+                    1,
+                    0.04,
+                    0);
         }
         villager.setVillagerData(villager.getVillagerData().withLevel(1));
         villager.setVillagerXp(0);

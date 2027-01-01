@@ -30,7 +30,8 @@ public final class TalismanSpec {
         ENTITY_KILL,
         ENCHANT,
         SPRINT,
-        EXP_GAIN
+        EXP_GAIN,
+        ITEM_BREAK
     }
 
     private static final Map<SlimefunItemId, TalismanSpec> BY_ID = new LinkedHashMap<>();
@@ -102,7 +103,7 @@ public final class TalismanSpec {
                 Trigger.BLOCK_BREAK);
 
         // Non-combat procs (no potion unless noted)
-        register("anvil_talisman", true, false, 100, List.of(), Trigger.BLOCK_BREAK);
+        register("anvil_talisman", true, false, 100, List.of(), Trigger.ITEM_BREAK);
         register("miner_talisman", false, false, 20, List.of(), Trigger.BLOCK_BREAK);
         register("farmer_talisman", false, false, 20, List.of(), Trigger.CROP_HARVEST);
         register("hunter_talisman", false, false, 20, List.of(), Trigger.ENTITY_KILL);

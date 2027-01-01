@@ -8,19 +8,25 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.animal.equine.AbstractChestedHorse;
+import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.core.BlockPos;
@@ -29,10 +35,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerDestroyItemEvent;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEnchantItemEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
@@ -40,6 +45,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.catalog.gameplay.MagicianEnchantLogic;
+import io.github.imazere.slimefun.api.catalog.gameplay.TalismanBlockTags;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanProc;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanSpec;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
@@ -60,23 +66,40 @@ public final class TalismanGameEvents {
         if (event.getLevel().isClientSide()) {
             return;
         }
-        Player player = event.getPlayer();
         BlockState state = event.getState();
-        TalismanSpec.Trigger trigger = TalismanSpec.Trigger.BLOCK_BREAK;
-        if (state.is(BlockTags.CROPS) || isFarmCrop(state)) {
-            trigger = TalismanSpec.Trigger.CROP_HARVEST;
+        if (state.is(TalismanBlockTags.CAVEMAN_TRIGGERS)) {
+            tryProcId(event.getPlayer(), "caveman_talisman", TalismanSpec.Trigger.BLOCK_BREAK);
         }
-        List<SlimefunItemId> carried = CombatGameEvents.collectTalismanIds(player);
-        if (trigger == TalismanSpec.Trigger.BLOCK_BREAK) {
-            if (tryProcId(player, "miner_talisman", trigger)) {
-                duplicateBlockDrops(event, player);
-            } else {
-                tryProc(player, trigger);
-            }
-        } else if (tryProcId(player, "farmer_talisman", trigger)) {
-            duplicateBlockDrops(event, player);
-        } else {
-            tryProc(player, trigger);
+    }
+
+    @SubscribeEvent
+    public static void onBlockDrops(BlockDropsEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        if (!(event.getBreaker() instanceof Player player)) {
+            return;
+        }
+        ItemStack tool = event.getTool();
+        if (tool.isEmpty()) {
+            return;
+        }
+        var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        if (EnchantmentHelper.getItemEnchantmentLevel(
+                        enchantments.getOrThrow(Enchantments.SILK_TOUCH), tool)
+                > 0) {
+            return;
+        }
+        BlockState state = event.getState();
+        int fortune = EnchantmentHelper.getItemEnchantmentLevel(
+                enchantments.getOrThrow(Enchantments.FORTUNE), tool);
+        if (state.is(TalismanBlockTags.MINER_TRIGGERS)) {
+            doubleMinerFarmerDrops(
+                    event, player, level, state, fortune, "miner_talisman", TalismanSpec.Trigger.BLOCK_BREAK);
+        }
+        if (state.is(TalismanBlockTags.FARMER_TRIGGERS)) {
+            doubleMinerFarmerDrops(
+                    event, player, level, state, fortune, "farmer_talisman", TalismanSpec.Trigger.CROP_HARVEST);
         }
     }
 
@@ -92,15 +115,6 @@ public final class TalismanGameEvents {
         if (sprinting && !was) {
             tryProc(player, TalismanSpec.Trigger.SPRINT);
         }
-    }
-
-    @SubscribeEvent
-    public static void onExperienceDrop(LivingExperienceDropEvent event) {
-        Player attacker = event.getAttackingPlayer();
-        if (attacker == null || attacker.level().isClientSide()) {
-            return;
-        }
-        tryProc(attacker, TalismanSpec.Trigger.EXP_GAIN);
     }
 
     @SubscribeEvent
@@ -124,7 +138,7 @@ public final class TalismanGameEvents {
         if (broken.isEmpty() || broken.getMaxDamage() <= 0) {
             return;
         }
-        if (!tryProcId(player, "anvil_talisman", TalismanSpec.Trigger.BLOCK_BREAK)) {
+        if (!tryProcId(player, "anvil_talisman", TalismanSpec.Trigger.ITEM_BREAK)) {
             return;
         }
         if (!(player.level() instanceof ServerLevel level)) {
@@ -133,13 +147,7 @@ public final class TalismanGameEvents {
         ItemStack repaired = broken.copy();
         repaired.setDamageValue(0);
         net.minecraft.world.InteractionHand hand = event.getHand();
-        SlimefunServerTasks.runAfterTicks(level, 1, () -> {
-            if (hand != null) {
-                player.setItemInHand(hand, repaired);
-            } else if (!player.getInventory().add(repaired)) {
-                player.drop(repaired, false, net.minecraft.util.Prediction.PREDICTED);
-            }
-        });
+        SlimefunServerTasks.runAfterTicks(level, 1, () -> restoreRepairedItem(player, broken, repaired, hand));
     }
 
     @SubscribeEvent
@@ -181,18 +189,6 @@ public final class TalismanGameEvents {
     }
 
     @SubscribeEvent
-    public static void onLivingDeath(LivingDeathEvent event) {
-        LivingEntity dead = event.getEntity();
-        if (dead.level().isClientSide()) {
-            return;
-        }
-        if (!(event.getSource().getEntity() instanceof ServerPlayer player)) {
-            return;
-        }
-        tryProc(player, TalismanSpec.Trigger.ENTITY_KILL);
-    }
-
-    @SubscribeEvent
     public static void onLivingDrops(LivingDropsEvent event) {
         if (event.getEntity().level().isClientSide()) {
             return;
@@ -200,15 +196,46 @@ public final class TalismanGameEvents {
         if (!(event.getSource().getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        LivingEntity entity = event.getEntity();
+        if (entity instanceof Player || entity instanceof ArmorStand) {
+            return;
+        }
+        if (entity.canPickUpLoot() || event.getDrops().isEmpty()) {
+            return;
+        }
         if (!tryProcId(player, "hunter_talisman", TalismanSpec.Trigger.ENTITY_KILL)) {
             return;
         }
-        List<net.minecraft.world.entity.item.ItemEntity> extra = new ArrayList<>();
-        for (var drop : event.getDrops()) {
-            extra.add(new net.minecraft.world.entity.item.ItemEntity(
-                    drop.level(), drop.getX(), drop.getY(), drop.getZ(), drop.getItem().copy()));
+        List<ItemStack> filtered = new ArrayList<>();
+        for (ItemEntity drop : event.getDrops()) {
+            filtered.add(drop.getItem().copy());
         }
-        event.getDrops().addAll(extra);
+        if (entity instanceof AbstractChestedHorse horse && horse.hasChest()) {
+            filtered.removeIf(stack -> stack.is(Items.CHEST));
+            for (int i = 0; i < horse.getInventory().getContainerSize(); i++) {
+                ItemStack stored = horse.getInventory().getItem(i);
+                if (!stored.isEmpty()) {
+                    filtered.removeIf(stack -> ItemStack.isSameItemSameComponents(stack, stored));
+                }
+            }
+        }
+        if (!(entity instanceof Ravager)) {
+            filtered.removeIf(stack -> stack.is(Items.SADDLE));
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack worn = entity.getItemBySlot(slot);
+            if (!worn.isEmpty()) {
+                filtered.removeIf(stack -> ItemStack.isSameItemSameComponents(stack, worn));
+            }
+        }
+        for (ItemStack stack : filtered) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ItemEntity clone = new ItemEntity(
+                    entity.level(), entity.getX(), entity.getY(), entity.getZ(), stack.copy());
+            event.getDrops().add(clone);
+        }
     }
 
     private static void applyMagicianExtra(Player player, ItemStack enchanted) {
@@ -309,26 +336,61 @@ public final class TalismanGameEvents {
         return true;
     }
 
-    private static void duplicateBlockDrops(BreakBlockEvent event, Player player) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
+    private static void doubleMinerFarmerDrops(
+            BlockDropsEvent event,
+            Player player,
+            ServerLevel level,
+            BlockState state,
+            int fortuneLevel,
+            String talismanPath,
+            TalismanSpec.Trigger trigger) {
+        if (!tryProcId(player, talismanPath, trigger)) {
             return;
         }
-        BlockState state = event.getState();
-        BlockPos pos = event.getPos();
-        ItemStack tool = player.getMainHandItem();
-        for (ItemStack drop :
-                Block.getDrops(state, level, pos, null, player, tool)) {
-            Block.popResource(level, pos, drop.copy());
+        int fortuneAmount = fortuneDropCount(state.getBlock(), fortuneLevel);
+        boolean doubled = false;
+        for (ItemEntity dropEntity : List.copyOf(event.getDrops())) {
+            ItemStack dropped = dropEntity.getItem();
+            if (dropped.getItem() instanceof BlockItem) {
+                continue;
+            }
+            int amount = Math.max(1, (fortuneAmount * 2) - dropped.getCount());
+            if (amount > 0) {
+                Block.popResource(level, event.getPos(), dropped.copyWithCount(amount));
+                doubled = true;
+            }
         }
     }
 
-    private static boolean isFarmCrop(BlockState state) {
-        String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        return path.contains("wheat")
-                || path.contains("carrot")
-                || path.contains("potato")
-                || path.contains("beetroot")
-                || path.contains("nether_wart")
-                || path.contains("cocoa");
+    private static int fortuneDropCount(Block block, int fortuneLevel) {
+        if (fortuneLevel <= 0) {
+            return 1;
+        }
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        int amount = random.nextInt(fortuneLevel + 2) - 1;
+        amount = Math.max(amount, 1);
+        if (block == net.minecraft.world.level.block.Blocks.LAPIS_ORE
+                || block == net.minecraft.world.level.block.Blocks.DEEPSLATE_LAPIS_ORE) {
+            return (4 + random.nextInt(5)) * (amount + 1);
+        }
+        return amount + 1;
+    }
+
+    private static void restoreRepairedItem(
+            Player player, ItemStack broken, ItemStack repaired, net.minecraft.world.InteractionHand hand) {
+        if (hand != null) {
+            player.setItemInHand(hand, repaired);
+            return;
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack inSlot = player.getItemBySlot(slot);
+            if (ItemStack.isSameItemSameComponents(broken, inSlot)) {
+                player.setItemSlot(slot, repaired);
+                return;
+            }
+        }
+        if (!player.getInventory().add(repaired)) {
+            player.drop(repaired, false, net.minecraft.util.Prediction.PREDICTED);
+        }
     }
 }

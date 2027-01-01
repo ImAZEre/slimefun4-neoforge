@@ -73,10 +73,10 @@ public final class MedicalGameEvents {
                 event.setCanceled(true);
             }
             case "flask_of_knowledge" -> {
+                event.setCanceled(true);
                 if (player.experienceLevel >= 1) {
                     fillFlask(player, stack, event.getHand());
                 }
-                event.setCanceled(true);
             }
             case "filled_flask_of_knowledge" -> {
                 throwFilledFlask(player, stack, event.getHand());
@@ -120,8 +120,11 @@ public final class MedicalGameEvents {
             event.setCanceled(true);
             return;
         }
-        if ("flask_of_knowledge".equals(path.get()) && clickedInteractableBlock(event)) {
+        if ("flask_of_knowledge".equals(path.get())) {
             event.setCanceled(true);
+            if (!clickedInteractableBlock(event) && player.experienceLevel >= 1) {
+                fillFlask(player, stack, event.getHand());
+            }
             return;
         }
         if ("infernal_bonemeal".equals(path.get())) {
