@@ -128,7 +128,7 @@ public final class FoodGameEvents {
         returnBottle(entity);
     }
 
-    private static void applyJuiceEffects(LivingEntity entity, String path) {
+    public static void applyJuiceEffects(LivingEntity entity, String path) {
         if ("golden_apple_juice".equals(path)) {
             applyEffect(entity, "minecraft:absorption", 400, 0);
         } else {

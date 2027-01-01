@@ -973,134 +973,184 @@ public final class CoreFeatureSeeds {
     }
 
     /**
-     * Multiblock placeables without upstream ItemSetup grids: survival-shaped {@link RecipeType#MACHINE}
-     * rows (vanilla structure blocks) so independent obtainability BFS does not rely on harness multiblock.
+     * Multiblock placeables crafted on the enhanced crafting table (or vanilla crafting table +
+     * dispenser bootstrap) using upstream 3×3 multiblock build grids.
      */
     private static void registerMultiblockPlaceableRecipes(SlimefunApi api) {
-        RecipeType place = RecipeType.MACHINE;
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("enhanced_crafting_table"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:crafting_table"),
-                        RecipeIngredient.ofVanilla("minecraft:chest"),
-                        RecipeIngredient.ofVanilla("minecraft:dispenser")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("makeshift_smeltery"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:furnace"),
-                        RecipeIngredient.ofVanilla("minecraft:bricks"),
-                        RecipeIngredient.ofVanilla("minecraft:cauldron")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("smeltery"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:nether_bricks"),
-                        RecipeIngredient.ofVanilla("minecraft:cauldron"),
-                        RecipeIngredient.ofVanilla("minecraft:furnace")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("grind_stone"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:cobblestone"),
-                        RecipeIngredient.ofVanilla("minecraft:oak_planks"),
-                        RecipeIngredient.ofVanilla("minecraft:stick")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("ore_crusher"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:iron_bars"),
-                        RecipeIngredient.ofVanilla("minecraft:iron_block"),
-                        RecipeIngredient.ofVanilla("minecraft:piston")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("compressor"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:iron_block"),
-                        RecipeIngredient.ofVanilla("minecraft:piston"),
-                        RecipeIngredient.ofVanilla("minecraft:stone_pressure_plate")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("armor_forge"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:anvil"),
-                        RecipeIngredient.ofVanilla("minecraft:lava_bucket"),
-                        RecipeIngredient.ofVanilla("minecraft:obsidian")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("magic_workbench"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:enchanting_table"),
-                        RecipeIngredient.ofVanilla("minecraft:bookshelf"),
-                        RecipeIngredient.ofVanilla("minecraft:crying_obsidian")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("pressure_chamber"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:glass"),
-                        RecipeIngredient.ofVanilla("minecraft:iron_bars"),
-                        RecipeIngredient.ofVanilla("minecraft:piston")));
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(
-                        id("ore_washer"),
-                        place,
-                        RecipeIngredient.ofVanilla("minecraft:cauldron"),
-                        RecipeIngredient.ofVanilla("minecraft:iron_bars"),
-                        RecipeIngredient.ofVanilla("minecraft:hopper")));
+        RecipeType ect = RecipeType.ENHANCED_CRAFTING_TABLE;
+        registerMultiblockBuild(
+                api,
+                "enhanced_crafting_table",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:crafting_table"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "makeshift_smeltery",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:oak_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:bricks"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:bricks"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:flint_and_steel"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "smeltery",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:nether_brick_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:nether_bricks"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:nether_bricks"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:flint_and_steel"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "grind_stone",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:oak_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "ore_crusher",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:nether_brick_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:iron_bars"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:iron_bars"));
+        registerMultiblockBuild(
+                api,
+                "compressor",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:nether_brick_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:piston"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:piston"));
+        registerMultiblockBuild(
+                api,
+                "armor_forge",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:anvil"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "magic_workbench",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:bookshelf"),
+                RecipeIngredient.ofVanilla("minecraft:crafting_table"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"));
+        registerMultiblockBuild(
+                api,
+                "pressure_chamber",
+                RecipeIngredient.ofVanilla("minecraft:smooth_stone_slab"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:smooth_stone_slab"),
+                RecipeIngredient.ofVanilla("minecraft:piston"),
+                RecipeIngredient.ofVanilla("minecraft:glass"),
+                RecipeIngredient.ofVanilla("minecraft:piston"),
+                RecipeIngredient.ofVanilla("minecraft:piston"),
+                RecipeIngredient.ofVanilla("minecraft:cauldron"),
+                RecipeIngredient.ofVanilla("minecraft:piston"));
+        registerMultiblockBuild(
+                api,
+                "ore_washer",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:oak_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:cauldron"),
+                RecipeIngredient.EMPTY_SLOT);
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
                         id("table_saw"),
-                        place,
+                        ect,
                         RecipeIngredient.ofVanilla("minecraft:stonecutter"),
                         RecipeIngredient.ofVanilla("minecraft:oak_planks"),
                         RecipeIngredient.ofVanilla("minecraft:iron_ingot")));
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
                         id("composter"),
-                        place,
+                        ect,
                         RecipeIngredient.ofVanilla("minecraft:composter"),
                         RecipeIngredient.ofVanilla("minecraft:oak_planks"),
                         RecipeIngredient.ofVanilla("minecraft:bone_meal")));
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
                         id("juicer"),
-                        place,
+                        ect,
                         RecipeIngredient.ofVanilla("minecraft:glass_bottle"),
                         RecipeIngredient.ofVanilla("minecraft:iron_bars"),
                         RecipeIngredient.ofVanilla("minecraft:hopper")));
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
                         id("ancient_altar"),
-                        place,
+                        ect,
                         RecipeIngredient.ofVanilla("minecraft:enchanting_table"),
                         RecipeIngredient.ofVanilla("minecraft:obsidian"),
                         RecipeIngredient.ofVanilla("minecraft:purpur_block")));
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
                         id("ancient_pedestal"),
-                        place,
+                        ect,
                         RecipeIngredient.ofVanilla("minecraft:stone_bricks"),
                         RecipeIngredient.ofVanilla("minecraft:chiseled_stone_bricks"),
                         RecipeIngredient.ofVanilla("minecraft:stone_pressure_plate")));
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
                         id("automated_panning_machine"),
-                        place,
+                        ect,
                         RecipeIngredient.ofVanilla("minecraft:hopper"),
                         RecipeIngredient.ofVanilla("minecraft:iron_block"),
                         RecipeIngredient.ofVanilla("minecraft:grindstone")));
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
                         id("industrial_miner"),
-                        place,
+                        ect,
                         RecipeIngredient.ofVanilla("minecraft:iron_block"),
                         RecipeIngredient.ofVanilla("minecraft:dropper"),
                         RecipeIngredient.ofVanilla("minecraft:diamond_pickaxe")));
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
                         id("advanced_industrial_miner"),
-                        place,
+                        ect,
                         RecipeIngredient.ofSlimefun(id("industrial_miner")),
                         RecipeIngredient.ofVanilla("minecraft:netherite_ingot"),
                         RecipeIngredient.ofVanilla("minecraft:beacon")));
@@ -1111,6 +1161,16 @@ public final class CoreFeatureSeeds {
                         RecipeIngredient.ofVanilla("minecraft:chest"),
                         RecipeIngredient.ofSlimefun(id("cloth")),
                         RecipeIngredient.ofSlimefun(id("duct_tape"))));
+    }
+
+    private static void registerMultiblockBuild(
+            SlimefunApi api, String resultPath, RecipeIngredient... grid) {
+        if (grid.length != 9) {
+            throw new IllegalArgumentException("multiblock build grid needs 9 slots: " + resultPath);
+        }
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id(resultPath), RecipeType.ENHANCED_CRAFTING_TABLE, grid));
     }
 
     private static void registerNetherIceObtainability(SlimefunApi api) {

@@ -7,7 +7,11 @@ import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -16,6 +20,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -49,6 +54,8 @@ import io.github.imazere.slimefun.bridge.machine.MachineBlock;
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class RemainingMechanicsGameEvents {
+    private static final TagKey<Block> SMELTERS_PICKAXE_BLOCKS =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Slimefun.MOD_ID, "smelters_pickaxe_blocks"));
     private static final SlimefunItemId EXPLOSIVE_BOW = SlimefunItemId.parse("slimefun:explosive_bow");
     private static final SlimefunItemId ICY_BOW = SlimefunItemId.parse("slimefun:icy_bow");
     private static final Set<String> WITHER_BREAK_CANCEL =
@@ -198,13 +205,21 @@ public final class RemainingMechanicsGameEvents {
         if ("lumber_axe".equals(path)) {
             chopTree(serverLevel, origin, player, 32);
         } else if ("smelters_pickaxe".equals(path)) {
-            // Smelt cobble/iron ore drops: replace broken block drop with smelted form when applicable.
             BlockState state = event.getState();
-            if (state.is(net.minecraft.world.level.block.Blocks.IRON_ORE)
-                    || state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_IRON_ORE)) {
-                event.setCanceled(true);
-                serverLevel.setBlock(origin, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                player.getInventory().add(new ItemStack(Items.IRON_INGOT));
+            if (!state.is(SMELTERS_PICKAXE_BLOCKS)) {
+                return;
+            }
+            List<ItemStack> drops = Block.getDrops(state, serverLevel, origin, null, player, stack);
+            event.setCanceled(true);
+            serverLevel.setBlock(origin, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            for (ItemStack drop : drops) {
+                if (drop.isEmpty()) {
+                    continue;
+                }
+                ItemStack smelted = smeltDrop(serverLevel, drop);
+                if (!player.getInventory().add(smelted)) {
+                    player.drop(smelted, false, Prediction.PREDICTED);
+                }
             }
         }
     }
@@ -220,9 +235,22 @@ public final class RemainingMechanicsGameEvents {
         if (id.isEmpty()) {
             return;
         }
-        if ("grappling_hook".equals(id.get().path())) {
+        String path = id.get().path();
+        if ("grappling_hook".equals(path)) {
             Vec3 look = player.getLookAngle().scale(2.5);
             player.setDeltaMovement(player.getDeltaMovement().add(look));
+            event.setCanceled(true);
+        } else if ("scroll_of_dimensional_teleposition".equals(path) && player.level() instanceof ServerLevel level) {
+            int range = 10;
+            AABB box = player.getBoundingBox().inflate(range);
+            for (var entity : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box)) {
+                if (entity == player || entity instanceof net.minecraft.world.entity.decoration.ArmorStand) {
+                    continue;
+                }
+                entity.setYRot(entity.getYRot() + 180.0F);
+                entity.yRotO += 180.0F;
+            }
+            stack.shrink(1);
             event.setCanceled(true);
         }
     }
@@ -469,5 +497,13 @@ public final class RemainingMechanicsGameEvents {
 
     private static SlimefunItemId id(String path) {
         return SlimefunItemId.parse("slimefun:" + path);
+    }
+
+    private static ItemStack smeltDrop(ServerLevel level, ItemStack drop) {
+        return level.getServer()
+                .getRecipeManager()
+                .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(drop), level)
+                .map(holder -> holder.value().assemble(new SingleRecipeInput(drop)))
+                .orElse(drop.copy());
     }
 }

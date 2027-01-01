@@ -20,6 +20,9 @@ public final class RecipeMatcher {
     public static boolean matchesShapeless(SlimefunRecipe recipe, List<LogicalItemStack> offered) {
         Objects.requireNonNull(recipe, "recipe");
         Objects.requireNonNull(offered, "offered");
+        if (recipe.ingredients().stream().anyMatch(RecipeIngredient::isEmptySlot)) {
+            return false;
+        }
         List<LogicalItemStack> remaining = new ArrayList<>();
         for (LogicalItemStack stack : offered) {
             if (stack != null && !stack.isEmpty()) {

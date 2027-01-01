@@ -27,6 +27,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.item.MinecraftItemBridge;
 
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Items;
 
 /**
  * Promotes high-traffic IngredientCatalog seeds into Minecraft BoundItem / BoundBlock /
@@ -106,6 +107,11 @@ public final class CoreGameplayBindings {
             if (equippableFirst.contains(id)) {
                 continue;
             }
+            String path = id.path();
+            if ("flask_of_knowledge".equals(path) || "filled_flask_of_knowledge".equals(path)) {
+                pack.bindKnowledgeFlask(api, bridge, id);
+                continue;
+            }
             if (api.foods().get(id).isPresent()) {
                 pack.bindFood(api, bridge, id);
             } else {
@@ -172,6 +178,17 @@ public final class CoreGameplayBindings {
                 .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindBlock: " + id));
         bridge.bindBlock(item);
         boundBlocks.add(id);
+    }
+
+    private void bindKnowledgeFlask(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+        if (bridge.isBound(id)) {
+            return;
+        }
+        SlimefunItem item = api.items()
+                .get(id)
+                .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindKnowledgeFlask: " + id));
+        bridge.bindItemLike(item, net.minecraft.world.item.Items.EXPERIENCE_BOTTLE);
+        boundItems.add(id);
     }
 
     private void bindItem(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {

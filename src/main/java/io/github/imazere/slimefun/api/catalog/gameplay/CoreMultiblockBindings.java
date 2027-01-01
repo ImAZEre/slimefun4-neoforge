@@ -56,10 +56,11 @@ public final class CoreMultiblockBindings {
                 "Makeshift Smeltery",
                 "minecraft:oak_fence",
                 RecipeType.SMELTERY);
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("grind_stone"),
                 "Grind Stone",
+                StructureBlockMatcher.either(id("grind_stone"), "minecraft:oak_fence"),
                 "minecraft:dispenser",
                 RecipeType.GRIND_STONE);
         pack.registerPedestal(
@@ -74,11 +75,12 @@ public final class CoreMultiblockBindings {
                 "Compressor",
                 "minecraft:piston",
                 ensureType(api, "slimefun:compressor"));
-        pack.registerPedestal(
+        pack.registerPedestalOrigin(
                 api,
                 id("enhanced_crafting_table"),
                 "Enhanced Crafting Table",
-                "minecraft:crafting_table",
+                StructureBlockMatcher.either(id("enhanced_crafting_table"), "minecraft:crafting_table"),
+                "minecraft:dispenser",
                 RecipeType.ENHANCED_CRAFTING_TABLE);
         pack.registerPedestal(
                 api,
@@ -158,12 +160,28 @@ public final class CoreMultiblockBindings {
             String displayName,
             String supportVanillaId,
             RecipeType recipeType) {
+        registerPedestalOrigin(
+                api,
+                originId,
+                displayName,
+                StructureBlockMatcher.slimefun(originId),
+                supportVanillaId,
+                recipeType);
+    }
+
+    private void registerPedestalOrigin(
+            SlimefunApi api,
+            SlimefunItemId originId,
+            String displayName,
+            StructureBlockMatcher originMatcher,
+            String supportVanillaId,
+            RecipeType recipeType) {
         RecipeType type = Objects.requireNonNull(recipeType, "recipeType");
         api.multiblocks()
                 .register(MultiblockDefinition.builder(originId)
                         .displayName(displayName)
                         .pattern(MultiblockPattern.builder()
-                                .origin(StructureBlockMatcher.slimefun(originId))
+                                .origin(originMatcher)
                                 .at(0, -1, 0, StructureBlockMatcher.vanilla(supportVanillaId))
                                 .rotatable(false)
                                 .build())

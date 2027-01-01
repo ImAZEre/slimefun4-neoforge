@@ -232,9 +232,8 @@ public final class SpecialtyToolGameEvents {
     }
 
     private static void feedJuiceFromCooler(Player player) {
-        Optional<UUID> coolerId = coolerBackpackId(player);
-        if (coolerId.isPresent()) {
-            var menu = CoolerBackpack.store().openOrCreate(coolerId.get());
+        for (java.util.UUID coolerId : allCoolerBackpackIds(player)) {
+            var menu = CoolerBackpack.store().openOrCreate(coolerId);
             for (int i = 0; i < menu.size(); i++) {
                 var logical = menu.get(i);
                 if (logical.isEmpty()) {
@@ -245,29 +244,39 @@ public final class SpecialtyToolGameEvents {
                     continue;
                 }
                 menu.set(i, io.github.imazere.slimefun.api.inventory.LogicalItemStack.EMPTY);
-                FoodGameEvents.finishJuice(player, path);
-                CoolerBackpack.store().save(coolerId.get());
+                FoodGameEvents.applyJuiceEffects(player, path);
+                player.getFoodData().setSaturation(6.0f);
+                CoolerBackpack.store().save(coolerId);
                 return;
             }
         }
     }
 
-    private static Optional<java.util.UUID> coolerBackpackId(Player player) {
+    private static java.util.List<java.util.UUID> allCoolerBackpackIds(Player player) {
+        java.util.List<java.util.UUID> ids = new java.util.ArrayList<>();
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (!pathEquals(stack, "cooler")) {
-                continue;
-            }
-            String raw = stack.get(io.github.imazere.slimefun.registry.ModDataComponents.BACKPACK_ID.get());
-            if (raw != null && !raw.isBlank()) {
-                try {
-                    return Optional.of(java.util.UUID.fromString(raw));
-                } catch (IllegalArgumentException ignored) {
-                    return Optional.empty();
-                }
-            }
+            addCoolerId(player.getInventory().getItem(i), ids);
         }
-        return Optional.empty();
+        addCoolerId(player.getOffhandItem(), ids);
+        return ids;
+    }
+
+    private static void addCoolerId(ItemStack stack, java.util.List<java.util.UUID> ids) {
+        if (!pathEquals(stack, "cooler")) {
+            return;
+        }
+        String raw = stack.get(io.github.imazere.slimefun.registry.ModDataComponents.BACKPACK_ID.get());
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        try {
+            java.util.UUID parsed = java.util.UUID.fromString(raw);
+            if (!ids.contains(parsed)) {
+                ids.add(parsed);
+            }
+        } catch (IllegalArgumentException ignored) {
+            // ignore malformed id
+        }
     }
 
     private static void useStaff(Player player, String path, ItemStack staff) {

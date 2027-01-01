@@ -30,7 +30,9 @@ public final class RadiationGameEvents {
             "nether_ice",
             "blistering_ingot",
             "blistering_ingot_2",
-            "blistering_ingot_3");
+            "blistering_ingot_3",
+            "tiny_uranium",
+            "small_uranium");
     private static final Set<String> HAZMAT = Set.of(
             "scuba_helmet",
             "hazmat_chestplate",

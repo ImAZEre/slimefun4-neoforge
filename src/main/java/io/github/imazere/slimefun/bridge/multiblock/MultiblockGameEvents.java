@@ -77,7 +77,9 @@ public final class MultiblockGameEvents {
         if (!handled) {
             return;
         }
-        interaction.craftOutcome().ifPresent(outcome -> applyCraft(player, held, level, support, outcome));
+        interaction
+                .craftOutcome()
+                .ifPresent(outcome -> applyCraft(player, held, level, support, matched.get(), outcome));
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
     }
@@ -87,6 +89,7 @@ public final class MultiblockGameEvents {
             ItemStack held,
             Level level,
             BlockPos support,
+            MatchedMultiblock matched,
             MultiblockInteraction.CraftOutcome outcome) {
         String brokenSpawnerMob = null;
         if ("reinforced_spawner".equals(outcome.result().path())) {
@@ -110,6 +113,16 @@ public final class MultiblockGameEvents {
         }
         if (!player.getInventory().add(result)) {
             player.drop(result, false, Prediction.PREDICTED);
+        }
+        if ("ore_washer".equals(matched.definition().id().path())
+                && outcome.result().path().endsWith("_dust")) {
+            ItemStack chunk = LogicalItemStackBridge.toItemStack(
+                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:stone_chunk"), 1));
+            if (!chunk.isEmpty()) {
+                if (!player.getInventory().add(chunk)) {
+                    player.drop(chunk, false, Prediction.PREDICTED);
+                }
+            }
         }
     }
 
@@ -148,15 +161,18 @@ public final class MultiblockGameEvents {
         if (!(be instanceof Container container)) {
             return List.of();
         }
-        List<LogicalItemStack> offered = new ArrayList<>();
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack stack = container.getItem(i);
-            if (stack == null || stack.isEmpty()) {
-                continue;
-            }
-            LogicalItemStack logical = LogicalItemStackBridge.fromItemStack(stack);
-            if (!logical.isEmpty()) {
-                offered.add(logical);
+        int slots = Math.min(9, container.getContainerSize());
+        List<LogicalItemStack> offered = new ArrayList<>(9);
+        for (int i = 0; i < 9; i++) {
+            if (i < slots) {
+                ItemStack stack = container.getItem(i);
+                if (stack == null || stack.isEmpty()) {
+                    offered.add(LogicalItemStack.EMPTY);
+                } else {
+                    offered.add(LogicalItemStackBridge.fromItemStack(stack));
+                }
+            } else {
+                offered.add(LogicalItemStack.EMPTY);
             }
         }
         return offered;

@@ -51,6 +51,12 @@ public final class MedicalGameEvents {
             case "splint" -> consumeHeal(player, stack, event.getHand(), 4, false);
             case "vitamins", "medicine" -> consumeHeal(player, stack, event.getHand(), 8, true, true);
             case "flask_of_knowledge" -> fillFlask(player, stack, event.getHand());
+            case "filled_flask_of_knowledge" -> throwFilledFlask(player, stack);
+            case "magic_sugar" -> {
+                stack.shrink(1);
+                player.addEffect(new MobEffectInstance(MobEffects.SPEED, 600, 3, true, true));
+                event.setCanceled(true);
+            }
             case "infernal_bonemeal" -> {
                 // handled on block click
             }
@@ -111,6 +117,16 @@ public final class MedicalGameEvents {
                 player.sendSystemMessage(Component.literal("§aThe piglin has been cured!"));
                 event.setCanceled(true);
             }
+        }
+    }
+
+    private static void throwFilledFlask(Player player, ItemStack stack) {
+        if (player.experienceLevel < Integer.MAX_VALUE) {
+            player.giveExperienceLevels(1);
+        }
+        stack.shrink(1);
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendSystemMessage(Component.literal("§aRestored 1 experience level."));
         }
     }
 

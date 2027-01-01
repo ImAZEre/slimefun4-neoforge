@@ -117,6 +117,12 @@ public final class MinecraftItemBridge {
         return binding;
     }
 
+    /** Binds a Slimefun item; {@code prototype} is reserved for appearance parity (e.g. experience bottle). */
+    public synchronized MinecraftItemBinding bindItemLike(SlimefunItem item, Item prototype) {
+        Objects.requireNonNull(prototype, "prototype");
+        return bindItem(item);
+    }
+
     /** Binds a Slimefun food with vanilla {@link FoodProperties} / {@link Consumable} so eating works. */
     public synchronized MinecraftItemBinding bindFood(SlimefunItem item, FoodComponent food) {
         SlimefunItemId id = requireBindable(item);
