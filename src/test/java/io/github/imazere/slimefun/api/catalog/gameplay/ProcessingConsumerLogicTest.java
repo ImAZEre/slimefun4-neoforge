@@ -44,4 +44,34 @@ class ProcessingConsumerLogicTest {
         assertTrue(menu.get(14).slimefunId().isPresent());
         assertTrue(menu.get(10).count() < 2);
     }
+
+    @Test
+    void armorAutoCrafterCraftsChainBoots() {
+        SlimefunApi api = SlimefunApi.createDefault();
+        CoreMachineMenus.register(api);
+        SlimefunItemId machineId = SlimefunItemId.parse("slimefun:armor_auto_crafter");
+        MachineLocation loc = MachineLocation.of("minecraft:overworld", 4, 64, 4);
+        BlockMenu menu = api.menus().create(loc, machineId);
+        int[] grid = {10, 11, 12, 19, 20, 21, 28, 29, 30};
+        menu.set(grid[3], LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:chain"), 1));
+        menu.set(grid[5], LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:chain"), 1));
+        menu.set(grid[6], LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:chain"), 1));
+        menu.set(grid[8], LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:chain"), 1));
+
+        EnergyNode energy = EnergyNode.create(EnergyNodeType.CONSUMER, 512L);
+        energy.insert(512L);
+        ProcessingConsumerLogic logic = new ProcessingConsumerLogic(
+                "armor_auto_crafter",
+                energy,
+                32L,
+                2,
+                api.recipes(),
+                RecipeType.ARMOR_FORGE,
+                () -> Optional.of(menu));
+
+        for (int i = 0; i < 40; i++) {
+            logic.tick();
+        }
+        assertTrue(logic.crafted() >= 1, () -> "crafted=" + logic.crafted());
+    }
 }

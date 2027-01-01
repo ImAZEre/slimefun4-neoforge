@@ -2,6 +2,7 @@ package io.github.imazere.slimefun.bridge.inventory;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -24,6 +25,7 @@ public final class MachineChestMenu extends ChestMenu {
     private final MachineInventory machineInventory;
     private final int machineSlots;
     private final Runnable onClose;
+    private final Predicate<ItemStack> insertFilter;
 
     public MachineChestMenu(
             MenuType<ChestMenu> type,
@@ -31,7 +33,7 @@ public final class MachineChestMenu extends ChestMenu {
             Inventory playerInventory,
             MachineInventory machineInventory,
             int rows) {
-        this(type, containerId, playerInventory, machineInventory, rows, null);
+        this(type, containerId, playerInventory, machineInventory, rows, null, null);
     }
 
     public MachineChestMenu(
@@ -41,10 +43,22 @@ public final class MachineChestMenu extends ChestMenu {
             MachineInventory machineInventory,
             int rows,
             Runnable onClose) {
+        this(type, containerId, playerInventory, machineInventory, rows, onClose, null);
+    }
+
+    public MachineChestMenu(
+            MenuType<ChestMenu> type,
+            int containerId,
+            Inventory playerInventory,
+            MachineInventory machineInventory,
+            int rows,
+            Runnable onClose,
+            Predicate<ItemStack> insertFilter) {
         super(type, containerId, playerInventory, machineInventory.container(), rows);
         this.machineInventory = Objects.requireNonNull(machineInventory, "machineInventory");
         this.machineSlots = rows * 9;
         this.onClose = onClose;
+        this.insertFilter = insertFilter;
     }
 
     @Override
@@ -61,6 +75,20 @@ public final class MachineChestMenu extends ChestMenu {
 
     @Override
     public void clicked(int slotId, int button, ContainerInput containerInput, Player player) {
+        if (insertFilter != null
+                && slotId >= 0
+                && slotId < machineSlots
+                && containerInput == ContainerInput.SWAP) {
+            ItemStack swapStack = ItemStack.EMPTY;
+            if (button >= 0 && button < 9) {
+                swapStack = player.getInventory().getItem(button);
+            } else if (button == 40) {
+                swapStack = player.getOffhandItem();
+            }
+            if (!swapStack.isEmpty() && !allowsMachineInsert(swapStack)) {
+                return;
+            }
+        }
         if (slotId >= 0 && slotId < machineSlots) {
             MenuSlotSpec spec = machineInventory.menu().preset().slot(slotId).orElse(null);
             if (spec == null || spec.isClickLocked()) {
@@ -72,6 +100,9 @@ public final class MachineChestMenu extends ChestMenu {
             }
             ItemStack carried = getCarried();
             Slot slot = getSlot(slotId);
+            if (!carried.isEmpty() && spec.allowsInsert() && !allowsMachineInsert(carried)) {
+                return;
+            }
             if (!carried.isEmpty() && !spec.allowsInsert()) {
                 // May still pick up / swap-extract from OUTPUT.
                 if (spec.allowsExtract() && !slot.getItem().isEmpty() && carried.isEmpty()) {
@@ -115,6 +146,9 @@ public final class MachineChestMenu extends ChestMenu {
         }
         // From player inventory into machine: only INPUT/BOTH slots.
         ItemStack moving = slot.getItem().copy();
+        if (!allowsMachineInsert(moving)) {
+            return ItemStack.EMPTY;
+        }
         for (int i = 0; i < machineSlots; i++) {
             MenuSlotSpec spec = machineInventory.menu().preset().slot(i).orElse(null);
             if (spec == null || !spec.allowsInsert()) {
@@ -130,6 +164,10 @@ public final class MachineChestMenu extends ChestMenu {
             return result;
         }
         return ItemStack.EMPTY;
+    }
+
+    private boolean allowsMachineInsert(ItemStack stack) {
+        return insertFilter == null || insertFilter.test(stack);
     }
 
     private void syncLogical() {

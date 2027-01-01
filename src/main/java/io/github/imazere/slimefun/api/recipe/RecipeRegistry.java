@@ -32,6 +32,7 @@ public final class RecipeRegistry {
         registerType(RecipeType.ANCIENT_ALTAR);
         registerType(RecipeType.MAGIC_WORKBENCH);
         registerType(RecipeType.ARMOR_FORGE);
+        registerType(RecipeType.PICKAXE_OF_CONTAINMENT);
         registerType(RecipeType.NULL);
     }
 
@@ -105,16 +106,34 @@ public final class RecipeRegistry {
     public synchronized Optional<SlimefunRecipe> findCrafting(
             RecipeType type, List<LogicalItemStack> offered) {
         if (offered.size() == 9) {
-            for (SlimefunRecipe recipe : recipes) {
-                if (!recipe.type().equals(type) || recipe.ingredients().size() != 9) {
-                    continue;
-                }
-                if (RecipeMatcher.matchesShaped(recipe, offered)) {
-                    return Optional.of(recipe);
-                }
+            Optional<SlimefunRecipe> shaped = RecipeMatcher.findCrafting(recipes, type, offered);
+            if (shaped.isPresent()) {
+                return shaped;
             }
         }
         return findShapeless(type, offered);
+    }
+
+    /** Prefer a shaped match that produces {@code resultId} when several share the same grid. */
+    public synchronized Optional<SlimefunRecipe> findCrafting(
+            RecipeType type, List<LogicalItemStack> offered, SlimefunItemId resultId) {
+        Objects.requireNonNull(resultId, "resultId");
+        if (offered.size() == 9) {
+            Optional<SlimefunRecipe> preferred =
+                    RecipeMatcher.findCraftingForResult(recipes, type, offered, resultId);
+            if (preferred.isPresent()) {
+                return preferred;
+            }
+        }
+        return findCrafting(type, offered);
+    }
+
+    public synchronized List<SlimefunRecipe> findAllCrafting(
+            RecipeType type, List<LogicalItemStack> offered) {
+        if (offered.size() != 9) {
+            return List.of();
+        }
+        return RecipeMatcher.findAllCrafting(recipes, type, offered);
     }
 
     public synchronized void freeze() {

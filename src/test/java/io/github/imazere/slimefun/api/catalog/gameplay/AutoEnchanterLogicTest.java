@@ -45,4 +45,36 @@ class AutoEnchanterLogicTest {
         assertTrue(menu.get(11).isEmpty());
         assertEquals("minecraft:iron_sword", menu.get(14).vanillaItemId().orElse(""));
     }
+
+    @Test
+    void disenchanterEmitsBookAndClearsInput() {
+        EnergyNode energy = EnergyNode.create(EnergyNodeType.CONSUMER, 128L);
+        energy.insert(128L);
+        BlockMenu menu = new BlockMenu(BlockMenuPreset.builder(SlimefunItemId.parse("slimefun:auto_disenchanter"))
+                .title("disenchanter")
+                .rows(3)
+                .inputSlots(10)
+                .outputSlots(14, 15)
+                .build());
+        menu.set(10, LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:sword_of_beheading"), 1));
+
+        AutoEnchanterLogic logic = new AutoEnchanterLogic(
+                "auto_disenchanter",
+                energy,
+                9L,
+                2,
+                () -> Optional.of(menu),
+                AutoEnchanterLogic::disenchantTransfer);
+
+        for (int i = 0; i < 2; i++) {
+            logic.tick();
+        }
+
+        assertEquals(1, logic.applied());
+        assertTrue(menu.get(10).isEmpty());
+        assertEquals(
+                SlimefunItemId.parse("slimefun:sword_of_beheading"),
+                menu.get(14).slimefunId().orElseThrow());
+        assertEquals("minecraft:enchanted_book", menu.get(15).vanillaItemId().orElse(""));
+    }
 }

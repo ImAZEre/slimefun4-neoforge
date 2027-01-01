@@ -3,6 +3,7 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -35,6 +36,11 @@ class ReactorLogicTest {
                 2,
                 Set.of("slimefun:uranium"),
                 Set.of("slimefun:reactor_collant_cell"),
+                Map.of(
+                        "slimefun:uranium",
+                        SlimefunItemId.parse("slimefun:neptunium"),
+                        "slimefun:neptunium",
+                        SlimefunItemId.parse("slimefun:plutonium")),
                 () -> Optional.of(menu));
 
         assertEquals(1, logic.tick());
@@ -62,6 +68,11 @@ class ReactorLogicTest {
                 2,
                 Set.of("slimefun:uranium"),
                 Set.of("slimefun:reactor_collant_cell"),
+                Map.of(
+                        "slimefun:uranium",
+                        SlimefunItemId.parse("slimefun:neptunium"),
+                        "slimefun:neptunium",
+                        SlimefunItemId.parse("slimefun:plutonium")),
                 () -> Optional.of(menu));
 
         assertEquals(0, logic.tick());

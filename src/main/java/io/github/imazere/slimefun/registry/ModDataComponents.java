@@ -56,5 +56,37 @@ public final class ModDataComponents {
                             .persistent(Codec.STRING)
                             .networkSynchronized(ByteBufCodecs.STRING_UTF8));
 
+    /** Applied by {@link io.github.imazere.slimefun.bridge.gadget.RuneGameEvents} ancient soulbound rune. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> RUNE_SOULBOUND =
+            DATA_COMPONENTS.registerComponentType(
+                    "rune_soulbound",
+                    builder -> builder
+                            .persistent(Codec.BOOL)
+                            .networkSynchronized(ByteBufCodecs.BOOL));
+
+    /** Entity type id for {@code broken_spawner} items (from containment pick). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> BROKEN_SPAWNER_ENTITY =
+            DATA_COMPONENTS.registerComponentType(
+                    "broken_spawner_entity",
+                    builder -> builder
+                            .persistent(Codec.STRING)
+                            .networkSynchronized(ByteBufCodecs.STRING_UTF8));
+
+    /** Owner UUID for {@code tome_of_knowledge_sharing} after first use. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> TOME_OWNER =
+            DATA_COMPONENTS.registerComponentType(
+                    "tome_owner",
+                    builder -> builder
+                            .persistent(Codec.STRING)
+                            .networkSynchronized(ByteBufCodecs.STRING_UTF8));
+
+    /** Remaining uses for limited gadgets (e.g. storm staff). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> LIMITED_USES =
+            DATA_COMPONENTS.registerComponentType(
+                    "limited_uses",
+                    builder -> builder
+                            .persistent(Codec.INT)
+                            .networkSynchronized(ByteBufCodecs.INT));
+
     private ModDataComponents() {}
 }

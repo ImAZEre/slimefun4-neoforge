@@ -56,4 +56,37 @@ class EntityAssemblerLogicTest {
         assertTrue(menu.get(10).isEmpty());
         assertTrue(menu.get(11).isEmpty());
     }
+
+    @Test
+    void witherAssemblerConsumesAndSpawns() {
+        EnergyNode energy = EnergyNode.create(EnergyNodeType.CONSUMER, 512L);
+        energy.insert(512L);
+        BlockMenu menu = new BlockMenu(BlockMenuPreset.builder(SlimefunItemId.parse("slimefun:wither_assembler"))
+                .title("assembler")
+                .rows(3)
+                .inputSlots(10, 11)
+                .outputSlots(14)
+                .build());
+        menu.set(10, LogicalItemStack.ofVanilla("minecraft:soul_sand", 4));
+        menu.set(11, LogicalItemStack.ofVanilla("minecraft:wither_skeleton_skull", 3));
+        AtomicReference<String> spawned = new AtomicReference<>();
+        EntityAssemblerLogic logic = new EntityAssemblerLogic(
+                "wither_assembler",
+                energy,
+                32L,
+                1,
+                "minecraft:wither",
+                List.of(
+                        RecipeIngredient.ofVanilla("minecraft:soul_sand", 4),
+                        RecipeIngredient.ofVanilla("minecraft:wither_skeleton_skull", 3)),
+                () -> Optional.of(menu),
+                () -> MachineLocation.of("minecraft:overworld", 0, 64, 0),
+                (origin, entityId) -> {
+                    spawned.set(entityId);
+                    return true;
+                });
+        logic.tick();
+        assertEquals(1, logic.spawned());
+        assertEquals("minecraft:wither", spawned.get());
+    }
 }

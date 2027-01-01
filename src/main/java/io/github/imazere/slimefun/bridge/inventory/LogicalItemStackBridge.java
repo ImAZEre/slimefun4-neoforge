@@ -3,11 +3,13 @@ package io.github.imazere.slimefun.bridge.inventory;
 import java.util.Objects;
 import java.util.Optional;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potions;
 
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
@@ -72,6 +74,12 @@ public final class LogicalItemStackBridge {
             if (charge != null) {
                 logical = logical.withCharge(Math.max(0f, charge));
             }
+        }
+        var potionContents = stack.get(DataComponents.POTION_CONTENTS);
+        if (potionContents != null
+                && potionContents.potion().isPresent()
+                && potionContents.potion().get().is(Potions.WEAKNESS)) {
+            logical = logical.withWeaknessPotion();
         }
         return logical;
     }

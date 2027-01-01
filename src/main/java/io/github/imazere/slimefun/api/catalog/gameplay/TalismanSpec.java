@@ -18,8 +18,11 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
 public final class TalismanSpec {
     public enum Trigger {
         INCOMING_DAMAGE,
+        ENTITY_ATTACK_INCOMING,
         PROJECTILE_INCOMING,
         FIRE_INCOMING,
+        LAVA_INCOMING,
+        DROWNING_INCOMING,
         FALL_INCOMING,
         OUTGOING_MELEE,
         BLOCK_BREAK,
@@ -27,7 +30,8 @@ public final class TalismanSpec {
         ENTITY_KILL,
         ENCHANT,
         SPRINT,
-        EXP_GAIN
+        EXP_GAIN,
+        ITEM_BREAK
     }
 
     private static final Map<SlimefunItemId, TalismanSpec> BY_ID = new LinkedHashMap<>();
@@ -54,21 +58,21 @@ public final class TalismanSpec {
                 true,
                 100,
                 List.of(effect("minecraft:fire_resistance", 3600, 4)),
-                Trigger.FIRE_INCOMING);
+                Trigger.LAVA_INCOMING);
         register(
                 "warrior_talisman",
                 true,
                 true,
                 100,
                 List.of(effect("minecraft:strength", 3600, 2)),
-                Trigger.INCOMING_DAMAGE);
+                Trigger.ENTITY_ATTACK_INCOMING);
         register(
                 "knight_talisman",
                 true,
                 true,
                 30,
                 List.of(effect("minecraft:regeneration", 100, 3)),
-                Trigger.INCOMING_DAMAGE);
+                Trigger.ENTITY_ATTACK_INCOMING);
         register(
                 "whirlwind_talisman",
                 false,
@@ -82,7 +86,7 @@ public final class TalismanSpec {
                 true,
                 100,
                 List.of(effect("minecraft:water_breathing", 3600, 4)),
-                Trigger.INCOMING_DAMAGE);
+                Trigger.DROWNING_INCOMING);
         register(
                 "traveller_talisman",
                 false,
@@ -99,11 +103,11 @@ public final class TalismanSpec {
                 Trigger.BLOCK_BREAK);
 
         // Non-combat procs (no potion unless noted)
-        register("anvil_talisman", true, false, 100, List.of(), Trigger.BLOCK_BREAK);
+        register("anvil_talisman", true, false, 100, List.of(), Trigger.ITEM_BREAK);
         register("miner_talisman", false, false, 20, List.of(), Trigger.BLOCK_BREAK);
         register("farmer_talisman", false, false, 20, List.of(), Trigger.CROP_HARVEST);
         register("hunter_talisman", false, false, 20, List.of(), Trigger.ENTITY_KILL);
-        register("magician_talisman", false, false, 100, List.of(), Trigger.ENCHANT);
+        register("magician_talisman", false, false, 80, List.of(), Trigger.ENCHANT);
         register("wizard_talisman", false, false, 60, List.of(), Trigger.ENCHANT);
         register("wise_talisman", false, false, 20, List.of(), Trigger.EXP_GAIN);
     }
@@ -168,12 +172,27 @@ public final class TalismanSpec {
         for (Trigger trigger : triggers) {
             switch (trigger) {
                 case FALL_INCOMING -> {
-                    if (targetIsPlayer && type == DamageType.OTHER) {
+                    if (targetIsPlayer && type == DamageType.FALL) {
+                        return true;
+                    }
+                }
+                case ENTITY_ATTACK_INCOMING -> {
+                    if (targetIsPlayer && type == DamageType.ENTITY_ATTACK) {
                         return true;
                     }
                 }
                 case FIRE_INCOMING -> {
                     if (targetIsPlayer && type == DamageType.FIRE) {
+                        return true;
+                    }
+                }
+                case LAVA_INCOMING -> {
+                    if (targetIsPlayer && type == DamageType.LAVA) {
+                        return true;
+                    }
+                }
+                case DROWNING_INCOMING -> {
+                    if (targetIsPlayer && type == DamageType.DROWNING) {
                         return true;
                     }
                 }
@@ -207,6 +226,10 @@ public final class TalismanSpec {
     }
 
     /** Combat-facing subset (damage-related triggers). */
+    public static java.util.Set<SlimefunItemId> allIds() {
+        return java.util.Collections.unmodifiableSet(BY_ID.keySet());
+    }
+
     public static Map<SlimefunItemId, TalismanSpec> combatAll() {
         Map<SlimefunItemId, TalismanSpec> out = new LinkedHashMap<>();
         for (Map.Entry<SlimefunItemId, TalismanSpec> entry : BY_ID.entrySet()) {
@@ -214,7 +237,10 @@ public final class TalismanSpec {
             if (spec.hasTrigger(Trigger.INCOMING_DAMAGE)
                     || spec.hasTrigger(Trigger.PROJECTILE_INCOMING)
                     || spec.hasTrigger(Trigger.FIRE_INCOMING)
+                    || spec.hasTrigger(Trigger.LAVA_INCOMING)
+                    || spec.hasTrigger(Trigger.DROWNING_INCOMING)
                     || spec.hasTrigger(Trigger.FALL_INCOMING)
+                    || spec.hasTrigger(Trigger.ENTITY_ATTACK_INCOMING)
                     || spec.hasTrigger(Trigger.OUTGOING_MELEE)) {
                 out.put(entry.getKey(), spec);
             }

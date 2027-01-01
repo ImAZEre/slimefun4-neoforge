@@ -86,6 +86,43 @@ public final class AutoEnchanterLogic implements TickingMachine {
         return MenuProcessing.insertOutput(menu, gear) == 0;
     }
 
+    /**
+     * Disenchanter path: strip INPUT gear to plain item and emit vanilla enchanted_book placeholder.
+     */
+    public static boolean disenchantTransfer(BlockMenu menu) {
+        Objects.requireNonNull(menu, "menu");
+        Integer gearSlot = null;
+        for (int slot = 0; slot < menu.size(); slot++) {
+            var spec = menu.preset().slot(slot);
+            if (spec.isEmpty()) {
+                continue;
+            }
+            MenuSlotRole role = spec.get().role();
+            if (role != MenuSlotRole.INPUT && role != MenuSlotRole.BOTH) {
+                continue;
+            }
+            LogicalItemStack stack = menu.get(slot);
+            if (!stack.isEmpty() && stack.slimefunId().isPresent()) {
+                gearSlot = slot;
+                break;
+            }
+            if (!stack.isEmpty() && gearSlot == null) {
+                gearSlot = slot;
+            }
+        }
+        if (gearSlot == null) {
+            return false;
+        }
+        LogicalItemStack gear = menu.get(gearSlot);
+        menu.set(gearSlot, LogicalItemStack.EMPTY);
+        if (MenuProcessing.insertOutput(menu, gear) != 0) {
+            menu.set(gearSlot, gear);
+            return false;
+        }
+        LogicalItemStack book = LogicalItemStack.ofVanilla("minecraft:enchanted_book", 1);
+        return MenuProcessing.insertOutput(menu, book) == 0;
+    }
+
     @Override
     public int tick() {
         if (energy.extract(energyPerTick) < energyPerTick) {

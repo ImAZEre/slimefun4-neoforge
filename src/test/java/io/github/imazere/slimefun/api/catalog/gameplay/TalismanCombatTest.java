@@ -21,7 +21,7 @@ class TalismanCombatTest {
                 UUID.randomUUID(),
                 null,
                 null,
-                DamageType.MELEE,
+                DamageType.ENTITY_ATTACK,
                 8f);
         Optional<TalismanCombat.Activation> activation = TalismanCombat.tryActivate(
                 context,
@@ -33,6 +33,27 @@ class TalismanCombatTest {
         assertTrue(context.isCanceled());
         assertEquals(
                 SlimefunItemId.parse("slimefun:warrior_talisman"), activation.get().talismanId());
+    }
+
+    @Test
+    void knightAndWarriorBothAttemptOnEntityAttack() {
+        DamageContext context = new DamageContext(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                null,
+                null,
+                DamageType.ENTITY_ATTACK,
+                8f);
+        var activations = TalismanCombat.tryActivateAll(
+                context,
+                List.of(
+                        SlimefunItemId.parse("slimefun:knight_talisman"),
+                        SlimefunItemId.parse("slimefun:warrior_talisman")),
+                null,
+                true,
+                false,
+                bound -> 0);
+        assertEquals(2, activations.size());
     }
 
     @Test

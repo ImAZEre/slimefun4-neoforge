@@ -14,6 +14,7 @@ public class SlimefunItem {
     private final SlimefunItemId id;
     private final String displayName;
     private boolean enabled = true;
+    private boolean enchantable = true;
     private String wikiUrl;
 
     public SlimefunItem(SlimefunItemId id, String displayName) {
@@ -42,6 +43,15 @@ public class SlimefunItem {
      */
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    /** Whether enchantment / soulbound runes and auto-enchanter may target this item (upstream default true). */
+    public boolean isEnchantable() {
+        return enchantable;
+    }
+
+    public void setEnchantable(boolean enchantable) {
+        this.enchantable = enchantable;
     }
 
     /** Optional official wiki page URL shown in the guide recipe page. */

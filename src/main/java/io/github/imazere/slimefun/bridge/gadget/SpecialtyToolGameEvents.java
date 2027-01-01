@@ -1,11 +1,16 @@
 package io.github.imazere.slimefun.bridge.gadget;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -13,12 +18,16 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
@@ -39,6 +48,7 @@ import io.github.imazere.slimefun.api.machine.PlacedMachine;
 import io.github.imazere.slimefun.api.catalog.gameplay.JetpackSpec;
 import io.github.imazere.slimefun.api.item.ItemCharge;
 import io.github.imazere.slimefun.bridge.combat.ProjectileSpawner;
+import io.github.imazere.slimefun.bridge.food.FoodGameEvents;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.api.combat.ProjectileDefinition;
 import io.github.imazere.slimefun.api.combat.DamageType;
@@ -49,6 +59,7 @@ import io.github.imazere.slimefun.api.combat.DamageType;
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class SpecialtyToolGameEvents {
+    private static final Map<UUID, Integer> LAST_FOOD = new ConcurrentHashMap<>();
     private static final int VEIN_CAP = 24;
     private static final int VEIN_SPREAD = 8;
 
@@ -118,11 +129,11 @@ public final class SpecialtyToolGameEvents {
         if (!"sword_of_beheading".equals(slimefunPath(killer.getMainHandItem()).orElse(""))) {
             return;
         }
-        if (ThreadLocalRandom.current().nextDouble() > 0.12) {
+        LivingEntity dead = event.getEntity();
+        if (ThreadLocalRandom.current().nextDouble() > beheadChance(dead)) {
             return;
         }
-        LivingEntity dead = event.getEntity();
-        ItemStack head = headDropFor(dead);
+        ItemStack head = headDropFor(dead, killer);
         if (!head.isEmpty() && dead.level() instanceof ServerLevel level) {
             dead.spawnAtLocation(level, head);
         }
@@ -141,7 +152,13 @@ public final class SpecialtyToolGameEvents {
                     Component.translatable("container.crafting")));
             event.setCanceled(true);
         } else if (path.startsWith("staff_elemental")) {
-            shootStaff(player, path);
+            useStaff(player, path, event.getItemStack());
+            event.setCanceled(true);
+        } else if ("magic_eye_of_ender".equals(path)) {
+            MagicEyeEnderArmor.tryLaunchPearl(player);
+            event.setCanceled(true);
+        } else if ("cooler".equals(path) && player instanceof ServerPlayer serverPlayer) {
+            CoolerBackpack.open(serverPlayer, event.getItemStack());
             event.setCanceled(true);
         }
     }
@@ -175,83 +192,217 @@ public final class SpecialtyToolGameEvents {
     }
 
     @SubscribeEvent
+    public static void onStarvationDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) {
+            return;
+        }
+        if (event.getSource().is(DamageTypes.STARVE) && playerCarriesCooler(player)) {
+            feedJuiceFromCooler(player);
+        }
+    }
+
+    @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide() || player.tickCount % 20 != 0) {
+        if (player.level().isClientSide()) {
             return;
         }
         Level level = player.level();
-        if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "night_vision_goggles")) {
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false));
+        if (player.tickCount % 20 == 0) {
+            if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "night_vision_goggles")) {
+                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false));
+            }
+            if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "scuba_helmet")) {
+                player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 240, 0, true, false));
+            }
         }
-        if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "scuba_helmet")) {
-            player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 240, 0, true, false));
+        if (player.tickCount % 40 == 0) {
+            ensureWalkingStickKnockback(player, "grandmas_walking_stick", 2);
+            ensureWalkingStickKnockback(player, "grandpas_walking_stick", 5);
         }
-        if (pathEquals(player.getItemBySlot(EquipmentSlot.HEAD), "solar_helmet")
-                && level.canSeeSky(player.blockPosition())
-                && level.getBrightness(LightLayer.SKY, player.blockPosition()) > 10) {
-            solarChargeHeldJetGadgets(player);
+        int food = player.getFoodData().getFoodLevel();
+        int last = LAST_FOOD.getOrDefault(player.getUUID(), food);
+        if (food < last && playerCarriesCooler(player)) {
+            feedJuiceFromCooler(player);
         }
-        if (carriesItem(player, "parachute") && player.getDeltaMovement().y < -0.5) {
-            Vec3 motion = player.getDeltaMovement();
-            player.setDeltaMovement(motion.x, Math.max(motion.y, -0.35), motion.z);
-        }
-        if (player.getFoodData().getFoodLevel() < 18 && carriesItem(player, "cooler")) {
-            feedJuiceFromInventory(player);
-        }
+        LAST_FOOD.put(player.getUUID(), food);
     }
 
-    private static void feedJuiceFromInventory(Player player) {
+    private static void ensureWalkingStickKnockback(Player player, String path, int level) {
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
-            Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
-            if (id.isEmpty() || !id.get().path().endsWith("_juice")) {
+            if (!pathEquals(stack, path)) {
                 continue;
             }
-            stack.shrink(1);
-            player.getFoodData().eat(4, 0.4f);
+            if (!EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty()) {
+                return;
+            }
+            if (!(player.level() instanceof ServerLevel serverLevel)) {
+                return;
+            }
+            var lookup = serverLevel.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+            var key = net.minecraft.resources.ResourceKey.create(
+                    net.minecraft.core.registries.Registries.ENCHANTMENT,
+                    Identifier.parse("minecraft:knockback"));
+            lookup.get(key).ifPresent(holder -> {
+                ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+                mutable.set(holder, level);
+                EnchantmentHelper.setEnchantments(stack, mutable.toImmutable());
+            });
             return;
         }
     }
 
-    private static void solarChargeHeldJetGadgets(Player player) {
-        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(chest).slimefunId();
-        if (id.isEmpty()) {
-            return;
-        }
-        Optional<JetpackSpec> spec = JetpackSpec.get(id.get());
-        if (spec.isEmpty()) {
-            return;
-        }
-        ItemCharge charge = JetpackGameEvents.readCharge(chest, spec.get().capacity());
-        if (charge.insert(4f) > 0f) {
-            JetpackGameEvents.writeCharge(chest, charge);
+    private static boolean playerCarriesCooler(Player player) {
+        return carriesItem(player, "cooler") || pathEquals(player.getOffhandItem(), "cooler");
+    }
+
+    private static void feedJuiceFromCooler(Player player) {
+        for (java.util.UUID coolerId : allCoolerBackpackIds(player)) {
+            var menu = CoolerBackpack.store().openOrCreate(coolerId);
+            boolean consumed = false;
+            for (int i = 0; i < menu.size(); i++) {
+                var logical = menu.get(i);
+                if (logical.isEmpty()) {
+                    continue;
+                }
+                String path = logical.slimefunId().map(SlimefunItemId::path).orElse("");
+                if (!CoolerBackpack.isBeveragePath(path)) {
+                    continue;
+                }
+                menu.set(i, io.github.imazere.slimefun.api.inventory.LogicalItemStack.EMPTY);
+                FoodGameEvents.applyJuiceEffects(player, path);
+                player.getFoodData().setSaturation(6.0f);
+                consumed = true;
+                break;
+            }
+            if (consumed) {
+                CoolerBackpack.store().save(coolerId);
+            }
         }
     }
 
-    private static void shootStaff(Player player, String path) {
+    private static java.util.List<java.util.UUID> allCoolerBackpackIds(Player player) {
+        java.util.List<java.util.UUID> ids = new java.util.ArrayList<>();
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            addCoolerId(player.getInventory().getItem(i), ids);
+        }
+        addCoolerId(player.getOffhandItem(), ids);
+        return ids;
+    }
+
+    private static void addCoolerId(ItemStack stack, java.util.List<java.util.UUID> ids) {
+        if (!pathEquals(stack, "cooler")) {
+            return;
+        }
+        String raw = stack.get(io.github.imazere.slimefun.registry.ModDataComponents.BACKPACK_ID.get());
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        try {
+            java.util.UUID parsed = java.util.UUID.fromString(raw);
+            if (!ids.contains(parsed)) {
+                ids.add(parsed);
+            }
+        } catch (IllegalArgumentException ignored) {
+            // ignore malformed id
+        }
+    }
+
+    private static void useStaff(Player player, String path, ItemStack staff) {
         if (!(player.level() instanceof ServerLevel serverLevel)) {
             return;
         }
-        DamageType type = path.contains("fire") ? DamageType.EXPLOSION : DamageType.PROJECTILE;
-        float damage = path.contains("storm") ? 10f : 6f;
-        SlimefunItemId projectileId = SlimefunItemId.parse("slimefun:staff_" + path);
-        var def = ProjectileDefinition.builder(projectileId)
-                .baseDamage(damage)
-                .speed(2f)
-                .damageType(type)
-                .build();
-        var arrow = ProjectileSpawner.spawnFromShooter(serverLevel, player, def);
         if (path.contains("fire")) {
-            arrow.setRemainingFireTicks(100);
+            return;
+        }
+        if (path.contains("storm")) {
+            if (player.getFoodData().getFoodLevel() < 4) {
+                return;
+            }
+            int uses = staff.getOrDefault(io.github.imazere.slimefun.registry.ModDataComponents.LIMITED_USES.get(), 8);
+            if (uses <= 0) {
+                return;
+            }
+            var hit = player.level().clip(new net.minecraft.world.level.ClipContext(
+                    player.getEyePosition(),
+                    player.getEyePosition().add(player.getLookAngle().scale(30)),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    player));
+            var strikePos = hit.getLocation();
+            var boltType =
+                    net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(
+                            Identifier.parse("minecraft:lightning_bolt"));
+            if (boltType != null) {
+                var bolt = boltType.create(serverLevel, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+                if (bolt != null) {
+                    bolt.setPos(strikePos.x, strikePos.y, strikePos.z);
+                    serverLevel.addFreshEntity(bolt);
+                }
+            }
+            player.getFoodData().eat(-4, 0f);
+            staff.set(io.github.imazere.slimefun.registry.ModDataComponents.LIMITED_USES.get(), uses - 1);
+            return;
+        }
+        if (path.contains("water")) {
+            player.clearFire();
+            for (LivingEntity near :
+                    serverLevel.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(4))) {
+                near.clearFire();
+            }
+            return;
+        }
+        if (path.contains("wind")) {
+            if (player.getFoodData().getFoodLevel() < 2) {
+                return;
+            }
+            player.getFoodData().eat(-2, 0f);
+            Vec3 look = player.getLookAngle();
+            player.setDeltaMovement(look.scale(1.4).add(0, 1.1, 0));
+            player.fallDistance = 0f;
         }
     }
 
-    private static ItemStack headDropFor(LivingEntity entity) {
-        return entity.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
-                ? new ItemStack(Items.ZOMBIE_HEAD)
-                : ItemStack.EMPTY;
+    private static double beheadChance(LivingEntity entity) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        if (key == null) {
+            return 0.0;
+        }
+        return switch (key.getPath()) {
+            case "wither_skeleton" -> 0.25;
+            case "piglin" -> 0.40;
+            case "player" -> 0.70;
+            default -> 0.40;
+        };
+    }
+
+    private static ItemStack headDropFor(LivingEntity entity, Player killer) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        if (key == null) {
+            return ItemStack.EMPTY;
+        }
+        return switch (key.getPath()) {
+            case "zombie" -> new ItemStack(Items.ZOMBIE_HEAD);
+            case "skeleton" -> new ItemStack(Items.SKELETON_SKULL);
+            case "creeper" -> new ItemStack(Items.CREEPER_HEAD);
+            case "wither_skeleton" -> new ItemStack(Items.WITHER_SKELETON_SKULL);
+            case "piglin" -> new ItemStack(Items.PIGLIN_HEAD);
+            case "player" -> {
+                ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+                if (entity instanceof Player victim) {
+                    head.set(
+                            net.minecraft.core.component.DataComponents.PROFILE,
+                            net.minecraft.world.item.component.ResolvableProfile.createResolved(victim.getGameProfile()));
+                } else {
+                    head.set(
+                            net.minecraft.core.component.DataComponents.PROFILE,
+                            net.minecraft.world.item.component.ResolvableProfile.createResolved(killer.getGameProfile()));
+                }
+                yield head;
+            }
+            default -> ItemStack.EMPTY;
+        };
     }
 
     private static boolean carriesItem(Player player, String path) {
@@ -269,5 +420,33 @@ public final class SpecialtyToolGameEvents {
 
     private static Optional<String> slimefunPath(ItemStack stack) {
         return LogicalItemStackBridge.fromItemStack(stack).slimefunId().map(SlimefunItemId::path);
+    }
+
+    @SubscribeEvent
+    public static void onSeekerUse(PlayerInteractEvent.RightClickItem event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        String path = slimefunPath(event.getItemStack()).orElse("");
+        if (!"pickaxe_of_the_seeker".equals(path)) {
+            return;
+        }
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        BlockPos origin = event.getEntity().blockPosition();
+        int found = 0;
+        for (BlockPos at : BlockPos.betweenClosed(origin.offset(-8, -4, -8), origin.offset(8, 4, 8))) {
+            var bs = level.getBlockState(at);
+            if (!bs.isAir()
+                    && (bs.is(Blocks.IRON_ORE) || bs.is(Blocks.COPPER_ORE) || bs.is(Blocks.GOLD_ORE))) {
+                event.getEntity().sendSystemMessage(Component.literal(
+                        "§eSeeker: ore at " + at.getX() + "," + at.getY() + "," + at.getZ()));
+                if (++found >= 3) {
+                    break;
+                }
+            }
+        }
+        event.setCanceled(true);
     }
 }

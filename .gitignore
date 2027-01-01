@@ -37,3 +37,4 @@ runs/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+scripts/__pycache__/

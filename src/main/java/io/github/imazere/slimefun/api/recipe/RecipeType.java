@@ -20,6 +20,9 @@ public final class RecipeType {
     public static final RecipeType ANCIENT_ALTAR = new RecipeType("slimefun", "ancient_altar");
     public static final RecipeType MAGIC_WORKBENCH = new RecipeType("slimefun", "magic_workbench");
     public static final RecipeType ARMOR_FORGE = new RecipeType("slimefun", "armor_forge");
+    /** Display-only recipe on {@code pickaxe_of_containment} (broken spawner obtainability). */
+    public static final RecipeType PICKAXE_OF_CONTAINMENT =
+            new RecipeType("slimefun", "pickaxe_of_containment");
     public static final RecipeType NULL = new RecipeType("slimefun", "null");
 
     private final String namespace;

@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntUnaryOperator;
 
+import net.minecraft.world.entity.player.Player;
+
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
@@ -22,6 +24,14 @@ public final class TalismanProc {
             TalismanSpec.Trigger trigger,
             Collection<SlimefunItemId> carriedTalismanIds,
             IntUnaryOperator rollChance) {
+        return tryActivate(trigger, carriedTalismanIds, null, rollChance);
+    }
+
+    public static Optional<Activation> tryActivate(
+            TalismanSpec.Trigger trigger,
+            Collection<SlimefunItemId> carriedTalismanIds,
+            Player player,
+            IntUnaryOperator rollChance) {
         Objects.requireNonNull(trigger, "trigger");
         Objects.requireNonNull(carriedTalismanIds, "carriedTalismanIds");
         Objects.requireNonNull(rollChance, "rollChance");
@@ -32,11 +42,14 @@ public final class TalismanProc {
                 continue;
             }
             TalismanSpec talisman = spec.get();
+            if (player != null && !TalismanCombat.canEffectsBeApplied(player, talisman.effects())) {
+                continue;
+            }
             int roll = rollChance.applyAsInt(100);
             if (roll < 0 || roll >= 100) {
                 throw new IllegalArgumentException("roll must be 0..99");
             }
-            if (roll >= talisman.chance()) {
+            if (roll > talisman.chance()) {
                 continue;
             }
             return Optional.of(
@@ -49,5 +62,14 @@ public final class TalismanProc {
             TalismanSpec.Trigger trigger, Collection<SlimefunItemId> carriedTalismanIds) {
         return tryActivate(
                 trigger, carriedTalismanIds, bound -> ThreadLocalRandom.current().nextInt(bound));
+    }
+
+    public static Optional<Activation> tryActivate(
+            TalismanSpec.Trigger trigger, Collection<SlimefunItemId> carriedTalismanIds, Player player) {
+        return tryActivate(
+                trigger,
+                carriedTalismanIds,
+                player,
+                bound -> ThreadLocalRandom.current().nextInt(bound));
     }
 }

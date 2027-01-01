@@ -17,7 +17,9 @@ public final class GrowthAcceleratorLogic implements TickingMachine {
     public enum Mode {
         CROP,
         TREE,
-        ANIMAL
+        ANIMAL,
+        /** Upstream auto breeder: love mode on one adult, not baby aging. */
+        AUTO_BREED
     }
 
     @FunctionalInterface
@@ -77,12 +79,55 @@ public final class GrowthAcceleratorLogic implements TickingMachine {
             return 1;
         }
         progress = 0;
-        // Menu presence is optional (accelerators still work without inventory).
-        menu.get();
+        Optional<BlockMenu> liveMenu = menu.get();
+        if (liveMenu.isEmpty() || !hasAcceleratorFuel(liveMenu.get())) {
+            return 1;
+        }
         int count = actor.accelerate(location.get(), radius, mode);
         if (count > 0) {
             accelerated += count;
+            consumeAcceleratorFuel(liveMenu.get(), count);
         }
         return 1;
+    }
+
+    private boolean hasAcceleratorFuel(BlockMenu liveMenu) {
+        String fuelPrefix = mode == Mode.ANIMAL || mode == Mode.AUTO_BREED ? "organic_food" : "fertilizer";
+        for (int slot : MenuProcessing.inputSlotIndices(liveMenu)) {
+            var stack = liveMenu.get(slot);
+            if (!stack.isEmpty()
+                    && stack.slimefunId()
+                            .map(id -> id.path().startsWith(fuelPrefix))
+                            .orElse(false)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void consumeAcceleratorFuel(BlockMenu liveMenu, int times) {
+        if (liveMenu == null || times <= 0) {
+            return;
+        }
+        String fuelPrefix = mode == Mode.ANIMAL || mode == Mode.AUTO_BREED ? "organic_food" : "fertilizer";
+        int remaining = times;
+        for (int slot : MenuProcessing.inputSlotIndices(liveMenu)) {
+            while (remaining > 0) {
+                var stack = liveMenu.get(slot);
+                if (stack.isEmpty()) {
+                    break;
+                }
+                var id = stack.slimefunId().map(io.github.imazere.slimefun.api.item.SlimefunItemId::path).orElse("");
+                if (!id.startsWith(fuelPrefix)) {
+                    break;
+                }
+                int take = Math.min(remaining, stack.count());
+                liveMenu.set(slot, stack.withCount(stack.count() - take));
+                remaining -= take;
+            }
+            if (remaining <= 0) {
+                return;
+            }
+        }
     }
 }

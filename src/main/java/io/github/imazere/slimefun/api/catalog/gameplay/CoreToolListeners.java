@@ -3,6 +3,7 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
@@ -34,13 +35,17 @@ public final class CoreToolListeners {
             if (isGeoScanner(path)) {
                 // GeoScanBindings registers the scan listener; still bind the item.
             } else if (BackpackSpec.isBackpack(id) || "ender_backpack".equals(path)) {
-                api.listeners().onItemUse(id, context -> true);
+                // BackpackGameEvents opens storage; addon listener must not count as effect proof.
+                api.listeners().onItemUse(id, context -> false);
             } else if (JetpackSpec.isJetpack(id) || JetBootsSpec.isJetBoots(id)) {
                 api.listeners().onItemUse(id, context -> false);
             } else if (TalismanSpec.get(id).isPresent()) {
                 api.listeners().onItemUse(id, context -> false);
+            } else if (NEOFORGE_ITEM_USE_BRIDGE.contains(path)) {
+                // Effect handled in NeoForge *GameEvents; avoid stub listeners counting as gameplay.
+                api.listeners().onItemUse(id, context -> false);
             } else {
-                api.listeners().onItemUse(id, context -> true);
+                api.listeners().onItemUse(id, context -> false);
             }
             api.combat().onToolDamage(id, (ctx, amount) -> amount);
             pack.toolIds.add(id);
@@ -51,6 +56,36 @@ public final class CoreToolListeners {
     private static boolean isGeoScanner(String path) {
         return "portable_geo_scanner".equals(path) || "gps_geo_scanner".equals(path);
     }
+
+    private static final Set<String> NEOFORGE_ITEM_USE_BRIDGE = Set.of(
+            "gold_pan",
+            "nether_gold_pan",
+            "explosive_pickaxe",
+            "explosive_shovel",
+            "explosive_bow",
+            "icy_bow",
+            "rag",
+            "bandage",
+            "splint",
+            "vitamins",
+            "medicine",
+            "flask_of_knowledge",
+            "filled_flask_of_knowledge",
+            "infernal_bonemeal",
+            "magical_zombie_pills",
+            "scroll_of_dimensional_teleposition",
+            "smelters_pickaxe",
+            "blade_of_vampires",
+            "sword_of_beheading",
+            "pickaxe_of_the_seeker",
+            "pickaxe_of_vein_mining",
+            "seismic_axe",
+            "staff_elemental",
+            "staff_elemental_fire",
+            "staff_elemental_storm",
+            "staff_elemental_water",
+            "staff_elemental_wind",
+            "diet_cookie");
 
     private static final List<String> TOOLS = List.of(
             "gold_pan",

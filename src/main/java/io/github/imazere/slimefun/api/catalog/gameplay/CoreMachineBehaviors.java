@@ -2,9 +2,11 @@ package io.github.imazere.slimefun.api.catalog.gameplay;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import io.github.imazere.slimefun.api.SlimefunApi;
@@ -34,11 +36,16 @@ import io.github.imazere.slimefun.api.world.WorldEnvironmentView;
  * the logical APIs allow.
  */
 public final class CoreMachineBehaviors {
+    private static final Map<SlimefunApi, CoreMachineBehaviors> REGISTERED_BY_API = new IdentityHashMap<>();
+
     private final List<Object> behaviors = new ArrayList<>();
     private final Map<String, ElectricConsumerLogic> consumers = new LinkedHashMap<>();
     private final Map<String, GeneratorLogic> generators = new LinkedHashMap<>();
     private final Map<String, IdleMachineLogic> idle = new LinkedHashMap<>();
     private final Map<String, EnhancedFurnaceLogic> furnaces = new LinkedHashMap<>();
+    private final Map<SlimefunItemId, RecipeType> processingByMachine = new LinkedHashMap<>();
+    private final Map<SlimefunItemId, ProcessingParams> processingParams = new LinkedHashMap<>();
+    private final Map<SlimefunItemId, String> furnaceByMachine = new LinkedHashMap<>();
     private final List<SlimefunItemId> machineIds = new ArrayList<>();
 
     public List<Object> behaviors() {
@@ -65,6 +72,20 @@ public final class CoreMachineBehaviors {
         return Collections.unmodifiableList(machineIds);
     }
 
+    public Map<SlimefunItemId, RecipeType> processingByMachine() {
+        return Collections.unmodifiableMap(processingByMachine);
+    }
+
+    public Map<SlimefunItemId, ProcessingParams> processingParams() {
+        return Collections.unmodifiableMap(processingParams);
+    }
+
+    public record ProcessingParams(long capacity, long energyPerTick, int ticksPerCycle) {}
+
+    public Map<SlimefunItemId, String> furnaceByMachine() {
+        return Collections.unmodifiableMap(furnaceByMachine);
+    }
+
     public ElectricConsumerLogic consumer(String name) {
         return consumers.get(name);
     }
@@ -78,6 +99,13 @@ public final class CoreMachineBehaviors {
     }
 
     public static CoreMachineBehaviors register(SlimefunApi api) {
+        Objects.requireNonNull(api, "api");
+        synchronized (REGISTERED_BY_API) {
+            CoreMachineBehaviors existing = REGISTERED_BY_API.get(api);
+            if (existing != null) {
+                return existing;
+            }
+        }
         CoreMachineBehaviors pack = new CoreMachineBehaviors();
 
         pack.addFuelGenerator(
@@ -127,11 +155,7 @@ public final class CoreMachineBehaviors {
                 256L,
                 12L,
                 10,
-                java.util.Set.of(
-                        "minecraft:coal",
-                        "minecraft:charcoal",
-                        "minecraft:blaze_powder",
-                        "slimefun:bucket_of_oil"));
+                java.util.Set.of("slimefun:bucket_of_oil", "slimefun:bucket_of_fuel"));
         pack.addFuelGenerator(
                 api,
                 id("magnesium_generator"),
@@ -174,9 +198,9 @@ public final class CoreMachineBehaviors {
         pack.addProcessingConsumer(api, id("electric_gold_pan"), 128L, 1L, 10, requireType(api, "slimefun:gold_pan"));
         pack.addProcessingConsumer(api, id("electric_gold_pan_2"), 128L, 2L, 4, requireType(api, "slimefun:gold_pan"));
         pack.addProcessingConsumer(api, id("electric_gold_pan_3"), 512L, 7L, 1, requireType(api, "slimefun:gold_pan"));
-        pack.addProcessingConsumer(api, id("electric_dust_washer"), 128L, 3L, 10, requireType(api, "slimefun:ore_washer"));
-        pack.addProcessingConsumer(api, id("electric_dust_washer_2"), 128L, 5L, 5, requireType(api, "slimefun:ore_washer"));
-        pack.addProcessingConsumer(api, id("electric_dust_washer_3"), 512L, 15L, 1, requireType(api, "slimefun:ore_washer"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer"), 128L, 3L, 10, requireType(api, "slimefun:electric_dust_washer"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer_2"), 128L, 5L, 5, requireType(api, "slimefun:electric_dust_washer"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer_3"), 512L, 15L, 1, requireType(api, "slimefun:electric_dust_washer"));
         pack.addProcessingConsumer(api, id("electric_ingot_pulverizer"), 512L, 7L, 10, RecipeType.GRIND_STONE);
         pack.addAutoEnchanter(api, id("auto_enchanter"), 128L, 9L, 10);
         pack.addAutoEnchanter(api, id("auto_enchanter_2"), 1024L, 24L, 5);
@@ -193,8 +217,8 @@ public final class CoreMachineBehaviors {
                 api, id("heated_pressure_chamber_2"), 256L, 22L, 2, requireType(api, "slimefun:heated_pressure_chamber"));
         pack.addProcessingConsumer(api, id("electric_press"), 256L, 8L, 10, requireType(api, "slimefun:compressor"));
         pack.addProcessingConsumer(api, id("electric_press_2"), 1024L, 20L, 4, requireType(api, "slimefun:compressor"));
-        pack.addAutoEnchanter(api, id("auto_disenchanter"), 128L, 9L, 10);
-        pack.addAutoEnchanter(api, id("auto_disenchanter_2"), 1024L, 24L, 4);
+        pack.addAutoDisenchanter(api, id("auto_disenchanter"), 128L, 9L, 10);
+        pack.addAutoDisenchanter(api, id("auto_disenchanter_2"), 1024L, 24L, 4);
         pack.addProcessingConsumer(api, id("auto_anvil"), 128L, 12L, 10, RecipeType.MACHINE);
         pack.addProcessingConsumer(api, id("auto_anvil_2"), 256L, 16L, 10, RecipeType.MACHINE);
         pack.addProcessingConsumer(api, id("book_binder"), 256L, 16L, 10, RecipeType.MACHINE);
@@ -217,11 +241,11 @@ public final class CoreMachineBehaviors {
         pack.addProcessingConsumer(api, id("carbon_press_3"), 512L, 90L, 1, requireType(api, "slimefun:compressor"));
         pack.addProduceCollector(api, id("produce_collector"), 256L, 16L, 10, 2);
         pack.addFluidPump(api, id("fluid_pump"), 512L, 32L, 10);
-        pack.addGrowthAccelerator(api, id("auto_breeder"), 1024L, 60L, 10, 3, GrowthAcceleratorLogic.Mode.ANIMAL);
+        pack.addGrowthAccelerator(api, id("auto_breeder"), 1024L, 60L, 10, 4, GrowthAcceleratorLogic.Mode.AUTO_BREED);
         pack.addGrowthAccelerator(api, id("animal_growth_accelerator"), 1024L, 14L, 10, 4, GrowthAcceleratorLogic.Mode.ANIMAL);
-        pack.addGrowthAccelerator(api, id("tree_growth_accelerator"), 1024L, 24L, 10, 4, GrowthAcceleratorLogic.Mode.TREE);
-        pack.addGrowthAccelerator(api, id("crop_growth_accelerator"), 1024L, 25L, 4, 3, GrowthAcceleratorLogic.Mode.CROP);
-        pack.addGrowthAccelerator(api, id("crop_growth_accelerator_2"), 1024L, 30L, 3, 5, GrowthAcceleratorLogic.Mode.CROP);
+        pack.addGrowthAccelerator(api, id("tree_growth_accelerator"), 1024L, 24L, 10, 9, GrowthAcceleratorLogic.Mode.TREE);
+        pack.addGrowthAccelerator(api, id("crop_growth_accelerator"), 1024L, 25L, 3, 3, GrowthAcceleratorLogic.Mode.CROP);
+        pack.addGrowthAccelerator(api, id("crop_growth_accelerator_2"), 1024L, 30L, 4, 4, GrowthAcceleratorLogic.Mode.CROP);
         pack.addEntityAssembler(
                 api,
                 id("iron_golem_assembler"),
@@ -262,7 +286,10 @@ public final class CoreMachineBehaviors {
                         "slimefun:neptunium",
                         "slimefun:plutonium",
                         "slimefun:boosted_uranium"),
-                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"));
+                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"),
+                java.util.Map.of(
+                        "slimefun:uranium", id("neptunium"),
+                        "slimefun:neptunium", id("plutonium")));
         pack.addReactor(
                 api,
                 id("netherstar_reactor"),
@@ -270,7 +297,8 @@ public final class CoreMachineBehaviors {
                 512L,
                 16,
                 java.util.Set.of("minecraft:nether_star"),
-                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"));
+                java.util.Set.of("slimefun:reactor_collant_cell", "slimefun:nether_ice_coolant_cell"),
+                java.util.Map.of());
 
         // Enhanced furnaces: logical smelting bridge (speed / fuel / fortune from ItemSetup).
         pack.addEnhancedFurnace(api, id("enhanced_furnace"), 1, 1, 1);
@@ -287,8 +315,8 @@ public final class CoreMachineBehaviors {
         pack.addEnhancedFurnace(api, id("reinforced_furnace"), 10, 10, 3);
         pack.addEnhancedFurnace(api, id("carbonado_edged_furnace"), 20, 10, 3);
 
+        pack.addGpsControlPanel(api, id("gps_control_panel"), 128L, 2L);
         for (String path : List.of(
-                "gps_control_panel",
                 "gps_geo_scanner",
                 "gps_teleporter_pylon",
                 "gps_teleportation_matrix",
@@ -389,13 +417,56 @@ public final class CoreMachineBehaviors {
                 CargoNetworkLogic.Mode.INPUT,
                 0L);
 
+        synchronized (REGISTERED_BY_API) {
+            REGISTERED_BY_API.put(api, pack);
+        }
         return pack;
+    }
+
+    /** Test-only reset when multiple isolated {@link SlimefunApi} graphs are created in one JVM. */
+    static void clearRegistrationCacheForTests() {
+        synchronized (REGISTERED_BY_API) {
+            REGISTERED_BY_API.clear();
+        }
     }
 
 
 
+    private void addAutoDisenchanter(
+            SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int ticksPerCycle) {
+        addAutoEnchanter(api, id, capacity, perTick, ticksPerCycle, AutoEnchanterLogic::disenchantTransfer);
+    }
+
+    private void addGpsControlPanel(SlimefunApi api, SlimefunItemId id, long capacity, long perTick) {
+        String key = id.path();
+        EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
+        api.energy().addNode(node);
+        ElectricConsumerLogic prototype = new ElectricConsumerLogic(key, node, perTick, 20);
+        api.ticker().register(prototype);
+        consumers.put(key, prototype);
+        behaviors.add(prototype);
+        machineIds.add(id);
+        final long ept = perTick;
+        api.machineDefinitions()
+                .register(MachineDefinition.builder(id)
+                        .energy(EnergyNodeType.CONSUMER, capacity)
+                        .logic(ctx -> new GpsControlPanelLogic(
+                                key, requireEnergy(ctx), ept, () -> api.menus().get(ctx.location())))
+                        .build());
+    }
+
     private void addAutoEnchanter(
             SlimefunApi api, SlimefunItemId id, long capacity, long perTick, int ticksPerCycle) {
+        addAutoEnchanter(api, id, capacity, perTick, ticksPerCycle, WorldActionHooks.enchantTransfer());
+    }
+
+    private void addAutoEnchanter(
+            SlimefunApi api,
+            SlimefunItemId id,
+            long capacity,
+            long perTick,
+            int ticksPerCycle,
+            AutoEnchanterLogic.EnchantTransfer transfer) {
         String key = id.path();
         EnergyNode node = EnergyNode.create(EnergyNodeType.CONSUMER, capacity);
         api.energy().addNode(node);
@@ -415,7 +486,7 @@ public final class CoreMachineBehaviors {
                                 ept,
                                 tpc,
                                 () -> api.menus().get(ctx.location()),
-                                WorldActionHooks.enchantTransfer()))
+                                transfer))
                         .build());
     }
 
@@ -612,7 +683,8 @@ public final class CoreMachineBehaviors {
             long perTick,
             int burnTicks,
             java.util.Set<String> fuels,
-            java.util.Set<String> coolants) {
+            java.util.Set<String> coolants,
+            java.util.Map<String, SlimefunItemId> fuelByproducts) {
         String key = id.path();
         EnergyNode node = EnergyNode.create(EnergyNodeType.GENERATOR, capacity);
         api.energy().addNode(node);
@@ -625,6 +697,7 @@ public final class CoreMachineBehaviors {
         final int burn = burnTicks;
         final java.util.Set<String> fuelKeys = java.util.Set.copyOf(fuels);
         final java.util.Set<String> coolantKeys = java.util.Set.copyOf(coolants);
+        final java.util.Map<String, SlimefunItemId> byproducts = java.util.Map.copyOf(fuelByproducts);
         api.machineDefinitions()
                 .register(MachineDefinition.builder(id)
                         .energy(EnergyNodeType.GENERATOR, capacity)
@@ -635,6 +708,7 @@ public final class CoreMachineBehaviors {
                                 burn,
                                 fuelKeys,
                                 coolantKeys,
+                                byproducts,
                                 () -> api.menus().get(ctx.location())))
                         .build());
     }
@@ -884,6 +958,8 @@ public final class CoreMachineBehaviors {
         consumers.put(key, prototype);
         behaviors.add(prototype);
         machineIds.add(id);
+        processingByMachine.put(id, recipeType);
+        processingParams.put(id, new ProcessingParams(capacity, perTick, ticksPerCycle));
 
         final long ept = perTick;
         final int tpc = ticksPerCycle;
@@ -898,7 +974,8 @@ public final class CoreMachineBehaviors {
                                 tpc,
                                 api.recipes(),
                                 type,
-                                () -> api.menus().get(ctx.location())))
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location))
                         .build());
     }
 
@@ -911,6 +988,7 @@ public final class CoreMachineBehaviors {
         furnaces.put(key, logic);
         behaviors.add(logic);
         machineIds.add(id);
+        furnaceByMachine.put(id, key);
 
         final int spd = speed;
         final int eff = efficiency;

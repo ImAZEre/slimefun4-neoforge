@@ -20,20 +20,23 @@ public final class CoreFeatureSeeds {
     private CoreFeatureSeeds() {}
 
     public static void apply(SlimefunApi api) {
-        registerRecipeFamilies(api);
+        registerRecipeFamiliesOnly(api);
         registerItemGroups(api);
         api.guide().registerDefaultFlexGroups();
         registerResearches(api);
-        registerMaterialRecipes(api);
+        CoreUpstreamRecipes.registerAll(api);
+        registerNetherIceObtainability(api);
         registerGeoRecipes(api);
+        registerMultiblockPlaceableRecipes(api);
         registerFoodComponents(api);
-        registerUtilityMachineRecipes(api);
     }
 
-    private static void registerRecipeFamilies(SlimefunApi api) {
+    /** Recipe type stubs used by upstream-shaped {@link CoreUpstreamRecipes}. */
+    static void registerRecipeFamiliesOnly(SlimefunApi api) {
         registerTypeIfAbsent(api, new RecipeType("slimefun", "compressor"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "food_composter"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "food_fabricator"));
+        registerTypeIfAbsent(api, new RecipeType("slimefun", "electric_dust_washer"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "freezer"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "geo_miner"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "gold_pan"));
@@ -901,172 +904,39 @@ public final class CoreFeatureSeeds {
         api.guide().researches().register(builder.build());
     }
 
-    private static void registerMaterialRecipes(SlimefunApi api) {
-        smelt(api, "aluminum_dust", "aluminum_ingot");
-        smelt(api, "copper_dust", "copper_ingot");
-        smelt(api, "gold_dust", "gold_4k");
-        smelt(api, "lead_dust", "lead_ingot");
-        smelt(api, "silver_dust", "silver_ingot");
-        smelt(api, "tin_dust", "tin_ingot");
-        smelt(api, "zinc_dust", "zinc_ingot");
-        smelt(api, "magnesium_dust", "magnesium_ingot");
-        registerProcessorRecipes(api);
-    }
-
-    /** High-traffic processor / multiblock sample recipes so electrics and dispensers craft. */
-    private static void registerProcessorRecipes(SlimefunApi api) {
-        RecipeType oreCrusher = RecipeType.ORE_CRUSHER;
-        RecipeType grind = RecipeType.GRIND_STONE;
-        RecipeType goldPan = requireType(api, "slimefun:gold_pan");
-        RecipeType oreWasher = requireType(api, "slimefun:ore_washer");
-        RecipeType compressor = requireType(api, "slimefun:compressor");
-        RecipeType freezer = requireType(api, "slimefun:freezer");
-        RecipeType refinery = requireType(api, "slimefun:refinery");
-        RecipeType foodFab = requireType(api, "slimefun:food_fabricator");
-        RecipeType foodComp = requireType(api, "slimefun:food_composter");
-        RecipeType hpc = requireType(api, "slimefun:heated_pressure_chamber");
-
-        // Ore crusher / electric ore grinder: ore-like → dust / sifted
-        shapeless(api, oreCrusher, "iron_dust", RecipeIngredient.ofVanilla("minecraft:iron_ore"));
-        shapeless(api, oreCrusher, "iron_dust", RecipeIngredient.ofVanilla("minecraft:raw_iron"));
-        shapeless(api, oreCrusher, "gold_dust", RecipeIngredient.ofVanilla("minecraft:gold_ore"));
-        shapeless(api, oreCrusher, "sifted_ore", RecipeIngredient.ofVanilla("minecraft:cobblestone"));
-        shapeless(api, oreCrusher, "crushed_ore", RecipeIngredient.ofSlimefun(id("sifted_ore")));
-
-        // Grind stone / pulverizer: ingot → dust
-        shapeless(api, grind, "aluminum_dust", RecipeIngredient.ofSlimefun(id("aluminum_ingot")));
-        shapeless(api, grind, "copper_dust", RecipeIngredient.ofSlimefun(id("copper_ingot")));
-        shapeless(api, grind, "iron_dust", RecipeIngredient.ofVanilla("minecraft:iron_ingot"));
-        shapeless(api, grind, "tin_dust", RecipeIngredient.ofSlimefun(id("tin_ingot")));
-        shapeless(api, grind, "zinc_dust", RecipeIngredient.ofSlimefun(id("zinc_ingot")));
-        shapeless(api, grind, "lead_dust", RecipeIngredient.ofSlimefun(id("lead_ingot")));
-        shapeless(api, grind, "silver_dust", RecipeIngredient.ofSlimefun(id("silver_ingot")));
-        shapeless(api, grind, "magnesium_dust", RecipeIngredient.ofSlimefun(id("magnesium_ingot")));
-
-        // Gold pan: gravel / soul sand → sifted / gold dust
-        shapeless(api, goldPan, "sifted_ore", RecipeIngredient.ofVanilla("minecraft:gravel"));
-        shapeless(api, goldPan, "gold_dust", RecipeIngredient.ofVanilla("minecraft:soul_sand"));
-
-        // Ore washer: sifted / crushed → dust
-        shapeless(api, oreWasher, "iron_dust", RecipeIngredient.ofSlimefun(id("sifted_ore")));
-        shapeless(api, oreWasher, "aluminum_dust", RecipeIngredient.ofSlimefun(id("crushed_ore")));
-        shapeless(api, oreWasher, "pulverized_ore", RecipeIngredient.ofSlimefun(id("crushed_ore")));
-
-        // Compressor / carbon press / electric press
-        shapeless(api, compressor, "carbon", RecipeIngredient.ofVanilla("minecraft:coal", 4));
-        shapeless(api, compressor, "compressed_carbon", RecipeIngredient.ofSlimefun(id("carbon"), 4));
-        shapeless(api, compressor, "carbon_chunk", RecipeIngredient.ofSlimefun(id("compressed_carbon"), 8));
-        shapeless(
-                api,
-                compressor,
-                "raw_carbonado",
-                RecipeIngredient.ofSlimefun(id("carbon_chunk")),
-                RecipeIngredient.ofVanilla("minecraft:diamond"));
-
-        // Freezer
-        shapeless(api, freezer, "reactor_collant_cell", RecipeIngredient.ofVanilla("minecraft:blue_ice"));
-        shapeless(api, freezer, "nether_ice", RecipeIngredient.ofVanilla("minecraft:ice"));
-
-        // Refinery: oil bucket → fuel bucket
-        shapeless(api, refinery, "bucket_of_fuel", RecipeIngredient.ofSlimefun(id("bucket_of_oil")));
-
-        // Food fabricator / composter samples
-        shapeless(api, foodFab, "wheat_flour", RecipeIngredient.ofVanilla("minecraft:wheat", 2));
-        shapeless(api, foodComp, "fertilizer", RecipeIngredient.ofVanilla("minecraft:bone_meal", 2));
-
-        // Heated pressure chamber samples
-        shapeless(
-                api,
-                hpc,
-                "reinforced_plate",
-                RecipeIngredient.ofSlimefun(id("reinforced_alloy_ingot"), 2));
-        shapeless(
-                api,
-                hpc,
-                "organic_food",
-                RecipeIngredient.ofVanilla("minecraft:wheat"),
-                RecipeIngredient.ofVanilla("minecraft:bone_meal"));
-
-        // Multi-ingredient armor forge / enhanced crafting samples for dispenser crafts
-        shapeless(
-                api,
-                RecipeType.ARMOR_FORGE,
-                "damascus_steel_helmet",
-                RecipeIngredient.ofSlimefun(id("damascus_steel_ingot"), 5));
-        shapeless(
-                api,
-                RecipeType.ENHANCED_CRAFTING_TABLE,
-                "small_capacitor",
-                RecipeIngredient.ofSlimefun(id("sulfate")),
-                RecipeIngredient.ofSlimefun(id("aluminum_dust")),
-                RecipeIngredient.ofVanilla("minecraft:redstone"));
-    }
-
-    private static RecipeType requireType(SlimefunApi api, String typeId) {
-        return api.recipes()
-                .getType(typeId)
-                .orElseGet(() -> {
-                    String[] parts = typeId.split(":", 2);
-                    RecipeType type = new RecipeType(parts[0], parts[1]);
-                    try {
-                        api.recipes().registerType(type);
-                    } catch (IllegalStateException ignored) {
-                        // already present
-                    }
-                    return api.recipes().getType(typeId).orElse(type);
-                });
-    }
-
-    private static void shapeless(
-            SlimefunApi api, RecipeType type, String resultPath, RecipeIngredient... ingredients) {
-        api.recipes()
-                .register(SlimefunRecipe.ofIngredients(id(resultPath), type, ingredients));
-    }
-
-
     private static void registerFoodComponents(SlimefunApi api) {
-        food(api, "organic_food", 4, 0.4f);
-        for (String variant : List.of(
-                "organic_food_wheat",
-                "organic_food_carrot",
-                "organic_food_potato",
-                "organic_food_seeds",
-                "organic_food_beetroot",
-                "organic_food_melon",
-                "organic_food_apple",
-                "organic_food_sweet_berries",
-                "organic_food_kelp",
-                "organic_food_cocoa",
-                "organic_food_seagrass")) {
-            food(api, variant, 4, 0.4f);
-        }
-        food(api, "wheat_flour", 2, 0.3f);
-        food(api, "apple_juice", 3, 0.3f);
-        food(api, "carrot_juice", 3, 0.3f);
-        food(api, "melon_juice", 3, 0.3f);
-        food(api, "pumpkin_juice", 3, 0.3f);
-        food(api, "sweet_berry_juice", 3, 0.3f);
-        food(api, "glow_berry_juice", 3, 0.3f);
-        food(api, "golden_apple_juice", 6, 0.8f);
-        for (String holiday : List.of(
-                "christmas_milk",
-                "christmas_hot_chocolate",
-                "christmas_chocolate_milk",
-                "christmas_egg_nog",
-                "christmas_apple_cider",
-                "christmas_cookie",
-                "christmas_cake",
-                "christmas_fruit_cake",
-                "christmas_apple_pie",
-                "christmas_caramel",
-                "christmas_caramel_apple",
-                "christmas_chocolate_apple")) {
-            food(api, holiday, 4, 0.35f);
-        }
-        food(api, "carrot_pie", 5, 0.45f);
-        food(api, "fortune_cookie", 2, 0.2f);
-        food(api, "beef_jerky", 6, 0.6f);
-        food(api, "fish_jerky", 5, 0.5f);
+        bindVanillaEdible(api, "fortune_cookie", "minecraft:cookie", 2, 0.1f);
+        api.foods()
+                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id("medicine"))
+                        .nutrition(0)
+                        .saturation(0f)
+                        .alwaysEdible(true)
+                        .build());
+        bindVanillaEdible(api, "christmas_cookie", "minecraft:cookie", 2, 0.1f);
+        bindVanillaEdible(api, "christmas_cake", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdible(api, "christmas_fruit_cake", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdible(api, "christmas_apple_pie", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdible(api, "easter_apple_pie", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdible(api, "christmas_caramel_apple", "minecraft:apple", 4, 0.3f);
+        bindVanillaEdible(api, "christmas_chocolate_apple", "minecraft:apple", 4, 0.3f);
+        bindVanillaEdible(api, "kelp_cookie", "minecraft:cookie", 2, 0.1f);
+        bindVanillaEdible(api, "carrot_pie", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdibleNoAlwaysEdible(api, "beef_jerky", "minecraft:cooked_beef", 8, 0.8f);
+        bindVanillaEdibleNoAlwaysEdible(api, "pork_jerky", "minecraft:cooked_porkchop", 8, 0.8f);
+        bindVanillaEdibleNoAlwaysEdible(api, "chicken_jerky", "minecraft:cooked_chicken", 6, 0.6f);
+        bindVanillaEdibleNoAlwaysEdible(api, "mutton_jerky", "minecraft:cooked_mutton", 6, 0.8f);
+        bindVanillaEdibleNoAlwaysEdible(api, "rabbit_jerky", "minecraft:cooked_rabbit", 5, 0.6f);
+        bindVanillaEdibleNoAlwaysEdible(api, "fish_jerky", "minecraft:cooked_cod", 5, 0.6f);
+        bindVanillaEdibleNoAlwaysEdible(api, "monster_jerky", "minecraft:rotten_flesh", 4, 0.1f);
+        registerJuices(api);
+        api.foods()
+                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id("diet_cookie"))
+                        .nutrition(2)
+                        .saturation(0.1f)
+                        .alwaysEdible(false)
+                        .effect(io.github.imazere.slimefun.api.food.FoodEffect.of(
+                                "minecraft:levitation", 60, 1))
+                        .build());
     }
 
     private static void food(SlimefunApi api, String path, int nutrition, float saturation) {
@@ -1078,27 +948,254 @@ public final class CoreFeatureSeeds {
                         .build());
     }
 
-    private static void registerUtilityMachineRecipes(SlimefunApi api) {
-        // Auto-drier / brewer / anvil sample recipes so ProcessingConsumerLogic crafts.
-        shapeless(
-                api,
-                RecipeType.MACHINE,
-                "wheat_flour",
-                RecipeIngredient.ofVanilla("minecraft:wheat", 2));
-        shapeless(
-                api,
-                RecipeType.MACHINE,
-                "magical_glass",
-                RecipeIngredient.ofSlimefun(id("magic_lump_2")),
-                RecipeIngredient.ofVanilla("minecraft:glass"));
+    private static void bindVanillaEdible(
+            SlimefunApi api, String path, String unusedPrototype, int nutrition, float saturation) {
+        bindVanillaEdibleNoAlwaysEdible(api, path, unusedPrototype, nutrition, saturation);
     }
 
-    private static void smelt(SlimefunApi api, String dustPath, String ingotPath) {
+    private static void registerJuices(SlimefunApi api) {
+        for (String path :
+                java.util.List.of(
+                        "apple_juice",
+                        "carrot_juice",
+                        "melon_juice",
+                        "pumpkin_juice",
+                        "sweet_berry_juice",
+                        "glow_berry_juice",
+                        "golden_apple_juice",
+                        "christmas_milk",
+                        "christmas_chocolate_milk",
+                        "christmas_egg_nog",
+                        "christmas_apple_cider",
+                        "christmas_hot_chocolate")) {
+            api.foods()
+                    .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
+                            .nutrition(0)
+                            .saturation(0f)
+                            .alwaysEdible(true)
+                            .build());
+        }
+    }
+
+    private static void bindVanillaEdibleNoAlwaysEdible(
+            SlimefunApi api, String path, String unusedPrototype, int nutrition, float saturation) {
+        api.foods()
+                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
+                        .nutrition(nutrition)
+                        .saturation(saturation)
+                        .alwaysEdible(false)
+                        .build());
+    }
+
+    /**
+     * Multiblock placeables crafted on the enhanced crafting table (or vanilla crafting table +
+     * dispenser bootstrap) using upstream 3×3 multiblock build grids.
+     */
+    private static void registerMultiblockPlaceableRecipes(SlimefunApi api) {
+        RecipeType ect = RecipeType.ENHANCED_CRAFTING_TABLE;
+        registerMultiblockBuild(
+                api,
+                "enhanced_crafting_table",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:crafting_table"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "makeshift_smeltery",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:oak_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:bricks"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:bricks"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:flint_and_steel"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "smeltery",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:nether_brick_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:nether_bricks"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:nether_bricks"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:flint_and_steel"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "grind_stone",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:oak_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "ore_crusher",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:nether_brick_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:iron_bars"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:iron_bars"));
+        registerMultiblockBuild(
+                api,
+                "compressor",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:nether_brick_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:piston"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:piston"));
+        registerMultiblockBuild(
+                api,
+                "armor_forge",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:anvil"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.EMPTY_SLOT);
+        registerMultiblockBuild(
+                api,
+                "magic_workbench",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:bookshelf"),
+                RecipeIngredient.ofVanilla("minecraft:crafting_table"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"));
+        registerMultiblockBuild(
+                api,
+                "pressure_chamber",
+                RecipeIngredient.ofVanilla("minecraft:smooth_stone_slab"),
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.ofVanilla("minecraft:smooth_stone_slab"),
+                RecipeIngredient.ofVanilla("minecraft:piston"),
+                RecipeIngredient.ofVanilla("minecraft:glass"),
+                RecipeIngredient.ofVanilla("minecraft:piston"),
+                RecipeIngredient.ofVanilla("minecraft:piston"),
+                RecipeIngredient.ofVanilla("minecraft:cauldron"),
+                RecipeIngredient.ofVanilla("minecraft:piston"));
+        registerMultiblockBuild(
+                api,
+                "ore_washer",
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:dispenser"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:oak_fence"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.ofVanilla("minecraft:cauldron"),
+                RecipeIngredient.EMPTY_SLOT);
         api.recipes()
                 .register(SlimefunRecipe.ofIngredients(
-                        id(ingotPath),
-                        RecipeType.SMELTERY,
-                        RecipeIngredient.ofSlimefun(id(dustPath))));
+                        id("table_saw"),
+                        ect,
+                        RecipeIngredient.ofVanilla("minecraft:stonecutter"),
+                        RecipeIngredient.ofVanilla("minecraft:oak_planks"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_ingot")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("composter"),
+                        ect,
+                        RecipeIngredient.ofVanilla("minecraft:composter"),
+                        RecipeIngredient.ofVanilla("minecraft:oak_planks"),
+                        RecipeIngredient.ofVanilla("minecraft:bone_meal")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("juicer"),
+                        ect,
+                        RecipeIngredient.ofVanilla("minecraft:glass_bottle"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_bars"),
+                        RecipeIngredient.ofVanilla("minecraft:hopper")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("ancient_altar"),
+                        ect,
+                        RecipeIngredient.ofVanilla("minecraft:enchanting_table"),
+                        RecipeIngredient.ofVanilla("minecraft:obsidian"),
+                        RecipeIngredient.ofVanilla("minecraft:purpur_block")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("ancient_pedestal"),
+                        ect,
+                        RecipeIngredient.ofVanilla("minecraft:stone_bricks"),
+                        RecipeIngredient.ofVanilla("minecraft:chiseled_stone_bricks"),
+                        RecipeIngredient.ofVanilla("minecraft:stone_pressure_plate")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("automated_panning_machine"),
+                        ect,
+                        RecipeIngredient.ofVanilla("minecraft:hopper"),
+                        RecipeIngredient.ofVanilla("minecraft:iron_block"),
+                        RecipeIngredient.ofVanilla("minecraft:grindstone")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("industrial_miner"),
+                        ect,
+                        RecipeIngredient.ofVanilla("minecraft:iron_block"),
+                        RecipeIngredient.ofVanilla("minecraft:dropper"),
+                        RecipeIngredient.ofVanilla("minecraft:diamond_pickaxe")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("advanced_industrial_miner"),
+                        ect,
+                        RecipeIngredient.ofSlimefun(id("industrial_miner")),
+                        RecipeIngredient.ofVanilla("minecraft:netherite_ingot"),
+                        RecipeIngredient.ofVanilla("minecraft:beacon")));
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("restored_backpack"),
+                        RecipeType.ENHANCED_CRAFTING_TABLE,
+                        RecipeIngredient.ofVanilla("minecraft:chest"),
+                        RecipeIngredient.ofSlimefun(id("cloth")),
+                        RecipeIngredient.ofSlimefun(id("duct_tape"))));
+    }
+
+    private static void registerMultiblockBuild(
+            SlimefunApi api, String resultPath, RecipeIngredient... grid) {
+        if (grid.length != 9) {
+            throw new IllegalArgumentException("multiblock build grid needs 9 slots: " + resultPath);
+        }
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id(resultPath), RecipeType.ENHANCED_CRAFTING_TABLE, grid));
+    }
+
+    private static void registerNetherIceObtainability(SlimefunApi api) {
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("nether_ice"),
+                        RecipeType.MACHINE,
+                        RecipeIngredient.ofVanilla("minecraft:packed_ice"),
+                        RecipeIngredient.ofVanilla("minecraft:netherrack"),
+                        RecipeIngredient.ofVanilla("minecraft:blue_ice")));
     }
 
     /** GEO Miner display/output recipes for obtainable GEO resources. */
@@ -1117,6 +1214,12 @@ public final class CoreFeatureSeeds {
                             geoMiner,
                             RecipeIngredient.ofSlimefun(resource.itemId())));
         }
+        // Oil pump display recipe (upstream {@link OilPump#getDisplayRecipes()}).
+        api.recipes()
+                .register(SlimefunRecipe.ofIngredients(
+                        id("bucket_of_oil"),
+                        RecipeType.MACHINE,
+                        RecipeIngredient.ofVanilla("minecraft:bucket")));
     }
 
     private static SlimefunItemId id(String path) {

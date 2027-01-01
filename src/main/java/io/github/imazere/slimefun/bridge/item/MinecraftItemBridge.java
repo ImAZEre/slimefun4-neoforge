@@ -9,10 +9,21 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ExperienceBottleItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.component.Consumables;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -21,6 +32,7 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import io.github.imazere.slimefun.api.food.FoodComponent;
 import io.github.imazere.slimefun.api.item.ItemRegistry;
 import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
@@ -111,18 +123,101 @@ public final class MinecraftItemBridge {
         return binding;
     }
 
+    /** Binds a Slimefun item using {@code prototype}'s item class when supported (experience bottle). */
+    public synchronized MinecraftItemBinding bindItemLike(SlimefunItem item, Item prototype) {
+        Objects.requireNonNull(prototype, "prototype");
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        DeferredItem<Item> deferred;
+        if (prototype instanceof ExperienceBottleItem) {
+            deferred = items.registerItem(id.path(), ExperienceBottleItem::new, Item.Properties::new);
+        } else if (prototype == Items.GLASS_BOTTLE || prototype == Items.SNOWBALL) {
+            deferred = items.registerItem(
+                    id.path(), SlimefunCancelUseItem::new, p -> p.stacksTo(8));
+        } else {
+            deferred = items.registerSimpleItem(id.path());
+        }
+        MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
+        bindings.put(id, binding);
+        return binding;
+    }
+
+    /** Binds a Slimefun food with vanilla {@link FoodProperties} / {@link Consumable} so eating works. */
+    public synchronized MinecraftItemBinding bindFood(SlimefunItem item, FoodComponent food) {
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        FoodProperties.Builder props =
+                new FoodProperties.Builder()
+                        .nutrition(food.nutrition())
+                        .saturationModifier(food.saturation());
+        if (food.alwaysEdible()) {
+            props.alwaysEdible();
+        }
+        Consumable consumable =
+                Consumable.builder().consumeSeconds(food.consumeSeconds()).build();
+        DeferredItem<Item> deferred = items.registerItem(
+                id.path(),
+                Item::new,
+                p -> p.component(DataComponents.FOOD, props.build())
+                        .component(DataComponents.CONSUMABLE, consumable));
+        MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
+        bindings.put(id, binding);
+        return binding;
+    }
+
+    /**
+     * Binds a Slimefun drink modeled after {@link net.minecraft.world.item.Items#POTION}: fast
+     * consumable, nutrition 0, always edible (upstream juice / medicine).
+     */
+    public synchronized MinecraftItemBinding bindPotionDrink(SlimefunItem item, FoodComponent food) {
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        Objects.requireNonNull(food, "food");
+        Component displayName = Component.literal(item.getDisplayName());
+        PotionDrinkProfiles.Profile profile = PotionDrinkProfiles.forPath(id.path())
+                .orElseThrow(() -> new IllegalStateException("Missing potion drink profile: " + id));
+        PotionContents contents =
+                new PotionContents(java.util.Optional.empty(), java.util.Optional.of(profile.customColorArgb()), java.util.List.of(), java.util.Optional.empty());
+        DeferredItem<Item> deferred = items.registerItem(
+                id.path(),
+                properties -> new SlimefunPotionDrinkItem(properties, displayName),
+                p -> p.stacksTo(1)
+                        .component(DataComponents.POTION_CONTENTS, contents)
+                        .component(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK)
+                        .usingConvertsTo(Items.GLASS_BOTTLE));
+        MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
+        bindings.put(id, binding);
+        return binding;
+    }
+
     /**
      * Binds an already-registered Slimefun item to an equippable {@link Item}.
      */
     public synchronized MinecraftItemBinding bindArmor(SlimefunItem item, EquipmentSlot slot) {
+        return bindArmor(item, slot, false);
+    }
+
+    public synchronized MinecraftItemBinding bindArmor(
+            SlimefunItem item, EquipmentSlot slot, boolean canGlide) {
         SlimefunItemId id = requireBindable(item);
         ensureUnbound(id);
-        Equippable equippable =
-                Equippable.builder(Objects.requireNonNull(slot, "slot")).build();
+        Equippable.Builder builder = Equippable.builder(Objects.requireNonNull(slot, "slot"));
+        if (canGlide) {
+            builder.setEquipSound(SoundEvents.ARMOR_EQUIP_ELYTRA)
+                    .setAsset(EquipmentAssets.ELYTRA)
+                    .setDamageOnHurt(false);
+        }
+        Equippable equippable = builder.build();
         DeferredItem<Item> deferred = items.registerItem(
                 id.path(),
                 Item::new,
-                props -> props.stacksTo(1).component(DataComponents.EQUIPPABLE, equippable));
+                props -> {
+                    var itemProps = props.stacksTo(1).component(DataComponents.EQUIPPABLE, equippable);
+                    if (canGlide) {
+                        itemProps = itemProps.component(DataComponents.GLIDER, Unit.INSTANCE);
+                    }
+                    return itemProps;
+                });
         MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
         bindings.put(id, binding);
         return binding;
@@ -136,6 +231,21 @@ public final class MinecraftItemBridge {
         SlimefunItemId id = requireBindable(item);
         ensureUnbound(id);
         DeferredBlock<Block> deferredBlock = blocks.registerSimpleBlock(id.path());
+        DeferredItem<BlockItem> deferredItem = items.registerSimpleBlockItem(deferredBlock);
+        MinecraftItemBinding binding = MinecraftItemBinding.blockAndItem(id, deferredBlock, deferredItem);
+        bindings.put(id, binding);
+        return binding;
+    }
+
+    /** Binds a placeable using vanilla block behaviour (e.g. gold block for {@code gold_24k_block}). */
+    public synchronized MinecraftItemBinding bindBlockLike(SlimefunItem item, Block prototype) {
+        Objects.requireNonNull(prototype, "prototype");
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        DeferredBlock<Block> deferredBlock = blocks.registerBlock(
+                id.path(),
+                Block::new,
+                () -> BlockBehaviour.Properties.ofFullCopy(prototype));
         DeferredItem<BlockItem> deferredItem = items.registerSimpleBlockItem(deferredBlock);
         MinecraftItemBinding binding = MinecraftItemBinding.blockAndItem(id, deferredBlock, deferredItem);
         bindings.put(id, binding);

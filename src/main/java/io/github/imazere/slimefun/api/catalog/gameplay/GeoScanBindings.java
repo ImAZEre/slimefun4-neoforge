@@ -10,11 +10,19 @@ import io.github.imazere.slimefun.api.item.SlimefunItemId;
  * Marks chunk GEO supplies scanned when using portable / GPS geo scanners.
  */
 public final class GeoScanBindings {
+    private static final java.util.Set<SlimefunApi> REGISTERED =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
     private GeoScanBindings() {}
 
     public static void register(SlimefunApi api) {
-        registerScanner(api, "portable_geo_scanner");
-        registerScanner(api, "gps_geo_scanner");
+        synchronized (GeoScanBindings.class) {
+            if (!REGISTERED.add(api)) {
+                return;
+            }
+            registerScanner(api, "portable_geo_scanner");
+            registerScanner(api, "gps_geo_scanner");
+        }
     }
 
     private static void registerScanner(SlimefunApi api, String path) {

@@ -25,11 +25,10 @@ class CoreFeatureSeedsTest {
         long smeltery = api.recipes().byType(RecipeType.SMELTERY).stream()
                 .filter(r -> r.result().path().endsWith("_ingot") || r.result().path().equals("gold_4k"))
                 .count();
-        assertTrue(smeltery >= 7, "expected dust→ingot smeltery hooks");
-        assertEquals(
-                1,
+        assertTrue(smeltery >= 7, "expected dust→ingot smeltery hooks from upstream ItemSetup");
+        assertTrue(
                 api.recipes().byType(RecipeType.SMELTERY).stream()
-                        .filter(r -> r.result().equals(SlimefunItemId.parse("slimefun:aluminum_ingot")))
-                        .count());
+                        .anyMatch(r -> r.result().equals(SlimefunItemId.parse("slimefun:aluminum_ingot"))));
+        assertTrue(api.recipes().size() >= 400, "upstream recipe graph should dominate seed samples");
     }
 }

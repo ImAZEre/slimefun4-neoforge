@@ -5,7 +5,11 @@ import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -18,11 +22,13 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.catalog.gameplay.MultiblockCraftLogic;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.multiblock.MatchedMultiblock;
 import io.github.imazere.slimefun.api.multiblock.MultiblockInteraction;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.registry.ModDataComponents;
 
 /**
  * Right-click → multiblock structure detection, craft dispatch, and inventory apply.
@@ -60,23 +66,27 @@ public final class MultiblockGameEvents {
 
         Player player = event.getEntity();
         ItemStack held = event.getItemStack();
-        SlimefunItemId heldItemId = slimefunIdFromStack(held).orElse(null);
-        int heldCount = heldItemId == null || held == null || held.isEmpty() ? 0 : held.getCount();
+        LogicalItemStack heldLogical = held == null || held.isEmpty()
+                ? LogicalItemStack.EMPTY
+                : LogicalItemStackBridge.fromItemStack(held);
         MultiblockInteraction interaction = new MultiblockInteraction(
                 matched.get(),
                 player.getUUID(),
                 player.getScoreboardName(),
                 true,
-                heldItemId,
-                heldCount);
-        BlockPos support = new BlockPos(
-                matched.get().originX(), matched.get().originY() - 1, matched.get().originZ());
-        interaction.setInventoryOffer(readContainerOffer(level, support));
+                heldLogical);
+        Optional<BlockPos> containerPos = matched.get().containerBlockPos();
+        BlockPos support = containerPos.orElse(BlockPos.ZERO);
+        if (containerPos.isPresent()) {
+            interaction.setInventoryOffer(readContainerOffer(level, support));
+        }
         boolean handled = matched.get().definition().handler().onInteract(interaction);
         if (!handled) {
             return;
         }
-        interaction.craftOutcome().ifPresent(outcome -> applyCraft(player, held, level, support, outcome));
+        interaction
+                .craftOutcome()
+                .ifPresent(outcome -> applyCraft(player, held, level, containerPos, matched.get(), outcome));
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
     }
@@ -85,24 +95,96 @@ public final class MultiblockGameEvents {
             Player player,
             ItemStack held,
             Level level,
-            BlockPos support,
+            Optional<BlockPos> support,
+            MatchedMultiblock matched,
             MultiblockInteraction.CraftOutcome outcome) {
-        if (outcome.fromInventory()) {
-            consumeFromContainer(level, support, outcome.inventoryConsumptions());
-        } else {
-            if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
-                return;
-            }
-            held.shrink(outcome.consumeHeld());
+        BlockPos origin = new BlockPos(
+                matched.originX(), matched.originY(), matched.originZ());
+        String brokenSpawnerMob = null;
+        if ("reinforced_spawner".equals(outcome.result().path())) {
+            brokenSpawnerMob = readBrokenSpawnerMob(level, support.orElse(BlockPos.ZERO), held, outcome);
         }
-        ItemStack result = LogicalItemStackBridge.toItemStack(
-                LogicalItemStack.ofSlimefun(outcome.result(), outcome.resultCount()));
+        ItemStack result = outcome.productOverride()
+                .map(stack -> LogicalItemStackBridge.toItemStack(
+                        stack.count() > 0 ? stack : stack.withCount(outcome.resultCount())))
+                .orElseGet(() -> LogicalItemStackBridge.toItemStack(
+                        LogicalItemStack.ofSlimefun(outcome.result(), outcome.resultCount())));
         if (result.isEmpty()) {
             return;
         }
-        if (!player.getInventory().add(result)) {
-            player.drop(result, false, Prediction.PREDICTED);
+        if (brokenSpawnerMob != null) {
+            result.set(ModDataComponents.BROKEN_SPAWNER_ENTITY.get(), brokenSpawnerMob);
         }
+        applyWalkingStickEnchant(player, result, outcome.result().path());
+        ItemStack bonus = ItemStack.EMPTY;
+        if ("ore_washer".equals(matched.definition().id().path())) {
+            bonus = MultiblockCraftLogic.oreWasherBonus(outcome)
+                    .map(b -> LogicalItemStackBridge.toItemStack(LogicalItemStack.ofSlimefun(b.item(), b.count())))
+                    .orElse(ItemStack.EMPTY);
+        }
+        if (outcome.fromInventory() && support.isEmpty()) {
+            return;
+        }
+        if (support.isPresent()) {
+            BlockPos deliverySupport = support.get();
+            if (!MultiblockOutputDelivery.canDeliver(level, origin, deliverySupport, result, bonus)) {
+                return;
+            }
+            if (outcome.fromInventory()) {
+                consumeFromContainer(level, deliverySupport, outcome.inventoryConsumptions());
+            } else if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
+                return;
+            } else {
+                held.shrink(outcome.consumeHeld());
+            }
+            MultiblockOutputDelivery.deliver(level, origin, deliverySupport, result, bonus);
+            return;
+        }
+        if (held == null || held.isEmpty() || held.getCount() < outcome.consumeHeld()) {
+            return;
+        }
+        held.shrink(outcome.consumeHeld());
+        giveOrDrop(player, result);
+        if (!bonus.isEmpty()) {
+            giveOrDrop(player, bonus);
+        }
+    }
+
+    private static void giveOrDrop(Player player, ItemStack stack) {
+        ItemStack copy = stack.copy();
+        if (!player.getInventory().add(copy)) {
+            player.drop(copy, false, Prediction.PREDICTED);
+        }
+    }
+
+    private static String readBrokenSpawnerMob(
+            Level level, BlockPos support, ItemStack held, MultiblockInteraction.CraftOutcome outcome) {
+        if (held != null && !held.isEmpty()) {
+            Optional<SlimefunItemId> heldId = LogicalItemStackBridge.fromItemStack(held).slimefunId();
+            if (heldId.filter(id -> "broken_spawner".equals(id.path())).isPresent()) {
+                String mob = held.get(ModDataComponents.BROKEN_SPAWNER_ENTITY.get());
+                if (mob != null && !mob.isBlank()) {
+                    return mob;
+                }
+            }
+        }
+        BlockEntity be = level.getBlockEntity(support);
+        if (!(be instanceof Container container)) {
+            return "minecraft:zombie";
+        }
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack stack = container.getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+            if (id.filter(sf -> "broken_spawner".equals(sf.path())).isEmpty()) {
+                continue;
+            }
+            String mob = stack.get(ModDataComponents.BROKEN_SPAWNER_ENTITY.get());
+            return mob != null && !mob.isBlank() ? mob : "minecraft:zombie";
+        }
+        return "minecraft:zombie";
     }
 
     private static List<LogicalItemStack> readContainerOffer(Level level, BlockPos pos) {
@@ -110,15 +192,18 @@ public final class MultiblockGameEvents {
         if (!(be instanceof Container container)) {
             return List.of();
         }
-        List<LogicalItemStack> offered = new ArrayList<>();
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack stack = container.getItem(i);
-            if (stack == null || stack.isEmpty()) {
-                continue;
-            }
-            LogicalItemStack logical = LogicalItemStackBridge.fromItemStack(stack);
-            if (!logical.isEmpty()) {
-                offered.add(logical);
+        int slots = Math.min(9, container.getContainerSize());
+        List<LogicalItemStack> offered = new ArrayList<>(9);
+        for (int i = 0; i < 9; i++) {
+            if (i < slots) {
+                ItemStack stack = container.getItem(i);
+                if (stack == null || stack.isEmpty()) {
+                    offered.add(LogicalItemStack.EMPTY);
+                } else {
+                    offered.add(LogicalItemStackBridge.fromItemStack(stack));
+                }
+            } else {
+                offered.add(LogicalItemStack.EMPTY);
             }
         }
         return offered;
@@ -156,5 +241,24 @@ public final class MultiblockGameEvents {
             return Optional.empty();
         }
         return LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+    }
+
+    private static void applyWalkingStickEnchant(Player player, ItemStack stack, String path) {
+        int level = switch (path) {
+            case "grandmas_walking_stick" -> 2;
+            case "grandpas_walking_stick" -> 5;
+            default -> 0;
+        };
+        if (level <= 0 || stack.isEmpty() || !(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        var lookup = serverLevel.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var key = net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.ENCHANTMENT, Identifier.parse("minecraft:knockback"));
+        lookup.get(key).ifPresent(holder -> {
+            ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            mutable.set(holder, level);
+            EnchantmentHelper.setEnchantments(stack, mutable.toImmutable());
+        });
     }
 }

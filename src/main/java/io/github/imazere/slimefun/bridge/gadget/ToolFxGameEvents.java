@@ -21,6 +21,7 @@ import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.bridge.world.SlimefunBreakPermission;
 
 /**
  * Gold pan loot tables and explosive pick/shovel radii.
@@ -33,6 +34,21 @@ public final class ToolFxGameEvents {
     private static final SlimefunItemId EXPLOSIVE_SHOVEL = SlimefunItemId.parse("slimefun:explosive_shovel");
 
     private ToolFxGameEvents() {}
+
+    @SubscribeEvent
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        if (id.isEmpty() || (!GOLD_PAN.equals(id.get()) && !NETHER_GOLD_PAN.equals(id.get()))) {
+            return;
+        }
+        if (!(event.getTarget() instanceof net.minecraft.world.entity.decoration.ItemFrame)) {
+            event.setCanceled(true);
+        }
+    }
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
@@ -49,22 +65,45 @@ public final class ToolFxGameEvents {
         if (!GOLD_PAN.equals(id.get()) && !nether) {
             return;
         }
+        if (tryPanAtBlock(event, nether)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Used by {@link MultiToolGameEvents} when mimicking gold / nether gold pan. */
+    public static boolean tryPanAtBlock(PlayerInteractEvent.RightClickBlock event, boolean nether) {
+        Level level = event.getLevel();
         BlockState state = level.getBlockState(event.getPos());
         boolean gravel = state.is(Blocks.GRAVEL);
         boolean soul = state.is(Blocks.SOUL_SAND) || state.is(Blocks.SOUL_SOIL);
         if (nether ? !soul : !gravel) {
-            return;
+            return false;
+        }
+        Player player = event.getEntity();
+        BlockPos panned = event.getPos().immutable();
+        if (!SlimefunBreakPermission.mayBreakBlockForToolUse(player, level, panned)) {
+            return false;
         }
         if (!(level instanceof ServerLevel serverLevel)) {
-            return;
+            return false;
         }
-        serverLevel.destroyBlock(event.getPos(), false);
+        serverLevel.playSound(
+                null,
+                panned,
+                state.getSoundType().getStepSound(),
+                net.minecraft.sounds.SoundSource.BLOCKS,
+                1f,
+                1f);
+        serverLevel.destroyBlock(panned, false);
         ItemStack loot = panLoot(nether);
-        Player player = event.getEntity();
-        if (!player.getInventory().add(loot)) {
-            player.drop(loot, false, Prediction.PREDICTED);
-        }
-        event.setCanceled(true);
+        net.minecraft.world.entity.item.ItemEntity dropped = new net.minecraft.world.entity.item.ItemEntity(
+                serverLevel,
+                panned.getX() + 0.5,
+                panned.getY() + 0.5,
+                panned.getZ() + 0.5,
+                loot);
+        serverLevel.addFreshEntity(dropped);
+        return true;
     }
 
     @SubscribeEvent
@@ -108,26 +147,34 @@ public final class ToolFxGameEvents {
     }
 
     private static ItemStack panLoot(boolean nether) {
-        double roll = ThreadLocalRandom.current().nextDouble();
+        double roll = ThreadLocalRandom.current().nextDouble() * 100.0;
         if (nether) {
-            if (roll < 0.05) {
-                return LogicalItemStackBridge.toItemStack(
-                        LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:gold_dust"), 1));
-            }
-            if (roll < 0.2) {
+            if (roll < 50) {
                 return new ItemStack(Items.QUARTZ);
             }
-            return new ItemStack(Items.SOUL_SAND);
+            if (roll < 75) {
+                return new ItemStack(Items.GOLD_NUGGET);
+            }
+            if (roll < 85) {
+                return new ItemStack(Items.NETHER_WART);
+            }
+            if (roll < 93) {
+                return new ItemStack(Items.BLAZE_POWDER);
+            }
+            if (roll < 98) {
+                return new ItemStack(Items.GLOWSTONE_DUST);
+            }
+            return new ItemStack(Items.GHAST_TEAR);
         }
-        if (roll < 0.08) {
-            return LogicalItemStackBridge.toItemStack(
-                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:sifted_ore"), 1));
-        }
-        if (roll < 0.2) {
+        if (roll < 40) {
             return new ItemStack(Items.FLINT);
         }
-        if (roll < 0.35) {
+        if (roll < 60) {
             return new ItemStack(Items.CLAY_BALL);
+        }
+        if (roll < 95) {
+            return LogicalItemStackBridge.toItemStack(
+                    LogicalItemStack.ofSlimefun(SlimefunItemId.parse("slimefun:sifted_ore"), 1));
         }
         return new ItemStack(Items.IRON_NUGGET);
     }

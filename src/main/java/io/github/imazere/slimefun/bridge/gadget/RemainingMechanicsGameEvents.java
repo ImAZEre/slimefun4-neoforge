@@ -7,7 +7,11 @@ import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -16,10 +20,13 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -47,9 +54,14 @@ import io.github.imazere.slimefun.bridge.machine.MachineBlock;
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class RemainingMechanicsGameEvents {
+    private static final TagKey<Block> SMELTERS_PICKAXE_BLOCKS =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Slimefun.MOD_ID, "smelters_pickaxe_blocks"));
     private static final SlimefunItemId EXPLOSIVE_BOW = SlimefunItemId.parse("slimefun:explosive_bow");
     private static final SlimefunItemId ICY_BOW = SlimefunItemId.parse("slimefun:icy_bow");
-    private static final Set<String> WITHER_PROOF = Set.of("wither_proof_glass", "wither_proof_obsidian");
+    private static final Set<String> WITHER_BREAK_CANCEL =
+            Set.of("wither_proof_glass", "wither_proof_obsidian");
+    private static final Set<String> EXPLOSION_SKIP =
+            Set.of("wither_proof_glass", "wither_proof_obsidian", "hardened_glass");
     private static boolean projectilesRegistered;
 
     private RemainingMechanicsGameEvents() {}
@@ -105,7 +117,10 @@ public final class RemainingMechanicsGameEvents {
             event.setCanceled(true);
         } else if (ICY_BOW.equals(bowId.get())) {
             var def = Slimefun.api().combat().getProjectile(id("icy_arrow"));
-            def.ifPresent(d -> ProjectileSpawner.spawnFromShooter(serverLevel, player, d));
+            def.ifPresent(d -> {
+                var arrow = ProjectileSpawner.spawnFromShooter(serverLevel, player, d);
+                arrow.getPersistentData().putBoolean("slimefun_icy", true);
+            });
             event.setCanceled(true);
         }
     }
@@ -127,6 +142,7 @@ public final class RemainingMechanicsGameEvents {
                     false,
                     Level.ExplosionInteraction.TNT);
             projectile.discard();
+            return;
         }
     }
 
@@ -157,15 +173,6 @@ public final class RemainingMechanicsGameEvents {
         Player player = event.getEntity();
         if (player.level().isClientSide() || player.tickCount % 40 != 0) {
             return;
-        }
-        if (wearing(player, "glowstone_helmet", "glowstone_chestplate", "glowstone_leggings", "glowstone_boots")) {
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 220, 0, true, false));
-        }
-        if (wearing(player, "rainbow_helmet", "rainbow_chestplate", "rainbow_leggings", "rainbow_boots")) {
-            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 0, true, false));
-        }
-        if (wearing(player, "farmer_shoes") || pathEquals(player.getItemBySlot(EquipmentSlot.FEET), "farmer_shoes")) {
-            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 80, 0, true, false));
         }
         // Infused magnet
         ItemStack off = player.getOffhandItem();
@@ -198,13 +205,21 @@ public final class RemainingMechanicsGameEvents {
         if ("lumber_axe".equals(path)) {
             chopTree(serverLevel, origin, player, 32);
         } else if ("smelters_pickaxe".equals(path)) {
-            // Smelt cobble/iron ore drops: replace broken block drop with smelted form when applicable.
             BlockState state = event.getState();
-            if (state.is(net.minecraft.world.level.block.Blocks.IRON_ORE)
-                    || state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_IRON_ORE)) {
-                event.setCanceled(true);
-                serverLevel.setBlock(origin, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                player.getInventory().add(new ItemStack(Items.IRON_INGOT));
+            if (!state.is(SMELTERS_PICKAXE_BLOCKS)) {
+                return;
+            }
+            List<ItemStack> drops = Block.getDrops(state, serverLevel, origin, null, player, stack);
+            event.setCanceled(true);
+            serverLevel.setBlock(origin, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            for (ItemStack drop : drops) {
+                if (drop.isEmpty()) {
+                    continue;
+                }
+                ItemStack smelted = smeltDrop(serverLevel, drop);
+                if (!player.getInventory().add(smelted)) {
+                    player.drop(smelted, false, Prediction.PREDICTED);
+                }
             }
         }
     }
@@ -220,9 +235,22 @@ public final class RemainingMechanicsGameEvents {
         if (id.isEmpty()) {
             return;
         }
-        if ("grappling_hook".equals(id.get().path())) {
+        String path = id.get().path();
+        if ("grappling_hook".equals(path)) {
             Vec3 look = player.getLookAngle().scale(2.5);
             player.setDeltaMovement(player.getDeltaMovement().add(look));
+            event.setCanceled(true);
+        } else if ("scroll_of_dimensional_teleposition".equals(path) && player.level() instanceof ServerLevel level) {
+            int range = 10;
+            AABB box = player.getBoundingBox().inflate(range);
+            for (var entity : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box)) {
+                if (entity == player || entity instanceof net.minecraft.world.entity.decoration.ArmorStand) {
+                    continue;
+                }
+                entity.setYRot(entity.getYRot() + 180.0F);
+                entity.yRotO += 180.0F;
+            }
+            stack.shrink(1);
             event.setCanceled(true);
         }
     }
@@ -236,6 +264,32 @@ public final class RemainingMechanicsGameEvents {
         // Claim GPS transmitter ownership when a player interacts while sneaking with empty hand.
         BlockState state = level.getBlockState(event.getPos());
         Optional<SlimefunItemId> blockId = slimefunBlockId(state);
+        if (blockId.filter(id -> "reinforced_spawner".equals(id.path())).isPresent()) {
+            Player player = event.getEntity();
+            ItemStack held = event.getItemStack();
+            Optional<SlimefunItemId> heldId = LogicalItemStackBridge.fromItemStack(held).slimefunId();
+            if (heldId.filter(id -> "broken_spawner".equals(id.path())).isPresent()
+                    && level instanceof ServerLevel serverLevel) {
+                String mobId = held.get(io.github.imazere.slimefun.registry.ModDataComponents.BROKEN_SPAWNER_ENTITY.get());
+                if (mobId == null || mobId.isBlank()) {
+                    mobId = "minecraft:zombie";
+                }
+                BlockPos pos = event.getPos();
+                serverLevel.setBlock(pos, Blocks.SPAWNER.defaultBlockState(), 3);
+                SpawnerGadgetGameEvents.applySpawnerMob(serverLevel, pos, mobId);
+                String key = serverLevel.dimension().identifier()
+                        + "@"
+                        + pos.getX()
+                        + ","
+                        + pos.getY()
+                        + ","
+                        + pos.getZ();
+                Slimefun.api().namedStorage().saveMachineOwner(key + ":mob", mobId);
+                held.shrink(1);
+            }
+            event.setCanceled(true);
+            return;
+        }
         if (blockId.isPresent() && blockId.get().path().startsWith("gps_transmitter")) {
             Player player = event.getEntity();
             if (player.isShiftKeyDown()) {
@@ -258,9 +312,18 @@ public final class RemainingMechanicsGameEvents {
         }
         ItemStack held = event.getItemStack();
         Optional<SlimefunItemId> tool = LogicalItemStackBridge.fromItemStack(held).slimefunId();
-        if (tool.filter(t -> "climbing_pick".equals(t.path())).isPresent()) {
-            // Allow brief levitation to climb walls.
-            event.getEntity().addEffect(new MobEffectInstance(MobEffects.LEVITATION, 15, 0, true, false));
+    }
+
+    @SubscribeEvent
+    public static void onWitherDestroyBlock(
+            net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.boss.wither.WitherBoss)) {
+            return;
+        }
+        BlockState state = event.getState();
+        Optional<SlimefunItemId> id = slimefunBlockId(state);
+        if (id.filter(sf -> WITHER_BREAK_CANCEL.contains(sf.path())).isPresent()) {
+            event.setCanceled(true);
         }
     }
 
@@ -270,7 +333,7 @@ public final class RemainingMechanicsGameEvents {
                 .removeIf(pos -> {
                     BlockState state = event.getLevel().getBlockState(pos);
                     Optional<SlimefunItemId> id = slimefunBlockId(state);
-                    return id.filter(sf -> WITHER_PROOF.contains(sf.path())).isPresent();
+                    return id.filter(sf -> EXPLOSION_SKIP.contains(sf.path())).isPresent();
                 });
     }
 
@@ -379,6 +442,9 @@ public final class RemainingMechanicsGameEvents {
     }
 
     private static boolean isSoulbound(ItemStack stack) {
+        if (Boolean.TRUE.equals(stack.get(io.github.imazere.slimefun.registry.ModDataComponents.RUNE_SOULBOUND.get()))) {
+            return true;
+        }
         Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
         return id.filter(sf -> sf.path().startsWith("soulbound_") || "bound_backpack".equals(sf.path()))
                 .isPresent();
@@ -431,5 +497,13 @@ public final class RemainingMechanicsGameEvents {
 
     private static SlimefunItemId id(String path) {
         return SlimefunItemId.parse("slimefun:" + path);
+    }
+
+    private static ItemStack smeltDrop(ServerLevel level, ItemStack drop) {
+        return level.getServer()
+                .getRecipeManager()
+                .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(drop), level)
+                .map(holder -> holder.value().assemble(new SingleRecipeInput(drop)))
+                .orElse(drop.copy());
     }
 }
