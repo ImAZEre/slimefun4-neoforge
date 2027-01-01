@@ -18,6 +18,9 @@ description='''
 NeoForge port of Slimefun4 (core). API foundations plus Minecraft item/block, FE energy, and guide-command bridges.
 '''
 
+[[mixins]]
+config = "slimefun.mixins.json"
+
 [[dependencies.${mod_id}]] #optional
     modId="neoforge" #mandatory
     type="required" #mandatory

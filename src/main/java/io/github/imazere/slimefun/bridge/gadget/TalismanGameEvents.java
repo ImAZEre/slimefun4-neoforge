@@ -1,16 +1,13 @@
 package io.github.imazere.slimefun.bridge.gadget;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -25,10 +22,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentInstance;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -39,13 +34,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerDestroyItemEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEnchantItemEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import io.github.imazere.slimefun.Slimefun;
-import io.github.imazere.slimefun.api.catalog.gameplay.MagicianEnchantLogic;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanBlockTags;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanProc;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanSpec;
@@ -119,14 +112,13 @@ public final class TalismanGameEvents {
     }
 
     @SubscribeEvent
-    public static void onPickupXp(PlayerXpEvent.PickupXp event) {
+    public static void onXpChange(PlayerXpEvent.XpChange event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide()) {
+        if (player.level().isClientSide() || event.getAmount() <= 0) {
             return;
         }
         if (tryProcId(player, "wise_talisman", TalismanSpec.Trigger.EXP_GAIN)) {
-            var orb = event.getOrb();
-            orb.setValue(orb.getValue() * 2);
+            event.setAmount(event.getAmount() * 2);
         }
     }
 
@@ -151,44 +143,6 @@ public final class TalismanGameEvents {
         net.minecraft.world.InteractionHand hand = event.getHand();
         int restoreSlot = resolveBrokenInventorySlot(player, broken, hand);
         SlimefunServerTasks.runAfterTicks(level, 1, () -> restoreRepairedItem(player, repaired, restoreSlot, hand));
-    }
-
-    @SubscribeEvent
-    public static void onEnchant(PlayerEnchantItemEvent event) {
-        Player player = event.getEntity();
-        if (player.level().isClientSide()) {
-            return;
-        }
-        ItemStack enchanted = event.getEnchantedItem();
-        List<SlimefunItemId> carried = CombatGameEvents.collectTalismanIds(player);
-
-        Optional<TalismanProc.Activation> magician =
-                TalismanProc.tryActivate(TalismanSpec.Trigger.ENCHANT, carried);
-        if (magician.isPresent()
-                && "magician_talisman".equals(magician.get().talismanId().path())) {
-            applyMagicianExtra(player, enchanted, event.getEnchantments());
-            if (magician.get().consumable()) {
-                CombatGameEvents.consumeTalisman(player, magician.get().talismanId());
-            }
-        } else if (magician.isPresent()) {
-            CombatGameEvents.applyEffects(player, magician.get().effects());
-            if (magician.get().consumable()) {
-                CombatGameEvents.consumeTalisman(player, magician.get().talismanId());
-            }
-        }
-
-        // Wizard is a separate talisman id; try specifically if carried.
-        if (carried.stream().anyMatch(id -> "wizard_talisman".equals(id.path()))) {
-            Optional<TalismanProc.Activation> wizard = TalismanProc.tryActivate(
-                    TalismanSpec.Trigger.ENCHANT,
-                    carried.stream().filter(id -> "wizard_talisman".equals(id.path())).toList());
-            if (wizard.isPresent()) {
-                applyWizardBoost(player, enchanted);
-                if (wizard.get().consumable()) {
-                    CombatGameEvents.consumeTalisman(player, wizard.get().talismanId());
-                }
-            }
-        }
     }
 
     @SubscribeEvent
@@ -239,94 +193,6 @@ public final class TalismanGameEvents {
                     entity.level(), entity.getX(), entity.getY(), entity.getZ(), stack.copy());
             event.getDrops().add(clone);
         }
-    }
-
-    private static void applyMagicianExtra(
-            Player player, ItemStack enchanted, List<EnchantmentInstance> appliedThisEnchant) {
-        Set<String> existing = new HashSet<>();
-        List<Holder<Enchantment>> existingHolders = new ArrayList<>();
-        ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(enchanted);
-        enchants.keySet().forEach(holder -> {
-            existingHolders.add(holder);
-            existing.add(holder.unwrapKey()
-                    .map(ResourceKey::identifier)
-                    .map(Object::toString)
-                    .orElse(""));
-        });
-        for (EnchantmentInstance instance : appliedThisEnchant) {
-            Holder<Enchantment> holder = instance.enchantment();
-            existingHolders.add(holder);
-            holder.unwrapKey()
-                    .map(ResourceKey::identifier)
-                    .map(Object::toString)
-                    .ifPresent(existing::add);
-        }
-        List<MagicianEnchantLogic.EnchantPick> candidates = new ArrayList<>();
-        var lookup = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        lookup.listElements().forEach(ref -> {
-            String id = ref.key().identifier().toString();
-            int max = Math.max(1, ref.value().getMaxLevel());
-            for (int level = 1; level <= max; level++) {
-                candidates.add(new MagicianEnchantLogic.EnchantPick(id, level));
-            }
-        });
-        Optional<MagicianEnchantLogic.EnchantPick> pick = MagicianEnchantLogic.pickExtra(
-                existing,
-                candidates,
-                candidate -> {
-                    Optional<Holder.Reference<Enchantment>> holder = lookup.get(
-                            ResourceKey.create(
-                                    Registries.ENCHANTMENT, Identifier.parse(candidate.enchantId())));
-                    if (holder.isEmpty()) {
-                        return false;
-                    }
-                    for (Holder<Enchantment> existingHolder : existingHolders) {
-                        if (!Enchantment.areCompatible(existingHolder, holder.get())) {
-                            return false;
-                        }
-                    }
-                    if (enchanted.is(Items.BOOK)) {
-                        return false;
-                    }
-                    if (enchanted.is(Items.ENCHANTED_BOOK)) {
-                        return true;
-                    }
-                    return holder.get().value().canEnchant(enchanted);
-                });
-        pick.ifPresent(extra -> {
-            Optional<Holder.Reference<Enchantment>> holder = lookup.get(
-                    ResourceKey.create(Registries.ENCHANTMENT, Identifier.parse(extra.enchantId())));
-            holder.ifPresent(h -> enchanted.enchant(h, extra.level()));
-        });
-    }
-
-    private static void applyWizardBoost(Player player, ItemStack enchanted) {
-        ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(enchanted);
-        java.util.Map<String, Integer> map = new java.util.LinkedHashMap<>();
-        enchants.entrySet().forEach(entry -> {
-            String id = entry.getKey()
-                    .unwrapKey()
-                    .map(ResourceKey::identifier)
-                    .map(Object::toString)
-                    .orElse("");
-            if (!id.isEmpty()) {
-                map.put(id, entry.getIntValue());
-            }
-        });
-        var lookup = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        boolean allowFortune = !map.containsKey("minecraft:silk_touch");
-        if (allowFortune) {
-            allowFortune = lookup.get(Enchantments.FORTUNE)
-                    .map(h -> h.value().canEnchant(enchanted))
-                    .orElse(false);
-        }
-        java.util.Map<String, Integer> boosted = MagicianEnchantLogic.applyWizardBoost(map, allowFortune);
-        ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        for (var entry : boosted.entrySet()) {
-            lookup.get(ResourceKey.create(Registries.ENCHANTMENT, Identifier.parse(entry.getKey())))
-                    .ifPresent(h -> mutable.set(h, entry.getValue()));
-        }
-        EnchantmentHelper.setEnchantments(enchanted, mutable.toImmutable());
     }
 
     private static void tryProc(Player player, TalismanSpec.Trigger trigger) {
@@ -401,20 +267,17 @@ public final class TalismanGameEvents {
 
     private static int resolveBrokenInventorySlot(
             Player player, ItemStack broken, net.minecraft.world.InteractionHand hand) {
-        if (hand == net.minecraft.world.InteractionHand.MAIN_HAND) {
-            return player.getInventory().getSelectedSlot();
+        var inv = player.getInventory();
+        if (ItemStack.isSameItemSameComponents(broken, inv.getSelectedItem())) {
+            return inv.getSelectedSlot();
         }
-        if (hand == net.minecraft.world.InteractionHand.OFF_HAND) {
+        if (ItemStack.isSameItemSameComponents(broken, inv.getItem(40))) {
             return 40;
         }
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            if (ItemStack.isSameItem(broken, player.getInventory().getItem(slot))) {
+        for (int slot : new int[] {39, 38, 37, 36}) {
+            if (ItemStack.isSameItemSameComponents(broken, inv.getItem(slot))) {
                 return slot;
             }
-        }
-        var equippable = broken.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
-        if (equippable != null) {
-            return armorInventoryIndex(equippable.slot());
         }
         return -1;
     }
@@ -430,20 +293,10 @@ public final class TalismanGameEvents {
     }
 
     private static void restoreRepairedItem(
-            Player player,
-            ItemStack repaired,
-            int restoreSlot,
-            net.minecraft.world.InteractionHand hand) {
-        if (restoreSlot >= 0 && restoreSlot < player.getInventory().getContainerSize()) {
-            player.getInventory().setItem(restoreSlot, repaired);
+            Player player, ItemStack repaired, int restoreSlot, net.minecraft.world.InteractionHand hand) {
+        if (restoreSlot < 0) {
             return;
         }
-        if (hand != null) {
-            player.setItemInHand(hand, repaired);
-            return;
-        }
-        if (!player.getInventory().add(repaired)) {
-            player.drop(repaired, false, net.minecraft.util.Prediction.PREDICTED);
-        }
+        player.getInventory().setItem(restoreSlot, repaired);
     }
 }
