@@ -8,6 +8,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -94,7 +95,11 @@ public final class CombatGameEvents {
         Optional<SlimefunItemId> projectileId = Optional.empty();
         DamageType type = DamageType.OTHER;
 
-        if (source.is(DamageTypeTags.IS_FIRE)) {
+        if (source.is(DamageTypes.DROWN)) {
+            type = DamageType.DROWNING;
+        } else if (source.is(DamageTypes.LAVA)) {
+            type = DamageType.LAVA;
+        } else if (source.is(DamageTypeTags.IS_FIRE)) {
             type = DamageType.FIRE;
         } else if (direct instanceof Projectile projectile) {
             type = DamageType.PROJECTILE;
@@ -213,12 +218,6 @@ public final class CombatGameEvents {
         slimefunIdFromStack(player.getOffhandItem())
                 .filter(id -> TalismanSpec.get(id).isPresent())
                 .ifPresent(ids::add);
-        var ender = player.getEnderChestInventory();
-        for (int i = 0; i < ender.getContainerSize(); i++) {
-            slimefunIdFromStack(ender.getItem(i))
-                    .filter(id -> TalismanSpec.get(id).isPresent())
-                    .ifPresent(ids::add);
-        }
         return ids;
     }
 

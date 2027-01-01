@@ -9,5 +9,7 @@ public enum DamageType {
     EXPLOSION,
     MAGIC,
     FIRE,
+    LAVA,
+    DROWNING,
     OTHER
 }

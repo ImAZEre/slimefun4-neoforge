@@ -124,8 +124,12 @@ public final class CoreGameplayBindings {
                 continue;
             }
             String path = id.path();
-            if ("flask_of_knowledge".equals(path) || "filled_flask_of_knowledge".equals(path)) {
-                pack.bindKnowledgeFlask(api, bridge, id);
+            if ("flask_of_knowledge".equals(path)) {
+                pack.bindKnowledgeFlask(api, bridge, id, net.minecraft.world.item.Items.GLASS_BOTTLE);
+                continue;
+            }
+            if ("filled_flask_of_knowledge".equals(path)) {
+                pack.bindKnowledgeFlask(api, bridge, id, net.minecraft.world.item.Items.EXPERIENCE_BOTTLE);
                 continue;
             }
             if (isGoldCaratPath(path)) {
@@ -214,14 +218,18 @@ public final class CoreGameplayBindings {
         boundItems.add(id);
     }
 
-    private void bindKnowledgeFlask(SlimefunApi api, MinecraftItemBridge bridge, SlimefunItemId id) {
+    private void bindKnowledgeFlask(
+            SlimefunApi api,
+            MinecraftItemBridge bridge,
+            SlimefunItemId id,
+            net.minecraft.world.item.Item prototype) {
         if (bridge.isBound(id)) {
             return;
         }
         SlimefunItem item = api.items()
                 .get(id)
                 .orElseThrow(() -> new IllegalStateException("Missing catalog item for bindKnowledgeFlask: " + id));
-        bridge.bindItemLike(item, net.minecraft.world.item.Items.EXPERIENCE_BOTTLE);
+        bridge.bindItemLike(item, prototype);
         boundItems.add(id);
     }
 

@@ -20,6 +20,8 @@ public final class TalismanSpec {
         INCOMING_DAMAGE,
         PROJECTILE_INCOMING,
         FIRE_INCOMING,
+        LAVA_INCOMING,
+        DROWNING_INCOMING,
         FALL_INCOMING,
         OUTGOING_MELEE,
         BLOCK_BREAK,
@@ -54,7 +56,7 @@ public final class TalismanSpec {
                 true,
                 100,
                 List.of(effect("minecraft:fire_resistance", 3600, 4)),
-                Trigger.FIRE_INCOMING);
+                Trigger.LAVA_INCOMING);
         register(
                 "warrior_talisman",
                 true,
@@ -82,7 +84,7 @@ public final class TalismanSpec {
                 true,
                 100,
                 List.of(effect("minecraft:water_breathing", 3600, 4)),
-                Trigger.INCOMING_DAMAGE);
+                Trigger.DROWNING_INCOMING);
         register(
                 "traveller_talisman",
                 false,
@@ -184,6 +186,16 @@ public final class TalismanSpec {
                         return true;
                     }
                 }
+                case LAVA_INCOMING -> {
+                    if (targetIsPlayer && type == DamageType.LAVA) {
+                        return true;
+                    }
+                }
+                case DROWNING_INCOMING -> {
+                    if (targetIsPlayer && type == DamageType.DROWNING) {
+                        return true;
+                    }
+                }
                 case PROJECTILE_INCOMING -> {
                     if (targetIsPlayer && type == DamageType.PROJECTILE) {
                         return true;
@@ -225,6 +237,8 @@ public final class TalismanSpec {
             if (spec.hasTrigger(Trigger.INCOMING_DAMAGE)
                     || spec.hasTrigger(Trigger.PROJECTILE_INCOMING)
                     || spec.hasTrigger(Trigger.FIRE_INCOMING)
+                    || spec.hasTrigger(Trigger.LAVA_INCOMING)
+                    || spec.hasTrigger(Trigger.DROWNING_INCOMING)
                     || spec.hasTrigger(Trigger.FALL_INCOMING)
                     || spec.hasTrigger(Trigger.OUTGOING_MELEE)) {
                 out.put(entry.getKey(), spec);

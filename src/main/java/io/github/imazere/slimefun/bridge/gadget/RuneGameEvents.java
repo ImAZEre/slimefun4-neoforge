@@ -86,6 +86,10 @@ public final class RuneGameEvents {
         if (path.filter("ancient_rune_villagers"::equals).isEmpty()) {
             return;
         }
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                && serverPlayer.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.ADVENTURE) {
+            return;
+        }
         String professionPath = villager.getVillagerData()
                 .profession()
                 .unwrapKey()

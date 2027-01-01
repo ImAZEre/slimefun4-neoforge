@@ -21,6 +21,7 @@ import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.bridge.world.SlimefunBreakPermission;
 
 /**
  * Gold pan loot tables and explosive pick/shovel radii.
@@ -79,13 +80,13 @@ public final class ToolFxGameEvents {
             return false;
         }
         Player player = event.getEntity();
-        if (!player.mayBuild()) {
+        BlockPos panned = event.getPos().immutable();
+        if (!SlimefunBreakPermission.mayBreakBlockForToolUse(player, level, panned)) {
             return false;
         }
         if (!(level instanceof ServerLevel serverLevel)) {
             return false;
         }
-        BlockPos panned = event.getPos().immutable();
         serverLevel.playSound(
                 null,
                 panned,

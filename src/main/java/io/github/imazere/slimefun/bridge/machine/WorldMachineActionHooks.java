@@ -160,15 +160,31 @@ public final class WorldMachineActionHooks {
         }
         if (mode == GrowthAcceleratorLogic.Mode.AUTO_BREED) {
             AABB box = new AABB(center).inflate(radius, 2.0, radius);
-            java.util.List<net.minecraft.world.entity.animal.Animal> animals =
-                    level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box);
-            for (net.minecraft.world.entity.animal.Animal animal : animals) {
-                if (animal.isBaby() || animal.isInLove()) {
-                    continue;
+            for (net.minecraft.world.entity.animal.Animal animal :
+                    level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box)) {
+                if (animal.canFallInLove()) {
+                    animal.setInLove(null);
+                    return 1;
                 }
-                for (net.minecraft.world.entity.animal.Animal partner : animals) {
-                    if (partner != animal && animal.canMate(partner)) {
-                        animal.setInLove(null);
+            }
+            return 0;
+        }
+        if (mode == GrowthAcceleratorLogic.Mode.CROP) {
+            for (int x = -radius; x <= radius; x++) {
+                for (int z = -radius; z <= radius; z++) {
+                    BlockPos pos = center.offset(x, 0, z);
+                    BlockState state = level.getBlockState(pos);
+                    if (growCropAcceleratorBlock(level, pos, state)) {
+                        level.sendParticles(
+                                net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                                pos.getX() + 0.5,
+                                pos.getY() + 0.5,
+                                pos.getZ() + 0.5,
+                                4,
+                                0.1,
+                                0.1,
+                                0.1,
+                                0.02);
                         return 1;
                     }
                 }
@@ -178,9 +194,7 @@ public final class WorldMachineActionHooks {
         for (BlockPos pos : BlockPos.betweenClosed(
                 center.offset(-radius, -1, -radius), center.offset(radius, 2, radius))) {
             BlockState state = level.getBlockState(pos);
-            if (mode == GrowthAcceleratorLogic.Mode.CROP && growCropAcceleratorBlock(level, pos, state)) {
-                return 1;
-            } else if (mode == GrowthAcceleratorLogic.Mode.TREE
+            if (mode == GrowthAcceleratorLogic.Mode.TREE
                     && state.getBlock() instanceof SaplingBlock sapling) {
                 sapling.advanceTree(level, pos, state, level.getRandom());
                 return 1;

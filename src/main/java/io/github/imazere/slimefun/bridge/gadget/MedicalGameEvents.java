@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
+import io.github.imazere.slimefun.bridge.world.SlimefunBlockInteraction;
 import net.minecraft.util.Prediction;
 
 /** Medical consumables, flask of knowledge, infernal bonemeal, magical zombie pills. */
@@ -71,7 +72,12 @@ public final class MedicalGameEvents {
                 consumeHeal(player, stack, event.getHand(), 8, true, true);
                 event.setCanceled(true);
             }
-            case "flask_of_knowledge" -> fillFlask(player, stack, event.getHand());
+            case "flask_of_knowledge" -> {
+                if (player.experienceLevel >= 1) {
+                    fillFlask(player, stack, event.getHand());
+                }
+                event.setCanceled(true);
+            }
             case "filled_flask_of_knowledge" -> {
                 throwFilledFlask(player, stack, event.getHand());
                 event.setCanceled(true);
@@ -156,6 +162,10 @@ public final class MedicalGameEvents {
             return;
         }
         Player player = event.getEntity();
+        if (player instanceof ServerPlayer serverPlayer
+                && serverPlayer.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.ADVENTURE) {
+            return;
+        }
         ItemStack stack = event.getItemStack();
         var target = event.getTarget();
         if (target instanceof ZombieVillager zv && event.getLevel() instanceof ServerLevel level) {
@@ -204,11 +214,7 @@ public final class MedicalGameEvents {
 
     private static boolean clickedInteractableBlock(PlayerInteractEvent.RightClickBlock event) {
         BlockState state = event.getLevel().getBlockState(event.getPos());
-        if (state.isAir()) {
-            return false;
-        }
-        return state.useWithoutItem(event.getLevel(), event.getEntity(), event.getHitVec())
-                .consumesAction();
+        return SlimefunBlockInteraction.isInteractable(event.getLevel(), event.getPos(), state);
     }
 
     private static boolean splintAllowed(Player player) {
