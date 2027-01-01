@@ -16,7 +16,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -94,13 +97,11 @@ public final class CombatGameEvents {
             type = DamageType.FALL;
         } else if (source.is(DamageTypeTags.IS_FIRE)) {
             type = DamageType.FIRE;
-        } else if (direct instanceof Projectile projectile) {
+        } else if (direct instanceof Projectile) {
             type = DamageType.PROJECTILE;
-            projectileId = ProjectileSpawner.readTaggedId(projectile);
-        } else if (causing instanceof LivingEntity && !(causing instanceof Player)) {
+            projectileId = ProjectileSpawner.readTaggedId((Projectile) direct);
+        } else if (causing instanceof LivingEntity) {
             type = DamageType.ENTITY_ATTACK;
-        } else if (causing instanceof Player) {
-            type = DamageType.MELEE;
         }
 
         if (causing instanceof Player player) {
@@ -132,14 +133,26 @@ public final class CombatGameEvents {
 
         if (target instanceof Player player) {
             collectWornArmor(player).forEach(context::addWornArmor);
-            Optional<TalismanCombat.Activation> activation = TalismanCombat.tryActivate(
-                    context, collectTalismanIds(player), true, causing instanceof Player);
-            activation.ifPresent(act -> {
+            List<TalismanCombat.Activation> activations = TalismanCombat.tryActivateAll(
+                    context,
+                    collectTalismanIds(player),
+                    player,
+                    true,
+                    causing instanceof Player);
+            for (TalismanCombat.Activation act : activations) {
                 applyEffects(player, act.effects());
                 if (act.consumable()) {
                     consumeTalisman(player, act.talismanId());
                 }
-            });
+            }
+            if (type == DamageType.PROJECTILE
+                    && direct instanceof Projectile projectile
+                    && !(projectile instanceof ThrownTrident)
+                    && activations.stream()
+                            .anyMatch(a ->
+                                    "whirlwind_talisman".equals(a.talismanId().path()) && a.canceled())) {
+                returnProjectile(player, projectile);
+            }
         }
 
         boolean apply = Slimefun.api().combat().dispatchDamage(context);
@@ -149,6 +162,30 @@ public final class CombatGameEvents {
             return;
         }
         event.setAmount(context.amount());
+    }
+
+    /** Upstream whirlwind: spawn a copy of the projectile flying back at the defender. */
+    private static void returnProjectile(Player player, Projectile projectile) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        Vec3 direction = player.getLookAngle().scale(2.0);
+        var type = projectile.getType();
+        var returned = type.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+        if (returned == null) {
+            return;
+        }
+        returned.snapTo(
+                player.getX() + direction.x,
+                player.getEyeY() + direction.y,
+                player.getZ() + direction.z,
+                player.getYRot(),
+                player.getXRot());
+        if (returned instanceof Projectile returnedProjectile) {
+            returnedProjectile.setOwner(projectile.getOwner());
+            returnedProjectile.shoot(direction.x, direction.y, direction.z, (float) direction.length(), 1.0f);
+        }
+        level.addFreshEntity(returned);
     }
 
     public static void applyEffects(Player player, List<TalismanEffect> effects) {

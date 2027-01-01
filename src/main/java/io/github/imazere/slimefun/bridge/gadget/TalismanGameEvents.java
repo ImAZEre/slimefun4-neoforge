@@ -3,8 +3,11 @@ package io.github.imazere.slimefun.bridge.gadget;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,12 +44,15 @@ import io.github.imazere.slimefun.api.catalog.gameplay.TalismanProc;
 import io.github.imazere.slimefun.api.catalog.gameplay.TalismanSpec;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.combat.CombatGameEvents;
+import io.github.imazere.slimefun.bridge.world.SlimefunServerTasks;
 
 /**
  * Non-combat talisman procs: block break, sprint, XP, enchant (magician/wizard), entity kill.
  */
 @EventBusSubscriber(modid = Slimefun.MOD_ID)
 public final class TalismanGameEvents {
+    private static final Map<UUID, Boolean> WAS_SPRINTING = new WeakHashMap<>();
+
     private TalismanGameEvents() {}
 
     @SubscribeEvent
@@ -77,13 +83,15 @@ public final class TalismanGameEvents {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide() || !player.isSprinting()) {
+        if (player.level().isClientSide()) {
             return;
         }
-        if (player.tickCount % 20 != 0) {
-            return;
+        boolean sprinting = player.isSprinting();
+        boolean was = WAS_SPRINTING.getOrDefault(player.getUUID(), false);
+        WAS_SPRINTING.put(player.getUUID(), sprinting);
+        if (sprinting && !was) {
+            tryProc(player, TalismanSpec.Trigger.SPRINT);
         }
-        tryProc(player, TalismanSpec.Trigger.SPRINT);
     }
 
     @SubscribeEvent
@@ -119,11 +127,19 @@ public final class TalismanGameEvents {
         if (!tryProcId(player, "anvil_talisman", TalismanSpec.Trigger.BLOCK_BREAK)) {
             return;
         }
+        if (!(player.level() instanceof ServerLevel level)) {
+            return;
+        }
         ItemStack repaired = broken.copy();
         repaired.setDamageValue(0);
-        if (!player.getInventory().add(repaired)) {
-            player.drop(repaired, false, net.minecraft.util.Prediction.PREDICTED);
-        }
+        net.minecraft.world.InteractionHand hand = event.getHand();
+        SlimefunServerTasks.runAfterTicks(level, 1, () -> {
+            if (hand != null) {
+                player.setItemInHand(hand, repaired);
+            } else if (!player.getInventory().add(repaired)) {
+                player.drop(repaired, false, net.minecraft.util.Prediction.PREDICTED);
+            }
+        });
     }
 
     @SubscribeEvent
@@ -223,7 +239,10 @@ public final class TalismanGameEvents {
                     if (holder.isEmpty()) {
                         return false;
                     }
-                    if (enchanted.is(Items.BOOK) || enchanted.is(Items.ENCHANTED_BOOK)) {
+                    if (enchanted.is(Items.BOOK)) {
+                        return false;
+                    }
+                    if (enchanted.is(Items.ENCHANTED_BOOK)) {
                         return true;
                     }
                     return holder.get().value().canEnchant(enchanted);
@@ -261,7 +280,7 @@ public final class TalismanGameEvents {
 
     private static void tryProc(Player player, TalismanSpec.Trigger trigger) {
         Optional<TalismanProc.Activation> activation = TalismanProc.tryActivate(
-                trigger, CombatGameEvents.collectTalismanIds(player));
+                trigger, CombatGameEvents.collectTalismanIds(player), player);
         if (activation.isEmpty()) {
             return;
         }
@@ -279,7 +298,7 @@ public final class TalismanGameEvents {
         if (single.isEmpty()) {
             return false;
         }
-        Optional<TalismanProc.Activation> activation = TalismanProc.tryActivate(trigger, single);
+        Optional<TalismanProc.Activation> activation = TalismanProc.tryActivate(trigger, single, player);
         if (activation.isEmpty()) {
             return false;
         }

@@ -163,7 +163,7 @@ public final class WorldMachineActionHooks {
             for (net.minecraft.world.entity.animal.Animal animal :
                     level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box)) {
                 if (!animal.isBaby() && animal.canFallInLove() && !animal.isInLove()) {
-                    animal.setInLove(null);
+                    animal.setInLoveTime(600);
                     level.sendParticles(
                             net.minecraft.core.particles.ParticleTypes.HEART,
                             animal.getX(),

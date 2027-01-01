@@ -162,8 +162,7 @@ public final class MedicalGameEvents {
             return;
         }
         Player player = event.getEntity();
-        if (player instanceof ServerPlayer serverPlayer
-                && serverPlayer.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.ADVENTURE) {
+        if (player.isSpectator()) {
             return;
         }
         ItemStack stack = event.getItemStack();
@@ -177,7 +176,9 @@ public final class MedicalGameEvents {
                     net.minecraft.sounds.SoundSource.NEUTRAL,
                     1f,
                     1f);
-            stack.shrink(1);
+            if (!player.isCreative()) {
+                stack.shrink(1);
+            }
             player.sendSystemMessage(Component.literal("§aThe villager has been cured!"));
             event.setCanceled(true);
         } else if (isEntityPath(target, "zombified_piglin") && event.getLevel() instanceof ServerLevel level) {
@@ -188,7 +189,9 @@ public final class MedicalGameEvents {
                 piglin.setPos(target.getX(), target.getY(), target.getZ());
                 target.discard();
                 level.addFreshEntity(piglin);
-                stack.shrink(1);
+                if (!player.isCreative()) {
+                    stack.shrink(1);
+                }
                 player.sendSystemMessage(Component.literal("§aThe piglin has been cured!"));
                 event.setCanceled(true);
             }
@@ -283,9 +286,11 @@ public final class MedicalGameEvents {
 
     private static void startZombieVillagerConversion(ZombieVillager zv, Player player) {
         try {
-            var method = ZombieVillager.class.getDeclaredMethod("startConverting", java.util.UUID.class, int.class);
+            var method =
+                    ZombieVillager.class.getDeclaredMethod("startConverting", java.util.UUID.class, int.class);
             method.setAccessible(true);
             method.invoke(zv, player.getUUID(), 1);
+            return;
         } catch (ReflectiveOperationException ex) {
             try {
                 var starter = ZombieVillager.class.getDeclaredField("conversionStarter");

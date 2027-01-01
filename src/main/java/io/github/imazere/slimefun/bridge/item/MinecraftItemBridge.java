@@ -13,9 +13,11 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BottleItem;
 import net.minecraft.world.item.ExperienceBottleItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SnowballItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.Consumable;
@@ -132,9 +134,9 @@ public final class MinecraftItemBridge {
         if (prototype instanceof ExperienceBottleItem) {
             deferred = items.registerItem(id.path(), ExperienceBottleItem::new, Item.Properties::new);
         } else if (prototype == Items.GLASS_BOTTLE) {
-            deferred = items.registerItem(id.path(), Item::new, p -> p.stacksTo(8));
+            deferred = items.registerItem(id.path(), BottleItem::new, p -> p.stacksTo(8));
         } else if (prototype == Items.SNOWBALL) {
-            deferred = items.registerItem(id.path(), Item::new, p -> p.stacksTo(8));
+            deferred = items.registerItem(id.path(), SnowballItem::new, p -> p.stacksTo(8));
         } else {
             deferred = items.registerSimpleItem(id.path());
         }

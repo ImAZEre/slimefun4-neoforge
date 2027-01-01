@@ -36,6 +36,27 @@ class TalismanCombatTest {
     }
 
     @Test
+    void knightAndWarriorBothAttemptOnEntityAttack() {
+        DamageContext context = new DamageContext(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                null,
+                null,
+                DamageType.ENTITY_ATTACK,
+                8f);
+        var activations = TalismanCombat.tryActivateAll(
+                context,
+                List.of(
+                        SlimefunItemId.parse("slimefun:knight_talisman"),
+                        SlimefunItemId.parse("slimefun:warrior_talisman")),
+                null,
+                true,
+                false,
+                bound -> 0);
+        assertEquals(2, activations.size());
+    }
+
+    @Test
     void angelIgnoresMelee() {
         DamageContext context = new DamageContext(
                 UUID.randomUUID(),

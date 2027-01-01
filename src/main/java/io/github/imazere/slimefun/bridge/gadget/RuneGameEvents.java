@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -16,13 +16,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import io.github.imazere.slimefun.Slimefun;
+import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.bridge.world.SlimefunServerTasks;
@@ -56,19 +59,16 @@ public final class RuneGameEvents {
         }
         Player player = event.getPlayer();
         SlimefunServerTasks.runAfterTicks(
-                level,
-                20,
-                () -> activateDroppedRune(level, player, tossed, runeStack.copy(), enchant, soulbound));
+                level, 20, () -> beginRuneRitual(level, player, tossed, enchant, soulbound));
     }
 
-    private static void activateDroppedRune(
+    private static void beginRuneRitual(
             ServerLevel level,
             Player player,
             ItemEntity tossedRune,
-            ItemStack runeStack,
             boolean enchant,
             boolean soulbound) {
-        if (!tossedRune.isAlive() || runeStack.isEmpty()) {
+        if (!tossedRune.isAlive()) {
             return;
         }
         AABB box = tossedRune.getBoundingBox().inflate(RANGE);
@@ -82,35 +82,61 @@ public final class RuneGameEvents {
         if (item.isEmpty() || item.getCount() != 1) {
             if (soulbound) {
                 player.sendSystemMessage(Component.literal("§cThat item cannot be soulbound."));
+            } else {
+                player.sendSystemMessage(Component.literal("§cThat item cannot be enchanted."));
             }
             return;
         }
         if (slimefunPath(item).filter(p -> p.startsWith("ancient_rune_")).isPresent()) {
             return;
         }
-        if (enchant) {
-            if (!enchantRandom(player, item)) {
-                player.sendSystemMessage(Component.literal("§cThat item cannot be enchanted."));
-                return;
-            }
-        } else if (canApplySoulbound(item)) {
-            item.set(ModDataComponents.RUNE_SOULBOUND.get(), true);
-        } else {
+        if (soulbound && (targetEntity.hasPickUpDelay() || !canApplySoulbound(item))) {
             player.sendSystemMessage(Component.literal("§cThat item cannot be soulbound."));
             return;
         }
-        SlimefunServerTasks.runAfterTicks(level, 10, () -> {
-            if (!targetEntity.isAlive() || !tossedRune.isAlive()) {
+        ItemStack result = item.copy();
+        if (enchant) {
+            if (!enchantRandom(player, result)) {
+                player.sendSystemMessage(Component.literal("§cThat item cannot be enchanted."));
                 return;
             }
-            targetEntity.setItem(item);
-            ItemStack rune = tossedRune.getItem();
-            rune.shrink(1);
-            if (rune.isEmpty()) {
-                tossedRune.discard();
-            } else {
-                tossedRune.setItem(rune);
+        } else {
+            result.set(ModDataComponents.RUNE_SOULBOUND.get(), true);
+        }
+        Vec3 strike = tossedRune.position();
+        level.levelEvent(2002, tossedRune.blockPosition(), 0);
+        ItemStack runeBefore = tossedRune.getItem().copy();
+        SlimefunServerTasks.runAfterTicks(
+                level,
+                10,
+                () -> finishRuneRitual(level, player, tossedRune, targetEntity, runeBefore, result, enchant, soulbound, strike));
+    }
+
+    private static void finishRuneRitual(
+            ServerLevel level,
+            Player player,
+            ItemEntity tossedRune,
+            ItemEntity targetEntity,
+            ItemStack runeBefore,
+            ItemStack result,
+            boolean enchant,
+            boolean soulbound,
+            Vec3 strike) {
+        if (!tossedRune.isAlive()
+                || !targetEntity.isAlive()
+                || runeBefore.isEmpty()
+                || runeBefore.getCount() != 1
+                || targetEntity.getItem().getCount() != 1) {
+            if (soulbound) {
+                player.sendSystemMessage(Component.literal("§cThat item cannot be soulbound."));
+            } else if (enchant) {
+                player.sendSystemMessage(Component.literal("§cThat item cannot be enchanted."));
             }
+            return;
+        }
+        level.sendParticles(
+                ParticleTypes.ENCHANTED_HIT, strike.x, strike.y, strike.z, 1, 0, 0, 0, 0);
+        if (enchant) {
             level.playSound(
                     null,
                     targetEntity.blockPosition(),
@@ -118,7 +144,32 @@ public final class RuneGameEvents {
                     net.minecraft.sounds.SoundSource.PLAYERS,
                     1f,
                     1f);
-        });
+            player.sendSystemMessage(Component.literal("§aThe item has been enchanted."));
+        } else {
+            level.explode(
+                    null,
+                    level.damageSources().explosion(null, null),
+                    null,
+                    strike.x,
+                    strike.y,
+                    strike.z,
+                    0f,
+                    false,
+                    Level.ExplosionInteraction.NONE);
+            level.playSound(
+                    null,
+                    targetEntity.blockPosition(),
+                    net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE,
+                    net.minecraft.sounds.SoundSource.PLAYERS,
+                    1f,
+                    1f);
+            player.sendSystemMessage(Component.literal("§aThe item has been bound to your soul."));
+        }
+        targetEntity.discard();
+        tossedRune.discard();
+        ItemEntity dropped = new ItemEntity(level, strike.x, strike.y, strike.z, result);
+        dropped.setDefaultPickUpDelay();
+        level.addFreshEntity(dropped);
     }
 
     @SubscribeEvent
@@ -130,8 +181,7 @@ public final class RuneGameEvents {
         if (path.filter("ancient_rune_villagers"::equals).isEmpty()) {
             return;
         }
-        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer serverPlayer
-                && serverPlayer.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.ADVENTURE) {
+        if (event.getEntity().isSpectator()) {
             return;
         }
         String professionPath = villager.getVillagerData()
@@ -150,6 +200,16 @@ public final class RuneGameEvents {
                     .get(Identifier.parse("minecraft:none"))
                     .ifPresent(holder -> villager.setVillagerData(
                             villager.getVillagerData().withProfession(holder)));
+            serverLevel.sendParticles(
+                    ParticleTypes.HAPPY_VILLAGER,
+                    villager.getX(),
+                    villager.getY() + 1,
+                    villager.getZ(),
+                    12,
+                    0.5,
+                    0.5,
+                    0.5,
+                    0.0);
         }
         villager.setVillagerData(villager.getVillagerData().withLevel(1));
         villager.setVillagerXp(0);
@@ -178,6 +238,13 @@ public final class RuneGameEvents {
     private static boolean enchantRandom(Player player, ItemStack item) {
         if (!(player.level() instanceof ServerLevel level)) {
             return false;
+        }
+        Optional<SlimefunItemId> sfId = LogicalItemStackBridge.fromItemStack(item).slimefunId();
+        if (sfId.isPresent()) {
+            Optional<SlimefunItem> def = Slimefun.api().items().get(sfId.get());
+            if (def.isPresent() && !def.get().isEnchantable()) {
+                return false;
+            }
         }
         var lookup = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         List<net.minecraft.core.Holder<Enchantment>> applicable = new ArrayList<>();
