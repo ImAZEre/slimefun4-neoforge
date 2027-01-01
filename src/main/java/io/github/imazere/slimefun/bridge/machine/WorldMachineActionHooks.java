@@ -16,8 +16,11 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.SaplingBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -155,24 +158,26 @@ public final class WorldMachineActionHooks {
         }
         if (mode == GrowthAcceleratorLogic.Mode.AUTO_BREED) {
             AABB box = new AABB(center).inflate(radius, 2.0, radius);
-            for (net.minecraft.world.entity.animal.Animal animal :
-                    level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box)) {
+            java.util.List<net.minecraft.world.entity.animal.Animal> animals =
+                    level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box);
+            for (net.minecraft.world.entity.animal.Animal animal : animals) {
                 if (animal.isBaby() || animal.isInLove()) {
                     continue;
                 }
-                animal.setInLove(null);
-                return 1;
+                for (net.minecraft.world.entity.animal.Animal partner : animals) {
+                    if (partner != animal && animal.canMate(partner)) {
+                        animal.setInLove(null);
+                        return 1;
+                    }
+                }
             }
             return 0;
         }
         for (BlockPos pos : BlockPos.betweenClosed(
                 center.offset(-radius, -1, -radius), center.offset(radius, 2, radius))) {
             BlockState state = level.getBlockState(pos);
-            if (mode == GrowthAcceleratorLogic.Mode.CROP && state.getBlock() instanceof CropBlock crop) {
-                if (!crop.isMaxAge(state)) {
-                    level.setBlock(pos, crop.getStateForAge(Math.min(crop.getMaxAge(), crop.getAge(state) + 1)), Block.UPDATE_ALL);
-                    return 1;
-                }
+            if (mode == GrowthAcceleratorLogic.Mode.CROP && growCropAcceleratorBlock(level, pos, state)) {
+                return 1;
             } else if (mode == GrowthAcceleratorLogic.Mode.TREE
                     && state.getBlock() instanceof SaplingBlock sapling) {
                 sapling.advanceTree(level, pos, state, level.getRandom());
@@ -180,6 +185,45 @@ public final class WorldMachineActionHooks {
             }
         }
         return 0;
+    }
+
+    private static boolean growCropAcceleratorBlock(ServerLevel level, BlockPos pos, BlockState state) {
+        Block block = state.getBlock();
+        if (block instanceof CropBlock crop) {
+            if (!crop.isMaxAge(state)) {
+                level.setBlock(
+                        pos,
+                        crop.getStateForAge(Math.min(crop.getMaxAge(), crop.getAge(state) + 1)),
+                        Block.UPDATE_ALL);
+                return true;
+            }
+            return false;
+        }
+        if (block instanceof StemBlock) {
+            int age = state.getValue(StemBlock.AGE);
+            if (age < StemBlock.MAX_AGE) {
+                level.setBlock(pos, state.setValue(StemBlock.AGE, age + 1), Block.UPDATE_ALL);
+                return true;
+            }
+            return false;
+        }
+        if (block instanceof CocoaBlock) {
+            int age = state.getValue(CocoaBlock.AGE);
+            if (age < CocoaBlock.MAX_AGE) {
+                level.setBlock(pos, state.setValue(CocoaBlock.AGE, age + 1), Block.UPDATE_ALL);
+                return true;
+            }
+            return false;
+        }
+        if (block instanceof SweetBerryBushBlock) {
+            int age = state.getValue(SweetBerryBushBlock.AGE);
+            if (age < SweetBerryBushBlock.MAX_AGE) {
+                level.setBlock(pos, state.setValue(SweetBerryBushBlock.AGE, age + 1), Block.UPDATE_ALL);
+                return true;
+            }
+            return false;
+        }
+        return false;
     }
 
     public static long pumpWorldFluid(MachineLocation origin, io.github.imazere.slimefun.api.fluid.FluidTank tank) {

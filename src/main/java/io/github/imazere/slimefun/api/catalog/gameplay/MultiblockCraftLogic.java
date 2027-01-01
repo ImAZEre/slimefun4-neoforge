@@ -110,20 +110,11 @@ public final class MultiblockCraftLogic {
             Predicate<SlimefunRecipe> recipeFilter,
             List<LogicalItemStack> offered,
             Optional<SlimefunItemId> preferredResult) {
-        return craftFromOffered(recipes, type, recipeFilter, offered, 0L);
-    }
-
-    public static Optional<MultiblockInteraction.CraftOutcome> craftFromOffered(
-            RecipeRegistry recipes,
-            RecipeType type,
-            Predicate<SlimefunRecipe> recipeFilter,
-            List<LogicalItemStack> offered,
-            long stationKey) {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(offered, "offered");
         if (offered.size() == 9) {
-            Optional<SlimefunRecipe> crafted = recipes.findCraftingAtStation(type, offered, stationKey)
+            Optional<SlimefunRecipe> crafted = recipes.findCrafting(type, offered)
                     .filter(recipeFilter);
             if (crafted.isPresent()) {
                 return shapedOutcome(crafted.get());
@@ -256,15 +247,8 @@ public final class MultiblockCraftLogic {
             Predicate<SlimefunRecipe> recipeFilter,
             MultiblockInteraction interaction) {
         Objects.requireNonNull(interaction, "interaction");
-        long stationKey = interaction.matched().containerBlockPos()
-                .map(pos -> io.github.imazere.slimefun.api.recipe.CollidingShapedCraftPicker.keyFrom(pos))
-                .orElseGet(() -> io.github.imazere.slimefun.api.recipe.CollidingShapedCraftPicker.keyFrom(
-                        new io.github.imazere.slimefun.api.recipe.CollidingShapedCraftPicker.MatchedMultiblockOrigin(
-                                interaction.matched().originX(),
-                                interaction.matched().originY(),
-                                interaction.matched().originZ())));
         Optional<MultiblockInteraction.CraftOutcome> fromInv = craftFromOffered(
-                recipes, type, recipeFilter, interaction.inventoryOffer(), stationKey);
+                recipes, type, recipeFilter, interaction.inventoryOffer());
         if (fromInv.isPresent()) {
             interaction.acceptCraft(fromInv.get());
             return true;

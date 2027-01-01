@@ -92,13 +92,12 @@ public final class FoodGameEvents {
         String path = id.get().path();
 
         if (JUICE_POTIONS.contains(path)) {
-            finishJuice(entity, path);
+            applyJuiceEffects(entity, path);
             return;
         }
 
         if ("medicine".equals(path) && entity instanceof Player player) {
             applyMedicine(player);
-            returnBottle(entity);
             return;
         }
 

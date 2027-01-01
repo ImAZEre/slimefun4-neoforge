@@ -87,7 +87,12 @@ public final class ToolFxGameEvents {
         }
         BlockPos panned = event.getPos().immutable();
         serverLevel.playSound(
-                null, panned, net.minecraft.sounds.SoundEvents.GRAVEL_STEP, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 1f);
+                null,
+                panned,
+                state.getSoundType().getStepSound(),
+                net.minecraft.sounds.SoundSource.BLOCKS,
+                1f,
+                1f);
         serverLevel.destroyBlock(panned, false);
         ItemStack loot = panLoot(nether);
         net.minecraft.world.entity.item.ItemEntity dropped = new net.minecraft.world.entity.item.ItemEntity(

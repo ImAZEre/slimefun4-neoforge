@@ -243,7 +243,7 @@ public final class CoreMachineBehaviors {
         pack.addFluidPump(api, id("fluid_pump"), 512L, 32L, 10);
         pack.addGrowthAccelerator(api, id("auto_breeder"), 1024L, 60L, 10, 4, GrowthAcceleratorLogic.Mode.AUTO_BREED);
         pack.addGrowthAccelerator(api, id("animal_growth_accelerator"), 1024L, 14L, 10, 4, GrowthAcceleratorLogic.Mode.ANIMAL);
-        pack.addGrowthAccelerator(api, id("tree_growth_accelerator"), 1024L, 24L, 10, 4, GrowthAcceleratorLogic.Mode.TREE);
+        pack.addGrowthAccelerator(api, id("tree_growth_accelerator"), 1024L, 24L, 10, 9, GrowthAcceleratorLogic.Mode.TREE);
         pack.addGrowthAccelerator(api, id("crop_growth_accelerator"), 1024L, 25L, 4, 3, GrowthAcceleratorLogic.Mode.CROP);
         pack.addGrowthAccelerator(api, id("crop_growth_accelerator_2"), 1024L, 30L, 3, 5, GrowthAcceleratorLogic.Mode.CROP);
         pack.addEntityAssembler(

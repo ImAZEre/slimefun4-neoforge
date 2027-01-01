@@ -76,8 +76,13 @@ public final class MedicalGameEvents {
                 throwFilledFlask(player, stack, event.getHand());
                 event.setCanceled(true);
             }
+            case "heavy_cream" -> {
+                event.setCanceled(true);
+            }
             case "magic_sugar" -> {
-                stack.shrink(1);
+                if (!player.isCreative()) {
+                    stack.shrink(1);
+                }
                 player.addEffect(new MobEffectInstance(MobEffects.SPEED, 600, 3, true, true));
                 event.setCanceled(true);
             }
@@ -104,6 +109,14 @@ public final class MedicalGameEvents {
             if (state.is(Blocks.DISPENSER) || state.is(Blocks.ENCHANTING_TABLE)) {
                 return;
             }
+        }
+        if ("heavy_cream".equals(path.get()) && !clickedInteractableBlock(event)) {
+            event.setCanceled(true);
+            return;
+        }
+        if ("flask_of_knowledge".equals(path.get()) && clickedInteractableBlock(event)) {
+            event.setCanceled(true);
+            return;
         }
         if ("infernal_bonemeal".equals(path.get())) {
             BlockState state = event.getLevel().getBlockState(event.getPos());
@@ -185,6 +198,15 @@ public final class MedicalGameEvents {
             thrown.shootFromRotation(player, player.getXRot(), player.getYRot(), -20.0f, 0.7f, 1.0f);
         }
         level.addFreshEntity(projectile);
+    }
+
+    private static boolean clickedInteractableBlock(PlayerInteractEvent.RightClickBlock event) {
+        BlockState state = event.getLevel().getBlockState(event.getPos());
+        if (state.isAir()) {
+            return false;
+        }
+        return state.useWithoutItem(event.getLevel(), event.getEntity(), event.getHitVec())
+                .consumesAction();
     }
 
     private static boolean splintAllowed(Player player) {

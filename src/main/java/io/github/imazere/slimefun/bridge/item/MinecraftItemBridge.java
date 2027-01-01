@@ -15,7 +15,12 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ExperienceBottleItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PotionItem;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.component.Consumables;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.equipment.Equippable;
@@ -165,13 +170,16 @@ public final class MinecraftItemBridge {
     public synchronized MinecraftItemBinding bindPotionDrink(SlimefunItem item, FoodComponent food) {
         SlimefunItemId id = requireBindable(item);
         ensureUnbound(id);
-        FoodProperties foodProps =
-                new FoodProperties.Builder().nutrition(0).saturationModifier(0f).alwaysEdible().build();
-        Consumable consumable = Consumable.builder().consumeSeconds(food.consumeSeconds()).build();
+        Objects.requireNonNull(food, "food");
         DeferredItem<Item> deferred = items.registerItem(
                 id.path(),
-                net.minecraft.world.item.PotionItem::new,
-                p -> p.component(DataComponents.FOOD, foodProps).component(DataComponents.CONSUMABLE, consumable));
+                PotionItem::new,
+                p -> p.stacksTo(1)
+                        .component(
+                                DataComponents.POTION_CONTENTS,
+                                new PotionContents(Potions.WATER))
+                        .component(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK)
+                        .usingConvertsTo(Items.GLASS_BOTTLE));
         MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
         bindings.put(id, binding);
         return binding;
