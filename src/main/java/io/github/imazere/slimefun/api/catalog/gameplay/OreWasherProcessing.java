@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
+import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
@@ -68,13 +69,18 @@ public final class OreWasherProcessing {
 
     public static Optional<SlimefunRecipe> findMachineRecipe(
             RecipeRegistry recipes, RecipeType type, BlockMenu menu) {
+        return findMachineRecipe(recipes, type, menu, null);
+    }
+
+    public static Optional<SlimefunRecipe> findMachineRecipe(
+            RecipeRegistry recipes, RecipeType type, BlockMenu menu, MachineLocation station) {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(menu, "menu");
         if (menuHasOnlySiftedOre(menu)) {
             return Optional.of(randomSiftedWashRecipe(type));
         }
-        Optional<SlimefunRecipe> matched = MenuProcessing.findRecipe(recipes, type, menu);
+        Optional<SlimefunRecipe> matched = MenuProcessing.findRecipe(recipes, type, menu, station);
         if (matched.isPresent() && isSiftedOnlyWash(matched.get())) {
             return Optional.of(randomSiftedWashRecipe(type));
         }

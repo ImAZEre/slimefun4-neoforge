@@ -57,21 +57,22 @@ public final class FoodGameEvents {
             "rabbit_jerky",
             "fish_jerky");
 
+    /** Upstream English {@code messages.fortune-cookie} lines (gray {@code &7} prefix). */
     private static final List<String> FORTUNES = List.of(
-            "Help me, I am trapped in a Fortune Cookie Factory!",
-            "You will die tomorrow...     by a Creeper",
-            "At some point in your Life something bad will happen!!!",
-            "Next week you will notice that this is not the real world, you are in a computer game",
-            "This cookie will taste good in a few seconds",
-            "The last word you will hear is gonna be \"EXTERMINATE!!!\"",
-            "Whatever you do, do not hug a Creeper... I tried it. It feels good, but it's not worth it.",
-            "42. The answer is 42.",
-            "A Walshy a day will keep the troubles away.",
-            "Never dig straight down!",
-            "Tis but a flesh wound!",
-            "Always look on the bright side of life!",
-            "This one was actually a Biscuit and not a Cookie",
-            "Neon signs are LIT!");
+            "§7Help me, I am trapped in a Fortune Cookie Factory!",
+            "§7You will die tomorrow...     by a Creeper",
+            "§7At some point in your Life something bad will happen!!!",
+            "§7Next week you will notice that this is not the real world, you are in a computer game",
+            "§7This cookie will taste good in a few seconds",
+            "§7The last word you will hear is gonna be \"EXTERMINATE!!!\"",
+            "§7Whatever you do, do not hug a Creeper... I tried it. It feels good, but it's not worth it.",
+            "§742. The answer is 42.",
+            "§7A Walshy a day will keep the troubles away.",
+            "§7Never dig straight down!",
+            "§7Tis but a flesh wound!",
+            "§7Always look on the bright side of life!",
+            "§7This one was actually a Biscuit and not a Cookie",
+            "§7Neon signs are LIT!");
 
     private FoodGameEvents() {}
 
@@ -122,7 +123,7 @@ public final class FoodGameEvents {
             addSaturationBonus(player, 6.0f);
         } else if ("fortune_cookie".equals(path)) {
             String fortune = FORTUNES.get(ThreadLocalRandom.current().nextInt(FORTUNES.size()));
-            player.sendSystemMessage(Component.literal("§6[Fortune] §f" + fortune));
+            player.sendSystemMessage(Component.literal(fortune));
         } else if ("monster_jerky".equals(path)) {
             entity.removeEffect(MobEffects.HUNGER);
             applyEffect(entity, "minecraft:saturation", 5, 0);

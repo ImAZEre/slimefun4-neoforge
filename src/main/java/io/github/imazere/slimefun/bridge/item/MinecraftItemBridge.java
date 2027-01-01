@@ -159,6 +159,25 @@ public final class MinecraftItemBridge {
     }
 
     /**
+     * Binds a Slimefun drink modeled after {@link net.minecraft.world.item.Items#POTION}: fast
+     * consumable, nutrition 0, always edible (upstream juice / medicine).
+     */
+    public synchronized MinecraftItemBinding bindPotionDrink(SlimefunItem item, FoodComponent food) {
+        SlimefunItemId id = requireBindable(item);
+        ensureUnbound(id);
+        FoodProperties foodProps =
+                new FoodProperties.Builder().nutrition(0).saturationModifier(0f).alwaysEdible().build();
+        Consumable consumable = Consumable.builder().consumeSeconds(food.consumeSeconds()).build();
+        DeferredItem<Item> deferred = items.registerItem(
+                id.path(),
+                net.minecraft.world.item.PotionItem::new,
+                p -> p.component(DataComponents.FOOD, foodProps).component(DataComponents.CONSUMABLE, consumable));
+        MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);
+        bindings.put(id, binding);
+        return binding;
+    }
+
+    /**
      * Binds an already-registered Slimefun item to an equippable {@link Item}.
      */
     public synchronized MinecraftItemBinding bindArmor(SlimefunItem item, EquipmentSlot slot) {

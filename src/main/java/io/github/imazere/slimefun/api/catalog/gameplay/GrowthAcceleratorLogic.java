@@ -17,7 +17,9 @@ public final class GrowthAcceleratorLogic implements TickingMachine {
     public enum Mode {
         CROP,
         TREE,
-        ANIMAL
+        ANIMAL,
+        /** Upstream auto breeder: love mode on one adult, not baby aging. */
+        AUTO_BREED
     }
 
     @FunctionalInterface
@@ -90,7 +92,7 @@ public final class GrowthAcceleratorLogic implements TickingMachine {
     }
 
     private boolean hasAcceleratorFuel(BlockMenu liveMenu) {
-        String fuelPrefix = mode == Mode.ANIMAL ? "organic_food" : "fertilizer";
+        String fuelPrefix = mode == Mode.ANIMAL || mode == Mode.AUTO_BREED ? "organic_food" : "fertilizer";
         for (int slot : MenuProcessing.inputSlotIndices(liveMenu)) {
             var stack = liveMenu.get(slot);
             if (!stack.isEmpty()
@@ -107,7 +109,7 @@ public final class GrowthAcceleratorLogic implements TickingMachine {
         if (liveMenu == null || times <= 0) {
             return;
         }
-        String fuelPrefix = mode == Mode.ANIMAL ? "organic_food" : "fertilizer";
+        String fuelPrefix = mode == Mode.ANIMAL || mode == Mode.AUTO_BREED ? "organic_food" : "fertilizer";
         int remaining = times;
         for (int slot : MenuProcessing.inputSlotIndices(liveMenu)) {
             while (remaining > 0) {

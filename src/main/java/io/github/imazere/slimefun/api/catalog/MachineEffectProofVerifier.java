@@ -529,7 +529,7 @@ public final class MachineEffectProofVerifier {
     }
 
     private static boolean verifyAutoBreeder() {
-        return verifyGrowthAccelerator("auto_breeder", GrowthAcceleratorLogic.Mode.ANIMAL);
+        return verifyGrowthAccelerator("auto_breeder", GrowthAcceleratorLogic.Mode.AUTO_BREED);
     }
 
     private static boolean verifyAutoEnchanter(String path) {

@@ -106,21 +106,25 @@ public final class RecipeRegistry {
     public synchronized Optional<SlimefunRecipe> findCrafting(
             RecipeType type, List<LogicalItemStack> offered) {
         if (offered.size() == 9) {
-            Optional<SlimefunRecipe> only = Optional.empty();
-            for (SlimefunRecipe recipe : recipes) {
-                if (!recipe.type().equals(type) || recipe.ingredients().size() != 9) {
-                    continue;
-                }
-                if (!RecipeMatcher.matchesShaped(recipe, offered)) {
-                    continue;
-                }
-                if (only.isPresent()) {
-                    return Optional.empty();
-                }
-                only = Optional.of(recipe);
+            List<SlimefunRecipe> matches = findAllCrafting(type, offered);
+            if (matches.size() == 1) {
+                return Optional.of(matches.get(0));
             }
-            if (only.isPresent()) {
-                return only;
+            if (matches.size() > 1) {
+                return Optional.empty();
+            }
+        }
+        return findShapeless(type, offered);
+    }
+
+    /** Shaped match with per-station rotation when several recipes share the same grid. */
+    public synchronized Optional<SlimefunRecipe> findCraftingAtStation(
+            RecipeType type, List<LogicalItemStack> offered, long stationKey) {
+        if (offered.size() == 9) {
+            Optional<SlimefunRecipe> rotated =
+                    CollidingShapedCraftPicker.pick(stationKey, findAllCrafting(type, offered));
+            if (rotated.isPresent()) {
+                return rotated;
             }
         }
         return findShapeless(type, offered);

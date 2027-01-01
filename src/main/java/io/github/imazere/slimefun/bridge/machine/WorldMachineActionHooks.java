@@ -143,16 +143,27 @@ public final class WorldMachineActionHooks {
             return 0;
         }
         BlockPos center = blockPos(origin);
-        int count = 0;
         if (mode == GrowthAcceleratorLogic.Mode.ANIMAL) {
             AABB box = new AABB(center).inflate(radius);
             for (AgeableMob mob : level.getEntitiesOfClass(AgeableMob.class, box)) {
                 if (mob.isBaby()) {
-                    mob.ageUp(60);
-                    count++;
+                    mob.ageUp(2000);
+                    return 1;
                 }
             }
-            return count;
+            return 0;
+        }
+        if (mode == GrowthAcceleratorLogic.Mode.AUTO_BREED) {
+            AABB box = new AABB(center).inflate(radius, 2.0, radius);
+            for (net.minecraft.world.entity.animal.Animal animal :
+                    level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box)) {
+                if (animal.isBaby() || animal.isInLove()) {
+                    continue;
+                }
+                animal.setInLove(null);
+                return 1;
+            }
+            return 0;
         }
         for (BlockPos pos : BlockPos.betweenClosed(
                 center.offset(-radius, -1, -radius), center.offset(radius, 2, radius))) {
@@ -160,15 +171,15 @@ public final class WorldMachineActionHooks {
             if (mode == GrowthAcceleratorLogic.Mode.CROP && state.getBlock() instanceof CropBlock crop) {
                 if (!crop.isMaxAge(state)) {
                     level.setBlock(pos, crop.getStateForAge(Math.min(crop.getMaxAge(), crop.getAge(state) + 1)), Block.UPDATE_ALL);
-                    count++;
+                    return 1;
                 }
             } else if (mode == GrowthAcceleratorLogic.Mode.TREE
                     && state.getBlock() instanceof SaplingBlock sapling) {
                 sapling.advanceTree(level, pos, state, level.getRandom());
-                count++;
+                return 1;
             }
         }
-        return count;
+        return 0;
     }
 
     public static long pumpWorldFluid(MachineLocation origin, io.github.imazere.slimefun.api.fluid.FluidTank tank) {

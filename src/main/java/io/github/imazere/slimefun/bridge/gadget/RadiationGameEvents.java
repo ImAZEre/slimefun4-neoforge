@@ -75,8 +75,13 @@ public final class RadiationGameEvents {
         if (gain <= 0) {
             int current = EXPOSURE.getOrDefault(player.getUUID(), 0);
             if (current > 0) {
-                applySymptoms(player, current);
-                EXPOSURE.put(player.getUUID(), current - 1);
+                int remaining = current - 1;
+                if (remaining > 0) {
+                    EXPOSURE.put(player.getUUID(), remaining);
+                    applySymptoms(player, remaining);
+                } else {
+                    EXPOSURE.remove(player.getUUID());
+                }
             } else {
                 EXPOSURE.remove(player.getUUID());
             }
@@ -88,11 +93,13 @@ public final class RadiationGameEvents {
 
     private static void applySymptoms(Player player, int level) {
         if (level >= 100) {
-            player.addEffect(new MobEffectInstance(MobEffects.INSTANT_DAMAGE, 1, 48, true, true));
+            player.addEffect(new MobEffectInstance(MobEffects.INSTANT_DAMAGE, 1, 49, true, true));
         }
-        if (level >= 25) {
-            int witherAmp = level >= 75 ? 3 : 0;
-            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, witherAmp, true, true));
+        if (level >= 75) {
+            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 0, true, true));
+            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 3, true, true));
+        } else if (level >= 25) {
+            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 0, true, true));
         }
         if (level >= 50) {
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 4, true, true));

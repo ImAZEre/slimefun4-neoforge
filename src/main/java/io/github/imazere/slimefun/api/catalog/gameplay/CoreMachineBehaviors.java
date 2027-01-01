@@ -241,7 +241,7 @@ public final class CoreMachineBehaviors {
         pack.addProcessingConsumer(api, id("carbon_press_3"), 512L, 90L, 1, requireType(api, "slimefun:compressor"));
         pack.addProduceCollector(api, id("produce_collector"), 256L, 16L, 10, 2);
         pack.addFluidPump(api, id("fluid_pump"), 512L, 32L, 10);
-        pack.addGrowthAccelerator(api, id("auto_breeder"), 1024L, 60L, 10, 3, GrowthAcceleratorLogic.Mode.ANIMAL);
+        pack.addGrowthAccelerator(api, id("auto_breeder"), 1024L, 60L, 10, 4, GrowthAcceleratorLogic.Mode.AUTO_BREED);
         pack.addGrowthAccelerator(api, id("animal_growth_accelerator"), 1024L, 14L, 10, 4, GrowthAcceleratorLogic.Mode.ANIMAL);
         pack.addGrowthAccelerator(api, id("tree_growth_accelerator"), 1024L, 24L, 10, 4, GrowthAcceleratorLogic.Mode.TREE);
         pack.addGrowthAccelerator(api, id("crop_growth_accelerator"), 1024L, 25L, 4, 3, GrowthAcceleratorLogic.Mode.CROP);
@@ -974,7 +974,8 @@ public final class CoreMachineBehaviors {
                                 tpc,
                                 api.recipes(),
                                 type,
-                                () -> api.menus().get(ctx.location())))
+                                () -> api.menus().get(ctx.location()),
+                                ctx::location))
                         .build());
     }
 

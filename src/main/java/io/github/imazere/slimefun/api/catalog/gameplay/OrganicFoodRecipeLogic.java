@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import io.github.imazere.slimefun.api.inventory.BlockMenu;
+import io.github.imazere.slimefun.api.machine.MachineLocation;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.recipe.RecipeRegistry;
@@ -33,17 +34,24 @@ public final class OrganicFoodRecipeLogic {
 
   public static Optional<SlimefunRecipe> findMachineRecipe(
       RecipeRegistry recipes, RecipeType type, BlockMenu menu) {
+    return findMachineRecipe(recipes, type, menu, null);
+  }
+
+  public static Optional<SlimefunRecipe> findMachineRecipe(
+      RecipeRegistry recipes, RecipeType type, BlockMenu menu, MachineLocation station) {
     Objects.requireNonNull(recipes, "recipes");
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(menu, "menu");
      String typeId = type.id();
     if ("slimefun:food_fabricator".equals(typeId)) {
-      return resolveFabricator(recipes, type, menu).or(() -> MenuProcessing.findRecipe(recipes, type, menu));
+      return resolveFabricator(recipes, type, menu)
+          .or(() -> MenuProcessing.findRecipe(recipes, type, menu, station));
     }
     if ("slimefun:food_composter".equals(typeId)) {
-      return resolveComposter(recipes, type, menu).or(() -> MenuProcessing.findRecipe(recipes, type, menu));
+      return resolveComposter(recipes, type, menu)
+          .or(() -> MenuProcessing.findRecipe(recipes, type, menu, station));
     }
-    return MenuProcessing.findRecipe(recipes, type, menu);
+    return MenuProcessing.findRecipe(recipes, type, menu, station);
   }
 
   private static Optional<SlimefunRecipe> resolveFabricator(

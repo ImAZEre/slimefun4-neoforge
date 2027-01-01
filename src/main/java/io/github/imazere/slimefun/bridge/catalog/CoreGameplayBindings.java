@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Objects;
 import java.util.Set;
 
@@ -38,6 +39,21 @@ import net.minecraft.world.item.Items;
  * {@link MinecraftItemBridge#bindItem} (never re-registers into ItemRegistry).
  */
 public final class CoreGameplayBindings {
+    private static final Set<String> POTION_DRINK_PATHS = Set.of(
+            "apple_juice",
+            "carrot_juice",
+            "melon_juice",
+            "pumpkin_juice",
+            "sweet_berry_juice",
+            "glow_berry_juice",
+            "golden_apple_juice",
+            "christmas_milk",
+            "christmas_chocolate_milk",
+            "christmas_egg_nog",
+            "christmas_apple_cider",
+            "christmas_hot_chocolate",
+            "medicine");
+
     private final List<SlimefunItemId> boundMachines = new ArrayList<>();
     private final List<SlimefunItemId> boundBlocks = new ArrayList<>();
     private final List<SlimefunItemId> boundItems = new ArrayList<>();
@@ -265,7 +281,11 @@ public final class CoreGameplayBindings {
         io.github.imazere.slimefun.api.food.FoodComponent food = api.foods()
                 .get(id)
                 .orElseThrow(() -> new IllegalStateException("Missing food component: " + id));
-        bridge.bindFood(item, food);
+        if (POTION_DRINK_PATHS.contains(id.path())) {
+            bridge.bindPotionDrink(item, food);
+        } else {
+            bridge.bindFood(item, food);
+        }
         boundItems.add(id);
     }
 }

@@ -12,6 +12,8 @@ import io.github.imazere.slimefun.api.inventory.MenuSlotRole;
 import io.github.imazere.slimefun.api.inventory.MenuSlotSpec;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.api.recipe.RecipeIngredient;
+import io.github.imazere.slimefun.api.machine.MachineLocation;
+import io.github.imazere.slimefun.api.recipe.CollidingShapedCraftPicker;
 import io.github.imazere.slimefun.api.recipe.RecipeRegistry;
 import io.github.imazere.slimefun.api.recipe.RecipeType;
 import io.github.imazere.slimefun.api.recipe.SlimefunRecipe;
@@ -36,6 +38,17 @@ public final class MenuProcessing {
 
     public static Optional<SlimefunRecipe> findRecipe(
             RecipeRegistry recipes, RecipeType type, BlockMenu menu) {
+        return findRecipe(recipes, type, menu, 0L);
+    }
+
+    public static Optional<SlimefunRecipe> findRecipe(
+            RecipeRegistry recipes, RecipeType type, BlockMenu menu, MachineLocation station) {
+        long key = station == null ? 0L : CollidingShapedCraftPicker.keyFrom(station);
+        return findRecipe(recipes, type, menu, key);
+    }
+
+    public static Optional<SlimefunRecipe> findRecipe(
+            RecipeRegistry recipes, RecipeType type, BlockMenu menu, long stationKey) {
         Objects.requireNonNull(recipes, "recipes");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(menu, "menu");
@@ -45,10 +58,7 @@ public final class MenuProcessing {
             for (int i = 0; i < 9; i++) {
                 grid.add(menu.get(inputs.get(i)));
             }
-            Optional<SlimefunItemId> preferred = preferredOutputResult(menu);
-            Optional<SlimefunRecipe> shaped = preferred
-                    .flatMap(id -> recipes.findCrafting(type, grid, id))
-                    .or(() -> recipes.findCrafting(type, grid));
+            Optional<SlimefunRecipe> shaped = recipes.findCraftingAtStation(type, grid, stationKey);
             if (shaped.isPresent()) {
                 return shaped;
             }
@@ -316,19 +326,6 @@ public final class MenuProcessing {
 
     public static List<Integer> inputSlotIndices(BlockMenu menu) {
         return inputSlots(menu);
-    }
-
-    /** Output-slot slimefun item used to disambiguate colliding shaped crafts (auto crafters). */
-    public static Optional<SlimefunItemId> preferredOutputResult(BlockMenu menu) {
-        Objects.requireNonNull(menu, "menu");
-        for (int slot : extractSlots(menu)) {
-            LogicalItemStack stack = menu.get(slot);
-            Optional<SlimefunItemId> id = stack.slimefunId();
-            if (id.isPresent() && !stack.isEmpty()) {
-                return id;
-            }
-        }
-        return Optional.empty();
     }
 
     private static List<Integer> inputSlots(BlockMenu menu) {
