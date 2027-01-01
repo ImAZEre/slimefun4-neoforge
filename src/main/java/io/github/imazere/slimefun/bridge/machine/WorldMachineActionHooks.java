@@ -16,8 +16,10 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
@@ -219,6 +221,14 @@ public final class WorldMachineActionHooks {
             int age = state.getValue(SweetBerryBushBlock.AGE);
             if (age < SweetBerryBushBlock.MAX_AGE) {
                 level.setBlock(pos, state.setValue(SweetBerryBushBlock.AGE, age + 1), Block.UPDATE_ALL);
+                return true;
+            }
+            return false;
+        }
+        if (block instanceof NetherWartBlock) {
+            int age = state.getValue(NetherWartBlock.AGE);
+            if (age < NetherWartBlock.MAX_AGE) {
+                level.setBlock(pos, state.setValue(NetherWartBlock.AGE, age + 1), Block.UPDATE_ALL);
                 return true;
             }
             return false;

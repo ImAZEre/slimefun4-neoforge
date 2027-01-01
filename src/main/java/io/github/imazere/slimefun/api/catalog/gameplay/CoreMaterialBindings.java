@@ -187,6 +187,7 @@ public final class CoreMaterialBindings {
             "magic_lump_2",
             "magic_lump_3",
             "magic_sugar",
+            "magical_glass",
             "magical_book_cover",
             "magical_zombie_pills",
             "magnesium_dust",

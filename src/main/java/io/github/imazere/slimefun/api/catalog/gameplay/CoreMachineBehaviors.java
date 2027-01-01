@@ -245,7 +245,7 @@ public final class CoreMachineBehaviors {
         pack.addGrowthAccelerator(api, id("animal_growth_accelerator"), 1024L, 14L, 10, 4, GrowthAcceleratorLogic.Mode.ANIMAL);
         pack.addGrowthAccelerator(api, id("tree_growth_accelerator"), 1024L, 24L, 10, 9, GrowthAcceleratorLogic.Mode.TREE);
         pack.addGrowthAccelerator(api, id("crop_growth_accelerator"), 1024L, 25L, 4, 3, GrowthAcceleratorLogic.Mode.CROP);
-        pack.addGrowthAccelerator(api, id("crop_growth_accelerator_2"), 1024L, 30L, 3, 5, GrowthAcceleratorLogic.Mode.CROP);
+        pack.addGrowthAccelerator(api, id("crop_growth_accelerator_2"), 1024L, 30L, 3, 4, GrowthAcceleratorLogic.Mode.CROP);
         pack.addEntityAssembler(
                 api,
                 id("iron_golem_assembler"),

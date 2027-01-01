@@ -16,9 +16,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ExperienceBottleItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.PotionItem;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.sounds.SoundEvents;
@@ -171,13 +170,16 @@ public final class MinecraftItemBridge {
         SlimefunItemId id = requireBindable(item);
         ensureUnbound(id);
         Objects.requireNonNull(food, "food");
+        Component displayName = Component.literal(item.getDisplayName());
+        PotionDrinkProfiles.Profile profile = PotionDrinkProfiles.forPath(id.path())
+                .orElseThrow(() -> new IllegalStateException("Missing potion drink profile: " + id));
+        PotionContents contents =
+                new PotionContents(java.util.Optional.empty(), java.util.Optional.of(profile.customColorArgb()), java.util.List.of(), java.util.Optional.empty());
         DeferredItem<Item> deferred = items.registerItem(
                 id.path(),
-                PotionItem::new,
+                properties -> new SlimefunPotionDrinkItem(properties, displayName),
                 p -> p.stacksTo(1)
-                        .component(
-                                DataComponents.POTION_CONTENTS,
-                                new PotionContents(Potions.WATER))
+                        .component(DataComponents.POTION_CONTENTS, contents)
                         .component(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK)
                         .usingConvertsTo(Items.GLASS_BOTTLE));
         MinecraftItemBinding binding = MinecraftItemBinding.itemOnly(id, deferred);

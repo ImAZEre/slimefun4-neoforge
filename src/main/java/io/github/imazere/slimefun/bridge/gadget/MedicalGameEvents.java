@@ -18,7 +18,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -121,16 +121,18 @@ public final class MedicalGameEvents {
         if ("infernal_bonemeal".equals(path.get())) {
             BlockState state = event.getLevel().getBlockState(event.getPos());
             if (state.is(Blocks.NETHER_WART)) {
-                int age = state.getValue(CropBlock.AGE);
-                if (age >= CropBlock.MAX_AGE) {
+                int age = state.getValue(NetherWartBlock.AGE);
+                if (age >= NetherWartBlock.MAX_AGE) {
                     event.setCanceled(true);
                     return;
                 }
                 event.getLevel().setBlock(
                         event.getPos(),
-                        state.setValue(CropBlock.AGE, CropBlock.MAX_AGE),
+                        state.setValue(NetherWartBlock.AGE, NetherWartBlock.MAX_AGE),
                         2);
-                stack.shrink(1);
+                if (!player.isCreative()) {
+                    stack.shrink(1);
+                }
                 var level = event.getLevel();
                 level.playSound(
                         null,
