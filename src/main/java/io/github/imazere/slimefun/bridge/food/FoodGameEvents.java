@@ -103,10 +103,16 @@ public final class FoodGameEvents {
 
         FoodComponent component = food.get();
         if (entity instanceof Player player) {
-            FoodData data = player.getFoodData();
-            data.setFoodLevel(Mth.clamp(data.getFoodLevel() + component.nutrition(), 0, 20));
-            data.setSaturation(
-                    Mth.clamp(data.getSaturationLevel() + component.saturation(), 0.0F, data.getFoodLevel()));
+            if ("fortune_cookie".equals(path)) {
+                player.getFoodData().eat(2, 0.2f);
+            } else if ("diet_cookie".equals(path)) {
+                player.getFoodData().eat(2, 0.1f);
+            } else if (!MEAT_JERKY.contains(path) && !"monster_jerky".equals(path)) {
+                FoodData data = player.getFoodData();
+                data.setFoodLevel(Mth.clamp(data.getFoodLevel() + component.nutrition(), 0, 20));
+                data.setSaturation(
+                        Mth.clamp(data.getSaturationLevel() + component.saturation(), 0.0F, data.getFoodLevel()));
+            }
         }
 
         for (FoodEffect effect : component.effects()) {

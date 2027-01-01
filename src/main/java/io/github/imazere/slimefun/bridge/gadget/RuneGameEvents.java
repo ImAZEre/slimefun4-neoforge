@@ -56,13 +56,22 @@ public final class RuneGameEvents {
         }
         ItemEntity target = nearby.getFirst();
         ItemStack item = target.getItem();
-        if (item.isEmpty()) {
+        if (item.isEmpty() || item.getCount() != 1) {
+            if ("ancient_rune_soulbound".equals(runePath) && event.getPlayer() instanceof Player p) {
+                p.sendSystemMessage(Component.literal("§cThat item cannot be soulbound."));
+            }
             return;
         }
         if ("ancient_rune_enchantment".equals(runePath)) {
-            enchantRandom(player, item);
-        } else {
+            if (!enchantRandom(player, item)) {
+                player.sendSystemMessage(Component.literal("§cThat item cannot be enchanted."));
+                return;
+            }
+        } else if (canApplySoulbound(item)) {
             item.set(ModDataComponents.RUNE_SOULBOUND.get(), true);
+        } else {
+            player.sendSystemMessage(Component.literal("§cThat item cannot be soulbound."));
+            return;
         }
         runeStack.shrink(1);
         tossed.discard();
@@ -94,8 +103,7 @@ public final class RuneGameEvents {
                     .ifPresent(holder -> villager.setVillagerData(
                             villager.getVillagerData().withProfession(holder)));
         }
-        int level = villager.getVillagerData().level();
-        villager.setVillagerData(villager.getVillagerData().withLevel(Math.max(1, level)));
+        villager.setVillagerData(villager.getVillagerData().withLevel(1));
         villager.setVillagerXp(0);
         villager.getOffers().clear();
         event.getItemStack().shrink(1);
@@ -110,31 +118,30 @@ public final class RuneGameEvents {
             return;
         }
         String path = slimefunPath(event.getItemStack()).orElse("");
-        if ("blank_rune".equals(path) || path.startsWith("ancient_rune_")) {
-            if ("ancient_rune_enchantment".equals(path)
-                    || "ancient_rune_soulbound".equals(path)
-                    || "ancient_rune_villagers".equals(path)) {
-                player.sendSystemMessage(
-                        Component.literal("§7Drop the rune on an item, or use villagers rune on a villager."));
-            }
+        if ("ancient_rune_enchantment".equals(path)
+                || "ancient_rune_soulbound".equals(path)
+                || "ancient_rune_villagers".equals(path)) {
+            player.sendSystemMessage(
+                    Component.literal("§7Drop the rune on an item, or use villagers rune on a villager."));
             event.setCanceled(true);
         }
     }
 
-    private static void enchantRandom(Player player, ItemStack item) {
+    private static boolean enchantRandom(Player player, ItemStack item) {
         if (!(player.level() instanceof ServerLevel level)) {
-            return;
+            return false;
         }
         var lookup = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         var options = lookup.listElements().toList();
         if (options.isEmpty()) {
-            return;
+            return false;
         }
         var applicable = options.stream()
                 .filter(holder -> holder.value().canEnchant(item))
+                .filter(holder -> !holder.is(net.minecraft.tags.EnchantmentTags.CURSE))
                 .toList();
         if (applicable.isEmpty()) {
-            return;
+            return false;
         }
         var pick = applicable.get(player.getRandom().nextInt(applicable.size()));
         ItemEnchantments.Mutable mutable =
@@ -142,6 +149,18 @@ public final class RuneGameEvents {
         int enchantLevel = 1 + player.getRandom().nextInt(Math.max(1, pick.value().getMaxLevel()));
         mutable.set(pick, enchantLevel);
         EnchantmentHelper.setEnchantments(item, mutable.toImmutable());
+        return true;
+    }
+
+    private static boolean canApplySoulbound(ItemStack item) {
+        if (item.has(ModDataComponents.RUNE_SOULBOUND.get())) {
+            return false;
+        }
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(item).slimefunId();
+        if (id.isPresent() && id.get().path().startsWith("soulbound_")) {
+            return false;
+        }
+        return item.isDamageableItem() || !EnchantmentHelper.getEnchantmentsForCrafting(item).isEmpty();
     }
 
     private static Optional<String> slimefunPath(ItemStack stack) {

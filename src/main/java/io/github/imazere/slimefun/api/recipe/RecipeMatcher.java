@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import io.github.imazere.slimefun.api.inventory.LogicalItemStack;
+import io.github.imazere.slimefun.api.item.SlimefunItemId;
 
 /**
  * Matches offered stacks against recipe ingredients (shaped or shapeless).
@@ -114,5 +115,36 @@ public final class RecipeMatcher {
             }
         }
         return Optional.empty();
+    }
+
+    public static List<SlimefunRecipe> findAllCrafting(
+            Iterable<SlimefunRecipe> recipes, RecipeType type, List<LogicalItemStack> grid) {
+        Objects.requireNonNull(recipes, "recipes");
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(grid, "grid");
+        List<SlimefunRecipe> matches = new ArrayList<>();
+        if (grid.size() != 9) {
+            return matches;
+        }
+        for (SlimefunRecipe recipe : recipes) {
+            if (!recipe.type().equals(type) || recipe.ingredients().size() != 9) {
+                continue;
+            }
+            if (matchesShaped(recipe, grid)) {
+                matches.add(recipe);
+            }
+        }
+        return matches;
+    }
+
+    public static Optional<SlimefunRecipe> findCraftingForResult(
+            Iterable<SlimefunRecipe> recipes,
+            RecipeType type,
+            List<LogicalItemStack> grid,
+            SlimefunItemId result) {
+        Objects.requireNonNull(result, "result");
+        return findAllCrafting(recipes, type, grid).stream()
+                .filter(r -> r.result().equals(result))
+                .findFirst();
     }
 }

@@ -198,9 +198,9 @@ public final class CoreMachineBehaviors {
         pack.addProcessingConsumer(api, id("electric_gold_pan"), 128L, 1L, 10, requireType(api, "slimefun:gold_pan"));
         pack.addProcessingConsumer(api, id("electric_gold_pan_2"), 128L, 2L, 4, requireType(api, "slimefun:gold_pan"));
         pack.addProcessingConsumer(api, id("electric_gold_pan_3"), 512L, 7L, 1, requireType(api, "slimefun:gold_pan"));
-        pack.addProcessingConsumer(api, id("electric_dust_washer"), 128L, 3L, 10, requireType(api, "slimefun:ore_washer"));
-        pack.addProcessingConsumer(api, id("electric_dust_washer_2"), 128L, 5L, 5, requireType(api, "slimefun:ore_washer"));
-        pack.addProcessingConsumer(api, id("electric_dust_washer_3"), 512L, 15L, 1, requireType(api, "slimefun:ore_washer"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer"), 128L, 3L, 10, requireType(api, "slimefun:electric_dust_washer"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer_2"), 128L, 5L, 5, requireType(api, "slimefun:electric_dust_washer"));
+        pack.addProcessingConsumer(api, id("electric_dust_washer_3"), 512L, 15L, 1, requireType(api, "slimefun:electric_dust_washer"));
         pack.addProcessingConsumer(api, id("electric_ingot_pulverizer"), 512L, 7L, 10, RecipeType.GRIND_STONE);
         pack.addAutoEnchanter(api, id("auto_enchanter"), 128L, 9L, 10);
         pack.addAutoEnchanter(api, id("auto_enchanter_2"), 1024L, 24L, 5);

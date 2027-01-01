@@ -118,6 +118,28 @@ public final class RecipeRegistry {
         return findShapeless(type, offered);
     }
 
+    /** Prefer a shaped match that produces {@code resultId} when several share the same grid. */
+    public synchronized Optional<SlimefunRecipe> findCrafting(
+            RecipeType type, List<LogicalItemStack> offered, SlimefunItemId resultId) {
+        Objects.requireNonNull(resultId, "resultId");
+        if (offered.size() == 9) {
+            Optional<SlimefunRecipe> preferred =
+                    RecipeMatcher.findCraftingForResult(recipes, type, offered, resultId);
+            if (preferred.isPresent()) {
+                return preferred;
+            }
+        }
+        return findCrafting(type, offered);
+    }
+
+    public synchronized List<SlimefunRecipe> findAllCrafting(
+            RecipeType type, List<LogicalItemStack> offered) {
+        if (offered.size() != 9) {
+            return List.of();
+        }
+        return RecipeMatcher.findAllCrafting(recipes, type, offered);
+    }
+
     public synchronized void freeze() {
         frozen = true;
     }

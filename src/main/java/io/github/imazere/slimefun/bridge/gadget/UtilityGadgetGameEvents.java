@@ -124,6 +124,17 @@ public final class UtilityGadgetGameEvents {
     }
 
     private static void openGift(Player player, String path) {
+        if ("christmas_present".equals(path) && player.level() instanceof ServerLevel level) {
+            for (int i = 0; i < 3; i++) {
+                var rocket = new net.minecraft.world.entity.projectile.FireworkRocketEntity(
+                        level,
+                        player.getX(),
+                        player.getY() + 1.0,
+                        player.getZ(),
+                        new ItemStack(Items.FIREWORK_ROCKET));
+                level.addFreshEntity(rocket);
+            }
+        }
         if ("easter_egg".equals(path) && player.level() instanceof ServerLevel level) {
             for (int i = 0; i < 2; i++) {
                 var rocket = new net.minecraft.world.entity.projectile.FireworkRocketEntity(
@@ -140,10 +151,10 @@ public final class UtilityGadgetGameEvents {
                     case "christmas_present" -> rollChristmasGift();
                     default -> rollEasterGift();
                 };
-        if (!reward.isEmpty()) {
-            if (!player.getInventory().add(reward)) {
-                player.drop(reward, false, Prediction.PREDICTED);
-            }
+        if (!reward.isEmpty() && player.level() instanceof ServerLevel level) {
+            var drop = new net.minecraft.world.entity.item.ItemEntity(
+                    level, player.getX(), player.getY(), player.getZ(), reward.copy());
+            level.addFreshEntity(drop);
             player.sendSystemMessage(Component.literal("§aYou opened a gift!"));
         }
     }

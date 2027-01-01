@@ -36,6 +36,7 @@ public final class CoreFeatureSeeds {
         registerTypeIfAbsent(api, new RecipeType("slimefun", "compressor"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "food_composter"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "food_fabricator"));
+        registerTypeIfAbsent(api, new RecipeType("slimefun", "electric_dust_washer"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "freezer"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "geo_miner"));
         registerTypeIfAbsent(api, new RecipeType("slimefun", "gold_pan"));
@@ -904,37 +905,27 @@ public final class CoreFeatureSeeds {
     }
 
     private static void registerFoodComponents(SlimefunApi api) {
-        // Drink-style juices / holiday milks: edible with zero vanilla nutrition; effects in FoodGameEvents.
-        for (String drink : List.of(
-                "apple_juice",
-                "carrot_juice",
-                "melon_juice",
-                "pumpkin_juice",
-                "sweet_berry_juice",
-                "glow_berry_juice",
-                "golden_apple_juice",
-                "christmas_milk",
-                "christmas_hot_chocolate",
-                "christmas_chocolate_milk",
-                "christmas_egg_nog",
-                "christmas_apple_cider")) {
-            potionDrink(api, drink);
-        }
-        food(api, "fortune_cookie", 2, 0.2f);
-        for (String jerky : List.of(
-                "beef_jerky",
-                "pork_jerky",
-                "chicken_jerky",
-                "mutton_jerky",
-                "rabbit_jerky",
-                "fish_jerky",
-                "monster_jerky")) {
-            potionDrink(api, jerky);
-        }
+        food(api, "fortune_cookie", 0, 0f);
+        food(api, "medicine", 0, 0f);
+        bindVanillaEdible(api, "christmas_cookie", "minecraft:cookie", 2, 0.3f);
+        bindVanillaEdible(api, "christmas_cake", "minecraft:cake", 14, 0.2f);
+        bindVanillaEdible(api, "christmas_fruit_cake", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdible(api, "christmas_apple_pie", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdible(api, "christmas_caramel_apple", "minecraft:apple", 4, 0.3f);
+        bindVanillaEdible(api, "christmas_chocolate_apple", "minecraft:apple", 4, 0.3f);
+        bindVanillaEdible(api, "kelp_cookie", "minecraft:cookie", 2, 0.3f);
+        bindVanillaEdible(api, "carrot_pie", "minecraft:pumpkin_pie", 8, 0.3f);
+        bindVanillaEdible(api, "beef_jerky", "minecraft:cooked_beef", 8, 0.8f);
+        bindVanillaEdible(api, "pork_jerky", "minecraft:cooked_porkchop", 8, 0.8f);
+        bindVanillaEdible(api, "chicken_jerky", "minecraft:cooked_chicken", 6, 0.6f);
+        bindVanillaEdible(api, "mutton_jerky", "minecraft:cooked_mutton", 6, 0.8f);
+        bindVanillaEdible(api, "rabbit_jerky", "minecraft:cooked_rabbit", 5, 0.6f);
+        bindVanillaEdible(api, "fish_jerky", "minecraft:cooked_cod", 5, 0.6f);
+        bindVanillaEdible(api, "monster_jerky", "minecraft:rotten_flesh", 4, 0.3f);
         api.foods()
                 .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id("diet_cookie"))
-                        .nutrition(2)
-                        .saturation(0.1f)
+                        .nutrition(0)
+                        .saturation(0f)
                         .alwaysEdible(true)
                         .effect(io.github.imazere.slimefun.api.food.FoodEffect.of(
                                 "minecraft:levitation", 60, 1))
@@ -942,6 +933,16 @@ public final class CoreFeatureSeeds {
     }
 
     private static void food(SlimefunApi api, String path, int nutrition, float saturation) {
+        api.foods()
+                .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
+                        .nutrition(nutrition)
+                        .saturation(saturation)
+                        .alwaysEdible(true)
+                        .build());
+    }
+
+    private static void bindVanillaEdible(
+            SlimefunApi api, String path, String unusedPrototype, int nutrition, float saturation) {
         api.foods()
                 .register(io.github.imazere.slimefun.api.food.FoodComponent.builder(id(path))
                         .nutrition(nutrition)

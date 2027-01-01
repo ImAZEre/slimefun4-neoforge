@@ -135,7 +135,6 @@ public final class CoreGameplayBindings {
             "ancient_pedestal",
             "gold_24k_block",
             "hardened_glass",
-            "magical_glass",
             "rainbow_clay",
             "rainbow_clay_halloween",
             "rainbow_clay_valentine",

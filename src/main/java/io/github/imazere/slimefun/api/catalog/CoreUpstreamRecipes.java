@@ -1491,7 +1491,13 @@ public final class CoreUpstreamRecipes {
         api.recipes().register(SlimefunRecipe.ofYield(id("carrot_pie"), 2,  RecipeType.ENHANCED_CRAFTING_TABLE,
                 RecipeIngredient.ofVanilla("minecraft:sugar"),
                 RecipeIngredient.ofVanilla("minecraft:carrot"),
-                RecipeIngredient.ofVanilla("minecraft:egg")));
+                RecipeIngredient.ofVanilla("minecraft:egg"),
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT,
+                RecipeIngredient.EMPTY_SLOT));
         api.recipes().register(SlimefunRecipe.ofIngredients(id("chain"), RecipeType.ENHANCED_CRAFTING_TABLE,
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT,
@@ -1538,7 +1544,7 @@ public final class CoreUpstreamRecipes {
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT,
                 RecipeIngredient.EMPTY_SLOT));
-        api.recipes().register(SlimefunRecipe.ofYield(id("easter_apple_pie"), 2, RecipeType.ENHANCED_CRAFTING_TABLE,
+        api.recipes().register(SlimefunRecipe.ofYield(id("easter_apple_pie"), 2, RecipeType.MAGIC_WORKBENCH,
                 RecipeIngredient.ofVanilla("minecraft:sugar"),
                 RecipeIngredient.ofVanilla("minecraft:apple"),
                 RecipeIngredient.ofVanilla("minecraft:egg"),
@@ -4306,6 +4312,9 @@ public final class CoreUpstreamRecipes {
         api.recipes().register(SlimefunRecipe.ofYield(id("fertilizer_wheat"), 2, requireType(api, "slimefun:food_composter"),
                 RecipeIngredient.ofSlimefun(id("organic_food_wheat"))));
         api.recipes().register(SlimefunRecipe.ofYield(id("fertilizer"), 2, requireType(api, "slimefun:food_composter"),
+                RecipeIngredient.ofSlimefun(id("organic_food"))));
+        api.recipes().register(SlimefunRecipe.ofYield(id("organic_food"), 2, requireType(api, "slimefun:food_composter"),
+                RecipeIngredient.ofSlimefun(id("organic_food_wheat")),
                 RecipeIngredient.ofSlimefun(id("organic_food_wheat"))));
         api.recipes().register(SlimefunRecipe.ofYield(id("fertilizer_apple"), 2,  requireType(api, "slimefun:food_composter"),
                 RecipeIngredient.ofSlimefun(id("organic_food_apple"))));
@@ -4328,9 +4337,6 @@ public final class CoreUpstreamRecipes {
         api.recipes().register(SlimefunRecipe.ofYield(id("fertilizer_sweet_berries"), 2,  requireType(api, "slimefun:food_composter"),
                 RecipeIngredient.ofSlimefun(id("organic_food_sweet_berries"))));
         api.recipes().register(SlimefunRecipe.ofYield(id("organic_food_wheat"), 2, requireType(api, "slimefun:food_fabricator"),
-                RecipeIngredient.ofSlimefun(id("can")),
-                RecipeIngredient.ofVanilla("minecraft:wheat")));
-        api.recipes().register(SlimefunRecipe.ofYield(id("organic_food"), 2, requireType(api, "slimefun:food_fabricator"),
                 RecipeIngredient.ofSlimefun(id("can")),
                 RecipeIngredient.ofVanilla("minecraft:wheat")));
         api.recipes().register(SlimefunRecipe.ofYield(id("organic_food_apple"), 2,  requireType(api, "slimefun:food_fabricator"),

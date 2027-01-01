@@ -35,6 +35,21 @@ public final class ToolFxGameEvents {
     private ToolFxGameEvents() {}
 
     @SubscribeEvent
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        Optional<SlimefunItemId> id = LogicalItemStackBridge.fromItemStack(stack).slimefunId();
+        if (id.isEmpty() || (!GOLD_PAN.equals(id.get()) && !NETHER_GOLD_PAN.equals(id.get()))) {
+            return;
+        }
+        if (!(event.getTarget() instanceof net.minecraft.world.entity.decoration.ItemFrame)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         Level level = event.getLevel();
         if (level.isClientSide()) {
@@ -63,10 +78,16 @@ public final class ToolFxGameEvents {
         if (nether ? !soul : !gravel) {
             return false;
         }
+        Player player = event.getEntity();
+        if (!player.mayBuild()) {
+            return false;
+        }
         if (!(level instanceof ServerLevel serverLevel)) {
             return false;
         }
         BlockPos panned = event.getPos().immutable();
+        serverLevel.playSound(
+                null, panned, net.minecraft.sounds.SoundEvents.GRAVEL_STEP, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 1f);
         serverLevel.destroyBlock(panned, false);
         ItemStack loot = panLoot(nether);
         net.minecraft.world.entity.item.ItemEntity dropped = new net.minecraft.world.entity.item.ItemEntity(

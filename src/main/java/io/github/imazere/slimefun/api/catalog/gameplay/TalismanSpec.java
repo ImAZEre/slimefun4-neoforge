@@ -103,16 +103,10 @@ public final class TalismanSpec {
         register("miner_talisman", false, false, 20, List.of(), Trigger.BLOCK_BREAK);
         register("farmer_talisman", false, false, 20, List.of(), Trigger.CROP_HARVEST);
         register("hunter_talisman", false, false, 20, List.of(), Trigger.ENTITY_KILL);
-        register("magician_talisman", false, false, 100, List.of(), Trigger.ENCHANT);
+        register("magician_talisman", false, false, 80, List.of(), Trigger.ENCHANT);
         register("wizard_talisman", false, false, 60, List.of(), Trigger.ENCHANT);
         register("wise_talisman", false, false, 20, List.of(), Trigger.EXP_GAIN);
-        register(
-                "common_talisman",
-                false,
-                false,
-                30,
-                List.of(effect("minecraft:resistance", 600, 0)),
-                Trigger.INCOMING_DAMAGE);
+        register("common_talisman", false, false, 1, List.of(), Trigger.BLOCK_BREAK);
         register(
                 "ender_talisman",
                 false,

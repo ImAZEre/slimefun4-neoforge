@@ -34,7 +34,27 @@ public final class MultiblockCraftLogic {
             Map.entry("minecraft:mangrove_log", "minecraft:mangrove_planks"),
             Map.entry("minecraft:cherry_log", "minecraft:cherry_planks"),
             Map.entry("minecraft:crimson_stem", "minecraft:crimson_planks"),
-            Map.entry("minecraft:warped_stem", "minecraft:warped_planks"));
+            Map.entry("minecraft:warped_stem", "minecraft:warped_planks"),
+            Map.entry("minecraft:stripped_oak_log", "minecraft:oak_planks"),
+            Map.entry("minecraft:stripped_spruce_log", "minecraft:spruce_planks"),
+            Map.entry("minecraft:stripped_birch_log", "minecraft:birch_planks"),
+            Map.entry("minecraft:stripped_jungle_log", "minecraft:jungle_planks"),
+            Map.entry("minecraft:stripped_acacia_log", "minecraft:acacia_planks"),
+            Map.entry("minecraft:stripped_dark_oak_log", "minecraft:dark_oak_planks"),
+            Map.entry("minecraft:stripped_mangrove_log", "minecraft:mangrove_planks"),
+            Map.entry("minecraft:stripped_cherry_log", "minecraft:cherry_planks"),
+            Map.entry("minecraft:stripped_crimson_stem", "minecraft:crimson_planks"),
+            Map.entry("minecraft:stripped_warped_stem", "minecraft:warped_planks"),
+            Map.entry("minecraft:oak_wood", "minecraft:oak_planks"),
+            Map.entry("minecraft:spruce_wood", "minecraft:spruce_planks"),
+            Map.entry("minecraft:birch_wood", "minecraft:birch_planks"),
+            Map.entry("minecraft:jungle_wood", "minecraft:jungle_planks"),
+            Map.entry("minecraft:acacia_wood", "minecraft:acacia_planks"),
+            Map.entry("minecraft:dark_oak_wood", "minecraft:dark_oak_planks"),
+            Map.entry("minecraft:mangrove_wood", "minecraft:mangrove_planks"),
+            Map.entry("minecraft:cherry_wood", "minecraft:cherry_planks"),
+            Map.entry("minecraft:crimson_hyphae", "minecraft:crimson_planks"),
+            Map.entry("minecraft:warped_hyphae", "minecraft:warped_planks"));
 
     private MultiblockCraftLogic() {}
 
@@ -170,21 +190,31 @@ public final class MultiblockCraftLogic {
             if (held.isEmpty() || held.count() < 1) {
                 return false;
             }
-            Optional<String> logId = held.vanillaItemId();
-            if (logId.isEmpty()) {
+            Optional<String> itemId = held.vanillaItemId();
+            if (itemId.isEmpty()) {
                 return false;
             }
-            String planks = LOG_TO_PLANKS.get(logId.get());
-            if (planks == null) {
-                return false;
+            String id = itemId.get();
+            String planks = LOG_TO_PLANKS.get(id);
+            if (planks != null) {
+                interaction.acceptCraft(new MultiblockInteraction.CraftOutcome(
+                        TABLE_SAW,
+                        1,
+                        8,
+                        List.of(),
+                        Optional.of(LogicalItemStack.ofVanilla(planks, 8))));
+                return true;
             }
-            interaction.acceptCraft(new MultiblockInteraction.CraftOutcome(
-                    TABLE_SAW,
-                    1,
-                    8,
-                    List.of(),
-                    Optional.of(LogicalItemStack.ofVanilla(planks, 8))));
-            return true;
+            if (id.endsWith("_planks")) {
+                interaction.acceptCraft(new MultiblockInteraction.CraftOutcome(
+                        TABLE_SAW,
+                        1,
+                        4,
+                        List.of(),
+                        Optional.of(LogicalItemStack.ofVanilla("minecraft:stick", 4))));
+                return true;
+            }
+            return false;
         };
     }
 

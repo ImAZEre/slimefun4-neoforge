@@ -28,7 +28,7 @@ import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 public final class RadiationGameEvents {
     private static final Map<UUID, Integer> EXPOSURE = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> GRACE_UNTIL_TICK = new ConcurrentHashMap<>();
-    private static final int GRACE_TICKS = 200;
+    private static final int GRACE_TICKS = 300;
     private static final Set<String> HAZMAT = Set.of(
             "scuba_helmet", "hazmat_chestplate", "hazmat_leggings", "rubber_boots");
 
@@ -51,7 +51,10 @@ public final class RadiationGameEvents {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide() || player.tickCount % 20 != 0) {
+        if (player.level().isClientSide()
+                || player.isCreative()
+                || player.isSpectator()
+                || player.tickCount % 20 != 0) {
             return;
         }
         long now = player.level().getGameTime();
@@ -65,7 +68,12 @@ public final class RadiationGameEvents {
         }
         int gain = exposureGain(player);
         if (gain <= 0) {
-            EXPOSURE.remove(player.getUUID());
+            int current = EXPOSURE.getOrDefault(player.getUUID(), 0);
+            if (current > 0) {
+                EXPOSURE.put(player.getUUID(), current - 1);
+            } else {
+                EXPOSURE.remove(player.getUUID());
+            }
             return;
         }
         int level = EXPOSURE.merge(player.getUUID(), gain, Integer::sum);
@@ -74,18 +82,18 @@ public final class RadiationGameEvents {
 
     private static void applySymptoms(Player player, int level) {
         if (level >= 100) {
-            player.hurt(player.damageSources().magic(), 6.0f);
+            player.hurt(player.damageSources().magic(), 49.0f);
         }
         if (level >= 75) {
-            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 2, true, true));
+            player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 3, true, true));
         } else if (level >= 25) {
             player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 0, true, true));
         }
         if (level >= 50) {
-            player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0, true, true));
+            player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 4, true, true));
         }
         if (level >= 10) {
-            player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 0, true, true));
+            player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 3, true, true));
         }
     }
 
@@ -111,14 +119,16 @@ public final class RadiationGameEvents {
         }
         return switch (id.get().path()) {
             case "tiny_uranium" -> 1;
-            case "small_uranium" -> 3;
-            case "uranium" -> 6;
-            case "blistering_ingot" -> 4;
-            case "blistering_ingot_2" -> 6;
-            case "blistering_ingot_3" -> 8;
-            case "boosted_uranium" -> 7;
-            case "neptunium", "plutonium" -> 10;
-            case "enriched_nether_ice", "nether_ice" -> 2;
+            case "small_uranium" -> 2;
+            case "uranium" -> 3;
+            case "blistering_ingot" -> 3;
+            case "blistering_ingot_2" -> 5;
+            case "blistering_ingot_3" -> 5;
+            case "boosted_uranium" -> 5;
+            case "neptunium" -> 3;
+            case "plutonium" -> 5;
+            case "nether_ice" -> 2;
+            case "enriched_nether_ice" -> 5;
             default -> 0;
         };
     }

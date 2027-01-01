@@ -79,8 +79,9 @@ public final class ProcessingConsumerLogic implements TickingMachine {
         if (live.isEmpty()) {
             return 1;
         }
-        Optional<SlimefunRecipe> recipe =
-                OreWasherProcessing.findMachineRecipe(recipes, recipeType, live.get());
+        Optional<SlimefunRecipe> recipe = OrganicFoodRecipeLogic.findMachineRecipe(
+                        recipes, recipeType, live.get())
+                .or(() -> OreWasherProcessing.findMachineRecipe(recipes, recipeType, live.get()));
         if (recipe.isPresent()
                 && MenuProcessing.consumeAndProduce(live.get(), recipe.get(), recipe.get().resultCount())) {
             crafted++;
