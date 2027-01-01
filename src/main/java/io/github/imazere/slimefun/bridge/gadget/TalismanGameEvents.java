@@ -26,6 +26,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -118,13 +119,14 @@ public final class TalismanGameEvents {
     }
 
     @SubscribeEvent
-    public static void onXpChange(PlayerXpEvent.XpChange event) {
+    public static void onPickupXp(PlayerXpEvent.PickupXp event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide() || event.getAmount() <= 0) {
+        if (player.level().isClientSide()) {
             return;
         }
         if (tryProcId(player, "wise_talisman", TalismanSpec.Trigger.EXP_GAIN)) {
-            event.setAmount(event.getAmount() * 2);
+            var orb = event.getOrb();
+            orb.setValue(orb.getValue() * 2);
         }
     }
 
@@ -147,7 +149,8 @@ public final class TalismanGameEvents {
         ItemStack repaired = broken.copy();
         repaired.setDamageValue(0);
         net.minecraft.world.InteractionHand hand = event.getHand();
-        SlimefunServerTasks.runAfterTicks(level, 1, () -> restoreRepairedItem(player, broken, repaired, hand));
+        int restoreSlot = resolveBrokenInventorySlot(player, broken, hand);
+        SlimefunServerTasks.runAfterTicks(level, 1, () -> restoreRepairedItem(player, repaired, restoreSlot, hand));
     }
 
     @SubscribeEvent
@@ -163,7 +166,7 @@ public final class TalismanGameEvents {
                 TalismanProc.tryActivate(TalismanSpec.Trigger.ENCHANT, carried);
         if (magician.isPresent()
                 && "magician_talisman".equals(magician.get().talismanId().path())) {
-            applyMagicianExtra(player, enchanted);
+            applyMagicianExtra(player, enchanted, event.getEnchantments());
             if (magician.get().consumable()) {
                 CombatGameEvents.consumeTalisman(player, magician.get().talismanId());
             }
@@ -238,15 +241,26 @@ public final class TalismanGameEvents {
         }
     }
 
-    private static void applyMagicianExtra(Player player, ItemStack enchanted) {
+    private static void applyMagicianExtra(
+            Player player, ItemStack enchanted, List<EnchantmentInstance> appliedThisEnchant) {
         Set<String> existing = new HashSet<>();
+        List<Holder<Enchantment>> existingHolders = new ArrayList<>();
         ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(enchanted);
-        enchants
-                .keySet()
-                .forEach(holder -> existing.add(holder.unwrapKey()
-                        .map(ResourceKey::identifier)
-                        .map(Object::toString)
-                        .orElse("")));
+        enchants.keySet().forEach(holder -> {
+            existingHolders.add(holder);
+            existing.add(holder.unwrapKey()
+                    .map(ResourceKey::identifier)
+                    .map(Object::toString)
+                    .orElse(""));
+        });
+        for (EnchantmentInstance instance : appliedThisEnchant) {
+            Holder<Enchantment> holder = instance.enchantment();
+            existingHolders.add(holder);
+            holder.unwrapKey()
+                    .map(ResourceKey::identifier)
+                    .map(Object::toString)
+                    .ifPresent(existing::add);
+        }
         List<MagicianEnchantLogic.EnchantPick> candidates = new ArrayList<>();
         var lookup = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         lookup.listElements().forEach(ref -> {
@@ -265,6 +279,11 @@ public final class TalismanGameEvents {
                                     Registries.ENCHANTMENT, Identifier.parse(candidate.enchantId())));
                     if (holder.isEmpty()) {
                         return false;
+                    }
+                    for (Holder<Enchantment> existingHolder : existingHolders) {
+                        if (!Enchantment.areCompatible(existingHolder, holder.get())) {
+                            return false;
+                        }
                     }
                     if (enchanted.is(Items.BOOK)) {
                         return false;
@@ -294,9 +313,14 @@ public final class TalismanGameEvents {
                 map.put(id, entry.getIntValue());
             }
         });
-        boolean allowFortune = true;
-        java.util.Map<String, Integer> boosted = MagicianEnchantLogic.applyWizardBoost(map, allowFortune);
         var lookup = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        boolean allowFortune = !map.containsKey("minecraft:silk_touch");
+        if (allowFortune) {
+            allowFortune = lookup.get(Enchantments.FORTUNE)
+                    .map(h -> h.value().canEnchant(enchanted))
+                    .orElse(false);
+        }
+        java.util.Map<String, Integer> boosted = MagicianEnchantLogic.applyWizardBoost(map, allowFortune);
         ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         for (var entry : boosted.entrySet()) {
             lookup.get(ResourceKey.create(Registries.ENCHANTMENT, Identifier.parse(entry.getKey())))
@@ -369,25 +393,54 @@ public final class TalismanGameEvents {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         int amount = random.nextInt(fortuneLevel + 2) - 1;
         amount = Math.max(amount, 1);
-        if (block == net.minecraft.world.level.block.Blocks.LAPIS_ORE
-                || block == net.minecraft.world.level.block.Blocks.DEEPSLATE_LAPIS_ORE) {
+        if (block == net.minecraft.world.level.block.Blocks.LAPIS_ORE) {
             return (4 + random.nextInt(5)) * (amount + 1);
         }
         return amount + 1;
     }
 
+    private static int resolveBrokenInventorySlot(
+            Player player, ItemStack broken, net.minecraft.world.InteractionHand hand) {
+        if (hand == net.minecraft.world.InteractionHand.MAIN_HAND) {
+            return player.getInventory().getSelectedSlot();
+        }
+        if (hand == net.minecraft.world.InteractionHand.OFF_HAND) {
+            return 40;
+        }
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (ItemStack.isSameItem(broken, player.getInventory().getItem(slot))) {
+                return slot;
+            }
+        }
+        var equippable = broken.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+        if (equippable != null) {
+            return armorInventoryIndex(equippable.slot());
+        }
+        return -1;
+    }
+
+    private static int armorInventoryIndex(EquipmentSlot slot) {
+        return switch (slot) {
+            case FEET -> 36;
+            case LEGS -> 37;
+            case CHEST -> 38;
+            case HEAD -> 39;
+            default -> -1;
+        };
+    }
+
     private static void restoreRepairedItem(
-            Player player, ItemStack broken, ItemStack repaired, net.minecraft.world.InteractionHand hand) {
+            Player player,
+            ItemStack repaired,
+            int restoreSlot,
+            net.minecraft.world.InteractionHand hand) {
+        if (restoreSlot >= 0 && restoreSlot < player.getInventory().getContainerSize()) {
+            player.getInventory().setItem(restoreSlot, repaired);
+            return;
+        }
         if (hand != null) {
             player.setItemInHand(hand, repaired);
             return;
-        }
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack inSlot = player.getItemBySlot(slot);
-            if (ItemStack.isSameItemSameComponents(broken, inSlot)) {
-                player.setItemSlot(slot, repaired);
-                return;
-            }
         }
         if (!player.getInventory().add(repaired)) {
             player.drop(repaired, false, net.minecraft.util.Prediction.PREDICTED);

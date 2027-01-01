@@ -29,6 +29,7 @@ import io.github.imazere.slimefun.api.item.SlimefunItem;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.bridge.world.SlimefunLightning;
+import io.github.imazere.slimefun.bridge.world.SlimefunProtectionManager;
 import io.github.imazere.slimefun.bridge.world.SlimefunServerTasks;
 import io.github.imazere.slimefun.registry.ModDataComponents;
 
@@ -182,7 +183,8 @@ public final class RuneGameEvents {
         if (path.filter("ancient_rune_villagers"::equals).isEmpty()) {
             return;
         }
-        if (event.getEntity().isSpectator()) {
+        if (!SlimefunProtectionManager.hasPermission(
+                event.getEntity(), villager, SlimefunProtectionManager.Interaction.INTERACT_ENTITY)) {
             return;
         }
         String professionPath = villager.getVillagerData()
@@ -232,7 +234,9 @@ public final class RuneGameEvents {
         villager.setVillagerData(villager.getVillagerData().withLevel(1));
         villager.setVillagerXp(0);
         villager.getOffers().clear();
-        event.getItemStack().shrink(1);
+        if (!event.getEntity().isCreative()) {
+            event.getItemStack().shrink(1);
+        }
         event.getEntity().sendSystemMessage(Component.literal("§aVillager profession reset."));
         event.setCanceled(true);
     }

@@ -186,8 +186,7 @@ public final class CombatGameEvents {
             returnedProjectile.setOwner(projectile.getOwner());
             returnedProjectile.shoot(direction.x, direction.y, direction.z, (float) direction.length(), 1.0f);
             if (projectile instanceof AbstractArrow fired && returned instanceof AbstractArrow returnedArrow) {
-                returnedArrow.pickup = fired.pickup;
-                returnedArrow.setCritArrow(fired.isCritArrow());
+                WhirlwindArrowCopy.copyFrom(fired, returnedArrow);
             }
         }
         level.addFreshEntity(returned);

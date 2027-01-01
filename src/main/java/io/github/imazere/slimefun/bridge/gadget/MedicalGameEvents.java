@@ -28,6 +28,7 @@ import io.github.imazere.slimefun.Slimefun;
 import io.github.imazere.slimefun.api.item.SlimefunItemId;
 import io.github.imazere.slimefun.bridge.inventory.LogicalItemStackBridge;
 import io.github.imazere.slimefun.bridge.world.SlimefunBlockInteraction;
+import io.github.imazere.slimefun.bridge.world.SlimefunProtectionManager;
 import net.minecraft.util.Prediction;
 
 /** Medical consumables, flask of knowledge, infernal bonemeal, magical zombie pills. */
@@ -165,11 +166,12 @@ public final class MedicalGameEvents {
             return;
         }
         Player player = event.getEntity();
-        if (player.isSpectator()) {
+        var target = event.getTarget();
+        if (!SlimefunProtectionManager.hasPermission(
+                player, target, SlimefunProtectionManager.Interaction.INTERACT_ENTITY)) {
             return;
         }
         ItemStack stack = event.getItemStack();
-        var target = event.getTarget();
         if (target instanceof ZombieVillager zv && event.getLevel() instanceof ServerLevel level) {
             startZombieVillagerConversion(zv, player);
             level.playSound(
@@ -223,6 +225,13 @@ public final class MedicalGameEvents {
             thrown.shootFromRotation(player, player.getXRot(), player.getYRot(), -20.0f, 0.7f, 1.0f);
         }
         level.addFreshEntity(projectile);
+        level.playSound(
+                null,
+                player.blockPosition(),
+                net.minecraft.sounds.SoundEvents.EXPERIENCE_BOTTLE_THROW,
+                net.minecraft.sounds.SoundSource.PLAYERS,
+                0.5f,
+                0.4f / (level.getRandom().nextFloat() * 0.4f + 0.8f));
     }
 
     private static boolean clickedInteractableBlock(PlayerInteractEvent.RightClickBlock event) {
@@ -245,6 +254,13 @@ public final class MedicalGameEvents {
         if (!player.getInventory().add(filled)) {
             player.drop(filled, false, Prediction.PREDICTED);
         }
+        serverPlayer.level().playSound(
+                null,
+                serverPlayer.blockPosition(),
+                net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+                net.minecraft.sounds.SoundSource.PLAYERS,
+                1f,
+                0.5f);
         serverPlayer.sendSystemMessage(Component.literal("§aStored 1 level in a Flask of Knowledge."));
     }
 
